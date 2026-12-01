@@ -178,6 +178,93 @@
     if (tiltOn()) { ctx.font = '600 13px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9c9'; ctx.fillText('(or tilt your phone)', W / 2, m.y(1625)); }
   }
 
+  /* ---------- Chopstick Hurdles on phones: a looping video of the boardwalk rushing toward you, with painted obstacles on it ---------- */
+  // the video: 720x1076, the road vanishes at (360, 313); the ground moves forward so that 1/(y - 313) drops by HRV_A each second
+  const HRV_W = 720, HRV_H = 1076, HRV_X = 360, HRV_Y = 313, HRV_A = 0.000203 * 24;
+  /* Two copies of the video take turns: while one plays, the other waits paused on its first frame, and the moment the
+     playing one reaches its last frame they swap. A single looping video jumps back to the start, and phones drop a
+     frame or two doing that (a tiny skip every loop). */
+  const HRV2 = [];
+  let HRA = 0, HRVID = null; // which copy is playing; HRVID = that copy
+  let HRBUF = null, HRBUF_OK = false, HRRVFC = false;
+  function hrVideo() {
+    if (!HRV2.length && typeof document !== 'undefined') {
+      HRBUF = document.createElement('canvas'); HRBUF.width = HRV_W; HRBUF.height = HRV_H;
+      for (let i = 0; i < 2; i++) {
+        const v = document.createElement('video');
+        v.muted = true; v.defaultMuted = true; v.loop = false; v.playsInline = true; v.preload = 'auto';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+        v.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_run.mp4']) || 'img/hr_run.mp4?v=4';
+        // copy each new frame of the playing copy into a canvas and always draw that: on phones a video frame is
+        // sometimes not ready when the game draws, which would otherwise flash blank
+        if (typeof v.requestVideoFrameCallback === 'function') { const cb = () => { if (v === HRVID) hrCopy(v); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); HRRVFC = true; }
+        HRV2.push(v);
+      }
+      HRVID = HRV2[0];
+      // phones often won't load a paused video: play the waiting copy for a moment so its first frame is ready
+      const W2 = HRV2[1], pr = W2.play();
+      if (pr && pr.then) pr.then(() => { if (W2 !== HRVID) { W2.pause(); W2.currentTime = 0; } }).catch(() => {});
+    }
+    return HRVID;
+  }
+  function hrCopy(v) {
+    if (!v || v.readyState < 2 || v.seeking || !v.videoWidth) return;
+    try { HRBUF.getContext('2d').drawImage(v, 0, 0, HRV_W, HRV_H); HRBUF_OK = true; } catch (e) { /* keep the last good frame */ }
+  }
+  /** The frame to draw: the last good copy (copied here too when the browser can't tell us about new frames). */
+  const hrFrame = () => { if (!HRRVFC || !HRBUF_OK) hrCopy(HRVID); return HRBUF_OK ? HRBUF : null; };
+  const hrVidReady = () => HRVID && (HRBUF_OK || (HRVID.readyState >= 2 && HRVID.videoWidth));
+  const hrStop = () => {
+    HRV2.forEach((v) => { if (!v.paused) v.pause(); });
+    if (HRPRE) { HRPRE = false; const B = HRV2[1 - HRA]; if (B) B.currentTime = 0; } // a copy started early goes back to wait at the start
+  };
+  const hrStart = (v) => { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); };
+  /* The handover: a paused video takes a moment to get going once told to play (on iPhones roughly a tenth of a
+     second), which would freeze the road on the first frame for that long. So the waiting copy is started a little
+     before the playing one ends (HRLEAD seconds), already moving when it takes over. The lead is learned each loop:
+     if the new copy had already moved on, start it later next time; if it hadn't started, start it earlier. */
+  let HRLEAD = 0.09, HRPRE = false, HRRW = null, HRRW_AT = 0;
+  function hrSwap(A, B) {
+    HRA = 1 - HRA; HRVID = B; hrCopy(B); HRPRE = false;
+    A.pause(); HRRW = A; HRRW_AT = performance.now() + 500; // rewind the finished copy a little later, not while the new one starts
+  }
+  /** Keep the road running at this speed, handing over to the waiting copy at the end of each loop. */
+  function hrRun(rate) {
+    const A = HRVID, B = HRV2[1 - HRA], FR = 1 / 48;
+    HRV2.forEach((v) => { if (Math.abs(v.playbackRate - rate) > 0.02) v.playbackRate = rate; });
+    if (HRRW && performance.now() > HRRW_AT && HRRW !== HRVID) { HRRW.currentTime = 0; HRRW = null; }
+    const bReady = B.readyState >= 2 && !B.seeking && !HRRW && B.currentTime < 0.01;
+    if (A.duration) {
+      const left = (A.duration - A.currentTime) / rate; // real seconds until the playing copy runs out
+      if (!HRPRE && bReady && left <= HRLEAD + 0.02) { hrStart(B); HRPRE = true; }
+      if (A.ended || A.currentTime >= A.duration - 0.6 * FR) {
+        if (HRPRE) {
+          const ahead = B.currentTime;
+          if (ahead > 1.5 * FR) HRLEAD = Math.max(0, HRLEAD - ((ahead - 0.5 * FR) / rate) * 0.8);
+          else if (ahead < 0.2 * FR) HRLEAD = Math.min(0.6, HRLEAD + 0.04);
+          hrSwap(A, B); return;
+        }
+        if (bReady) { hrStart(B); HRLEAD = Math.min(0.6, HRLEAD + 0.04); hrSwap(A, B); return; }
+        A.currentTime = 0; // the other copy isn't ready yet: just rewind this one
+      }
+    }
+    if (A.paused) hrStart(A);
+    if (!HRPRE && !B.paused) B.pause();
+  }
+  // the obstacle sprites: jump over, slide under, or switch lanes around
+  // your mountain picture, drawn as its own still layer over the video's sky (field line at row 453, waterfall at x≈800)
+  const HRH = typeof Image !== 'undefined' ? new Image() : null;
+  if (HRH) HRH.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_horizon.webp']) || 'img/hr_horizon.webp?v=2';
+  // the clouds above the peaks, lifted onto their own layer so they can drift, and the exact shape of the waterfall's water
+  const HRC = typeof Image !== 'undefined' ? new Image() : null, HRWF = typeof Image !== 'undefined' ? new Image() : null;
+  if (HRC) HRC.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_clouds.webp']) || 'img/hr_clouds.webp?v=1';
+  if (HRWF) HRWF.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_wf_mask.png']) || 'img/hr_wf_mask.png?v=1';
+  const HRC_GROUPS = [[0, 286], [286, 510], [510, 728], [728, 1024]]; // cloud groups split at clear sky, each drifting on its own
+  let HRWF_CV = null;
+  const HR_SPRITES = true; // true = your painted obstacle sprites on phones; false = the drawn kitchen obstacles
+  const HRO = {}, HRO_KIND = { bar: 'jump', xbamboo: 'jump', bundle: 'jump', wall: 'dodge', gchop: 'slide', gblind: 'slide', grope: 'slide', gnoren: 'slide', garch: 'slide', groof: 'slide' };
+  if (typeof Image !== 'undefined') Object.keys(HRO_KIND).forEach((k) => { const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/hr_o_${k}.webp`]) || `img/hr_o_${k}.webp?v=${k === "wall" ? 2 : 1}`; HRO[k] = im; });
+
   /* ---------- Jump Rope on phones: your cherry-blossom garden, with shimmering water, the waterfall, mist and falling petals ---------- */
   const JR = {};
   if (typeof Image !== 'undefined') { JR.bg = new Image(); JR.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/jr_bg.webp']) || 'img/jr_bg.webp?v=1'; }
@@ -524,23 +611,53 @@
       gestures: { left: 'left', right: 'right', up: 'up', down: 'down' },
       create(d) {
         const JUMP = 0.62, SLIDE = 0.7, DUR = 35;
-        const KIND = { chop: 'jump', puddle: 'jump', bowl: 'jump', spoon: 'slide', lantern: 'slide', noodles: 'slide', teapot: 'dodge', steamer: 'dodge', bottle: 'dodge', roller: 'dodge' };
-        const POOL = {
+        const KIND = Object.assign({ rival: 'dodge', chop: 'jump', puddle: 'jump', bowl: 'jump', spoon: 'slide', lantern: 'slide', noodles: 'slide', teapot: 'dodge', steamer: 'dodge', bottle: 'dodge', roller: 'dodge' }, HRO_KIND);
+        const POOL = PT && HR_SPRITES ? { // phones: the painted obstacles on the boardwalk
+          jump: d === 0 ? ['bar', 'bar', 'bundle'] : ['bar', 'bundle', 'xbamboo'],
+          slide: d === 0 ? ['gchop', 'gnoren', 'garch'] : ['gchop', 'gblind', 'grope', 'gnoren', 'garch', 'groof'],
+          dodge: ['wall'],
+        } : PT ? { // phones: the drawn kitchen obstacles, every kind from the start
+          jump: ['chop', 'puddle', 'bowl'],
+          slide: ['spoon', 'lantern', 'noodles'],
+          dodge: ['teapot', 'steamer', 'bottle'],
+        } : {
           jump: d === 0 ? ['chop', 'chop', 'puddle'] : ['chop', 'puddle', 'bowl'],
           slide: d === 0 ? ['spoon', 'lantern'] : ['spoon', 'lantern', 'noodles'],
           dodge: d === 0 ? ['teapot', 'steamer'] : ['teapot', 'steamer', 'bottle'],
         };
+        if (PT) hrVideo();
         const g = { lane: 1, lx: 1, jumpT: -1, slideT: -1, obs: [], spawnT: 1.1, speed: [0.5, 0.6, 0.72][d], t: 0, run: 0,
           stars: 3, inv: 0, stumble: 0, flies: 0, fliesSeen: 0, cleared: 0, hits: 0, score: 0, dead: false, shake: 0 };
         const add = (type, lane, extra) => g.obs.push(Object.assign({ type, lane, lf: lane, z: 1, ph: Math.random() * 6 }, extra));
         const fly = (lane, z, high) => { add('fly', lane, { z, high, hue: pick(['#ff9fc4', '#8fd0ff', '#ffd36a', '#b99bff', '#7fe0b0']) }); g.fliesSeen++; };
         const randLane = () => Math.floor(Math.random() * 3);
+        /** Phones: a steady stream, one obstacle at a time, usually right in your lane, so you keep hopping, sliding and switching lanes. */
+        function patternPT() {
+          const r = Math.random(), here = g.lane, other = pick([0, 1, 2].filter((l) => l !== here));
+          const base = Math.max([0.62, 0.52, 0.44][d], [0.86, 0.74, 0.62][d] - g.t * 0.006);
+          g.spawnT = base;
+          if (r < 0.1) { // a weaving trail of butterflies to follow
+            const n = 4 + Math.floor(Math.random() * 3), STEP = 0.14;
+            let l = other;
+            for (let i = 0; i < n; i++) { if (i > 0 && i % 2 === 0 && Math.random() < 0.6) l = l === 1 ? pick([0, 2]) : 1; fly(l, 1 + i * STEP, false); }
+            g.spawnT = (n * STEP) / g.speed * 0.75;
+          } else if (r < 0.22 && d > 0) { // two walls: find the one way through
+            for (let l = 0; l < 3; l++) { if (l !== other) add(pick(POOL.dodge), l); else if (Math.random() < 0.4) fly(l, 1, false); }
+            g.spawnT = base * 1.15;
+          } else {
+            const lane = Math.random() < 0.65 ? here : other;
+            if (Math.random() < 0.16) add('rival', lane, { hops: d === 0 ? [0.62] : [0.8, 0.52], kind: pick(['bao', 'gyoza', 'soup']), hopT: -9 }); // a rival dumpling hopping between lanes
+            else add(pick(POOL[pick(['dodge', 'dodge', 'jump', 'slide'])]), lane);
+            if (Math.random() < 0.3) fly(pick([0, 1, 2].filter((l) => l !== lane)), 1, d > 0 && Math.random() < 0.25);
+          }
+        }
         function pattern() {
+          if (PT) return patternPT();
           const r = Math.random(), near = Math.random() < 0.6 ? g.lane : randLane();
           let gap = 0;
           if (r < 0.16) { // butterfly trail (sometimes floating over a hurdle: jump to catch them)
             const lane = randLane();
-            if (d > 0 && Math.random() < 0.45) { add('chop', lane, { z: 1.1 }); fly(lane, 1.03, true); fly(lane, 1.1, true); fly(lane, 1.17, true); }
+            if (d > 0 && Math.random() < 0.45) { add(pick(POOL.jump), lane, { z: 1.1 }); fly(lane, 1.03, true); fly(lane, 1.1, true); fly(lane, 1.17, true); }
             else { // a long, gently weaving path to follow
               const n = 5 + Math.floor(Math.random() * 3), STEP = 0.17;
               let l = lane;
@@ -604,8 +721,10 @@
           const air = g.jumpT >= 0.06 && g.jumpT < JUMP - 0.05, low = g.slideT >= 0.02 && g.slideT < SLIDE - 0.04;
           const me = Math.round(g.lx), py = H * 0.25;
           for (const o of g.obs) {
+            if (o.knock) { o.knock.t += dt; continue; } // tumbling away after a crash
             o.z -= sp * dt;
-            if (o.type === 'roller' && o.z < 0.6) o.lane = o.to;
+            if (o.to != null && o.z < 0.6) o.lane = o.to;
+            if (o.hops && o.hops.length && o.z < o.hops[0]) { o.hops.shift(); o.lane = o.lane === 1 ? pick([0, 2]) : 1; o.hopT = g.t; }
             o.lf += (o.lane - o.lf) * Math.min(1, dt * 5);
             if (o.done || o.z > 0.02) continue;
             o.done = true;
@@ -615,15 +734,17 @@
             }
             if (o.lane !== me) { g.cleared++; g.score += 5; continue; }
             const act = KIND[o.type], ok = act === 'jump' ? air : act === 'slide' ? low : false;
-            if (ok) { g.cleared++; g.score += 15; sfx('good'); pop(act === 'jump' ? 'Hop!' : 'Whoosh!', '#2a9d6f', W / 2 + (g.lx - 1) * laneW(), playerY() - 190); }
+            if (ok) { o.clearT = g.t; g.cleared++; g.score += 15; sfx('good'); pop(act === 'jump' ? 'Hop!' : 'Whoosh!', '#2a9d6f', W / 2 + (g.lx - 1) * laneW(), playerY() - 190); }
             else if (g.inv <= 0) {
               g.hits++; g.stars--; g.inv = 1.2; g.stumble = 0.45; g.shake = 0.3; sfx('bad');
+              if (HRO_KIND[o.type] && act !== 'dodge') o.knock = { t: 0, dir: o.lane === 0 ? -1 : o.lane === 2 ? 1 : pick([-1, 1]) }; // knocked flying
+              else o.thudT = g.t; // solid walls just shudder
               pop(g.stars > 0 ? 'Bonk! −⭐' : 'Out of stars!', '#e8607a', W / 2 + (g.lx - 1) * laneW(), playerY() - 190);
               if (g.stars <= 0) g.dead = true;
             }
             void py;
           }
-          g.obs = g.obs.filter((o) => o.z > -0.3 && !o.got);
+          g.obs = g.obs.filter((o) => (o.knock ? o.knock.t < 0.9 : o.z > -0.3) && !o.got);
         };
         g.perf = () => clamp(0.3 + g.stars * 0.15 + 0.25 * (g.flies / Math.max(4, g.fliesSeen)), 0, 1);
         g.hud = () => `Score <b>${Math.round(g.score)}</b>`;
@@ -632,12 +753,30 @@
         /* ---- drawing ---- */
         /* A calm, straight track seen from above: everything slides down the screen at a steady speed
            (no zooming perspective). z = 1 at the top of the screen, 0 at the dumpling. */
+        const art = () => PT && hrVidReady();
+        /** Race view: the video covers the play area (bottom-aligned); R = how far below the horizon the dumpling stands,
+            kept small enough that the side lanes (on the boardwalk outside the white lines) stay on screen. */
+        const LANE_F = 0.42; // side lanes sit half as far out as the dumpling is below the horizon (on the boardwalk past the white lines)
+        const vg = () => {
+          // the dumpling runs low on the screen, as deep below the horizon as the side lanes allow;
+          // the video is zoomed so only the clean part of the near road shows, and the sky above it is filled in
+          const v = H * 0.35, R = Math.max(140, Math.min((W / 2 - 74) / LANE_F, H - v - 110));
+          const s = Math.max(W / HRV_W, (H - v) / 540);
+          return { s, ox: W / 2 - HRV_X * s, oy: v - HRV_Y * s, v, R };
+        };
         const topY = () => (PT ? -70 : -60); // obstacles slide in from above the screen
-        const playerY = () => (PT ? H - Math.max(90, H * 0.13) : H - 34);
-        const laneW = () => (PT ? W * 0.235 : 140);
+        const playerY = () => { if (art()) { const q = g.vg || vg(); return q.v + q.R; } return PT ? H - Math.max(90, H * 0.13) : H - 34; };
+        const laneW = () => (art() ? (g.vg || vg()).R * LANE_F : PT ? W * 0.235 : 140);
         const span = () => playerY() - topY();
         const SC = () => (PT ? 0.72 : 0.58);
-        const proj = (z, lane) => ({ x: W / 2 + (lane - 1) * laneW(), y: playerY() - z * span(), s: SC() });
+        const M = 4; // in the race view, things appear 4x further away than the dumpling
+        /** Race view: how far along the track (z, 1 = just appeared, 0 = at the dumpling) sits on screen, and how big it looks. */
+        const depthY = (z) => { const v = g.vyS, yp = playerY(); return v + (yp - v) / Math.max(0.12, 1 + z * (M - 1)); };
+        const proj = (z, lane) => {
+          if (!art()) return { x: W / 2 + (lane - 1) * laneW(), y: playerY() - z * span(), s: SC() };
+          const y = depthY(z), q = (y - g.vyS) / (playerY() - g.vyS);
+          return { x: W / 2 + (lane - 1) * laneW() * q, y, s: 0.95 * q };
+        };
         const ink = '#5a3a22';
         function sign(act, top) {
           const col = act === 'jump' ? '#ffb52e' : act === 'slide' ? '#5aa8ff' : '#ff6f6f', ch = act === 'jump' ? '⬆' : act === 'slide' ? '⬇' : '↔';
@@ -662,7 +801,7 @@
           ctx.fillText('🏁 FINISH 🏁', W / 2, top + 33 + wave); ctx.textBaseline = 'alphabetic';
           ctx.restore();
         }
-        const shadow = (w) => { ctx.fillStyle = 'rgba(90,50,20,0.18)'; ctx.beginPath(); ctx.ellipse(0, 2, w, 9, 0, 0, TAU); ctx.fill(); };
+        const shadow = (w) => { if (PT) return; ctx.fillStyle = 'rgba(90,50,20,0.18)'; ctx.beginPath(); ctx.ellipse(0, 2, w, 9, 0, 0, TAU); ctx.fill(); };
         const pole = (x, h, c) => { ctx.fillStyle = c || '#8a5a3a'; DG.roundRect(ctx, x - 4, -h, 8, h, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 3, -h, 2, h); };
         const DRAW = {
           chop() { // a hurdle made of two lacquered chopsticks
@@ -786,6 +925,64 @@
             return -86;
           },
         };
+        // the painted obstacles: about a lane wide (gates a touch wider, so the posts stand either side of the dumpling)
+        Object.keys(HRO_KIND).forEach((k) => {
+          DRAW[k] = (o) => {
+            const im = HRO[k], u = laneW() * (k[0] === 'g' ? 1.12 : k === 'wall' ? 0.95 : 0.98);
+            if (!im.complete || !im.naturalWidth) return -60;
+            const h = (u * im.naturalHeight) / im.naturalWidth, gate = k[0] === 'g';
+            ctx.save();
+            // crashed into: knocked up and away, spinning, fading out
+            if (o.knock) {
+              const t = o.knock.t, dir = o.knock.dir;
+              ctx.globalAlpha *= Math.max(0, 1 - t / 0.9);
+              ctx.translate(dir * u * 2.2 * t, -h * 0.5 - u * 3.2 * t + u * 4 * t * t);
+              ctx.rotate(dir * t * 7);
+              ctx.drawImage(im, -u / 2, -h / 2, u, h);
+              ctx.restore();
+              return -h;
+            }
+            // arriving: walls rise up out of the boardwalk, everything else pops up with a springy bounce
+            const e = clamp((1 - o.z) / 0.16, 0, 1), back = (x) => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
+            let sx = 1, sy = 1, skew = 0;
+            if (k === 'wall') {
+              sy = e < 1 ? 1 - Math.pow(1 - e, 3) : 1;
+              if (e < 1) { // dust puffs at the base while it rises
+                ctx.fillStyle = 'rgba(240,215,170,0.7)';
+                for (let i = 0; i < 5; i++) { const px = (i / 4 - 0.5) * u * 1.05, r = u * (0.07 + 0.05 * Math.sin(i * 2.3 + o.ph)) * (0.6 + e); ctx.globalAlpha = 0.8 * (1 - e); ctx.beginPath(); ctx.arc(px, -r * 0.4, r, 0, TAU); ctx.fill(); }
+                ctx.globalAlpha = 1;
+              }
+            } else if (e < 1) { const b = back(e); sy = b; sx = 1 + (1 - b) * 0.5; }
+            // after a clean hop or slide: a little wobble
+            if (o.clearT != null) { const t = g.t - o.clearT; if (t < 0.6) { const w = Math.sin(t * 30) * 0.12 * (1 - t / 0.6); sx *= 1 + w; sy *= 1 - w; } }
+            // a wall you bumped: shudders
+            let jx = 0;
+            if (o.thudT != null) { const t = g.t - o.thudT; if (t < 0.45) jx = Math.sin(t * 60) * u * 0.04 * (1 - t / 0.45); }
+            // gates sway gently in the breeze (the tops move, the feet stay put)
+            if (gate) skew = Math.sin(T * 1.9 + o.ph) * 0.035 + Math.sin(T * 3.3 + o.ph * 2) * 0.012;
+            ctx.translate(jx, 0); ctx.transform(sx, 0, skew, sy, 0, 0);
+            ctx.drawImage(im, -u / 2, -h, u, h);
+            // blossom petals drifting down from the cherry arch
+            if (k === 'garch') {
+              for (let i = 0; i < 5; i++) {
+                const ph = (T * 0.45 + i / 5 + o.ph * 0.1) % 1, px = (-0.32 + i * 0.16) * u + Math.sin(T * 2 + i * 1.7) * u * 0.05, py = -h * 0.86 + ph * h * 0.8;
+                ctx.globalAlpha = Math.min(1, ph * 4) * (1 - ph);
+                ctx.fillStyle = i % 2 ? '#ffc3d8' : '#ffa9c8';
+                ctx.beginPath(); ctx.ellipse(px, py, u * 0.022, u * 0.013, T * 3 + i, 0, TAU); ctx.fill();
+              }
+              ctx.globalAlpha = 1;
+            }
+            ctx.restore();
+            return -h * sy;
+          };
+        });
+        /** A rival dumpling running toward you, hopping from lane to lane. */
+        DRAW.rival = (o) => {
+          const ht = (g.t - o.hopT) / 0.38, hop = ht >= 0 && ht < 1 ? Math.sin(Math.PI * ht) * 70 : Math.abs(Math.sin(T * 11 + o.ph)) * 7;
+          DG.draw.dumpling(ctx, { type: o.kind, x: 0, y: 0, size: 112, hop, shadow: false, t: T, mood: ht >= 0 && ht < 1 ? 'cheer' : 'joy',
+            squash: ht >= 1 && ht < 1.25 ? 0.12 * Math.sin(Math.PI * (ht - 1) / 0.25) : 0, rot: (o.lane - o.lf) * 0.35, flip: o.lane < o.lf });
+          return -150 - hop;
+        };
         function drawFlyIcon(x, y) {
           ctx.save(); ctx.translate(x, y); const fl = 0.6 + 0.4 * Math.abs(Math.sin(T * 6));
           ctx.fillStyle = '#ff9fc4'; ctx.strokeStyle = '#b45a84'; ctx.lineWidth = 1.2;
@@ -814,14 +1011,119 @@
           ctx.restore();
         }
         function drawObs(o) {
-          if (o.type === 'fly') return drawFly(o);
-          const p = proj(o.z, o.lf);
-          ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.s, p.s);
-          const top = DRAW[o.type](o);
-          if (d < 2 && o.z < 0.98 && o.z > 0.06) sign(KIND[o.type], top);
+          // race view: fade in from the distance, and fade out as things rush past the camera
+          const fade = !art() ? 1 : o.z > 0.85 ? Math.max(0, (1 - o.z) / 0.15) : o.z < -0.04 ? Math.max(0, 1 - (-0.04 - o.z) / 0.08) : 1;
+          if (fade <= 0) return;
+          ctx.save(); ctx.globalAlpha = fade;
+          if (o.type === 'fly') drawFly(o);
+          else {
+            const p = proj(o.z, o.lf);
+            ctx.translate(p.x, p.y); ctx.scale(p.s, p.s);
+            if (art() && !HRO_KIND[o.type]) { const k = laneW() / 128; ctx.scale(k, k); } // the drawn obstacles, sized to fill their lane
+            if (art() && o.type === 'puddle') {
+              // a flat spill on the road: squashed by the viewing angle, and leaning toward the far end of the track in the side lanes
+              const q = p.s / 0.95, sy = 0.45 + 0.35 * Math.min(1, q);
+              ctx.transform(1, 0, (o.lf - 1) * LANE_F * sy, sy, 0, 0);
+            }
+            const top = DRAW[o.type](o);
+            if (!PT && d < 2 && o.z < 0.98 && o.z > 0.06) sign(KIND[o.type], top);
+          }
+          ctx.restore();
+        }
+        /** The race on the boardwalk: the looping video plays at the track's speed, with the obstacles and the dumpling drawn on it. */
+        const drawRace = () => {
+          const q0 = (g.vg = vg()), yp = playerY();
+          g.vyS = q0.v;
+          const sp = g.speed * (1 + g.t * 0.01) * (g.stumble > 0 ? 0.6 : 1);
+          if (phase === 'play' && !g.dead && !g.crossed) {
+            // match the video's road to the obstacles: both move the same perspective distance each second
+            hrRun(Math.max(0.25, Math.min(3, (sp * (M - 1) * q0.s) / (q0.R * HRV_A))));
+          } else hrStop();
+          ctx.save();
+          if (g.shake > 0) ctx.translate((Math.random() - 0.5) * 10 * g.shake / 0.3, (Math.random() - 0.5) * 8 * g.shake / 0.3);
+          ctx.fillStyle = '#0479ff'; ctx.fillRect(-12, -12, W + 24, H + 24); // the sky above the top of the video
+          const fr = hrFrame(); if (fr) ctx.drawImage(fr, q0.ox, q0.oy, HRV_W * q0.s, HRV_H * q0.s);
+          if (HRH && HRH.complete && HRH.naturalWidth) drawHorizon(q0.v);
+          // finish line, obstacles, the dumpling
+          if (g.finishZ != null && g.finishZ > -0.3) drawFinishP(g.finishZ);
+          const far = g.obs.filter((o) => o.z > 0).sort((p2, q) => q.z - p2.z), near = g.obs.filter((o) => o.z <= 0).sort((p2, q) => q.z - p2.z);
+          far.forEach(drawObs);
+          const jh = g.jumpT >= 0 ? Math.sin(Math.PI * g.jumpT / JUMP) * 135 : 0, sl = g.slideT >= 0, px = W / 2 + (g.lx - 1) * laneW();
+          ctx.fillStyle = 'rgba(90,50,20,0.22)'; ctx.beginPath(); ctx.ellipse(px, yp + 4, 46 * (1 - jh / 400), 10 * (1 - jh / 400), 0, 0, TAU); ctx.fill();
+          if (!(g.inv > 0 && Math.sin(T * 30) > 0.3)) {
+            DG.draw.dumpling(ctx, petOpts({ back: true, x: px, y: yp, size: 104, hop: jh, squash: sl ? 0.4 : 0, shadow: false,
+              mood: g.stumble > 0 ? 'dizzy' : jh > 0 || sl ? 'joy' : 'happy', rot: (g.lane - g.lx) * -0.25 + Math.sin(T * 14) * 0.05 }));
+          }
+          if (sl) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(px - 44 - i * 14, yp - 8 + i * 3, 5 - i, 0, TAU); ctx.fill(); } }
+          near.forEach(drawObs);
+          ctx.restore();
+          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, 10, 10, 128, 40, 20); ctx.fill();
+          for (let i = 0; i < 3; i++) DG.draw.sparkle(ctx, 34 + i * 38, 30, 14, i < g.stars ? '#ffc93c' : 'rgba(150,130,110,0.35)');
+          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, W - 104, 10, 94, 40, 20); ctx.fill();
+          drawFlyIcon(W - 80, 30);
+          ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#7a4a6a'; ctx.fillText(`${g.flies}`, W - 42, 38);
+        };
+        /** Your mountains across the whole width, the field line sitting exactly on the video's horizon, with the waterfall
+            animated, and a soft haze where the boardwalk disappears into the distance. */
+        function drawHorizon(v) {
+          const hs = W / 760, hx = W / 2 - 512 * hs, hy = v - 453 * hs;
+          ctx.fillStyle = '#037afd'; ctx.fillRect(-12, -12, W + 24, hy + 13);
+          ctx.drawImage(HRH, 0, 0, 1024, 454, hx, hy, 1024 * hs, 454 * hs);
+          if (HRC && HRC.complete && HRC.naturalWidth) HRC_GROUPS.forEach(([a, b], i) => { // clouds drifting very slowly back and forth
+            const dx = Math.sin(T * 0.11 + i * 1.9) * 3.5 + Math.sin(T * 0.047 + i * 0.7) * 2;
+            ctx.drawImage(HRC, a, 0, b - a, 336, hx + (a + dx) * hs, hy, (b - a) * hs, 336 * hs);
+          });
+          for (let i = 0; i < 5; i++) { // the picture's own grass fades into the video's field over a few rows
+            ctx.globalAlpha = 1 - (i + 1) / 6; ctx.drawImage(HRH, 0, 454 + i * 4, 1024, 4, hx, hy + (454 + i * 4) * hs, 1024 * hs, 4 * hs + 0.5);
+          }
+          ctx.globalAlpha = 1;
+          // the waterfall: water streaming down, kept exactly inside the painted water, and a little mist where it lands
+          if (HRWF && HRWF.complete && HRWF.naturalWidth) {
+            const Q = 4, X0 = 780, Y0 = 395, WW = 45, WH = 57; // the mask covers picture x 780-825, y 395-452
+            if (!HRWF_CV) { HRWF_CV = document.createElement('canvas'); HRWF_CV.width = WW * Q; HRWF_CV.height = WH * Q; }
+            const c = HRWF_CV.getContext('2d');
+            c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, WW * Q, WH * Q);
+            c.save(); c.scale(Q, Q); c.lineCap = 'round'; c.lineWidth = 1.3;
+            for (let j = 0; j < 7; j++) for (let k = 0; k < 3; k++) {
+              const y = 405 + ((T * 30 + k * 13 + j * 4.7) % 40), x = 800 + j * 1.7 - (y - 405) * 0.24;
+              c.strokeStyle = `rgba(255,255,255,${0.75 * Math.min(1, (y - 405) / 6)})`;
+              c.beginPath(); c.moveTo(x - X0, y - Y0); c.lineTo(x - X0 - 1, y - Y0 + 5); c.stroke();
+            }
+            c.restore();
+            c.globalCompositeOperation = 'destination-in'; c.drawImage(HRWF, 0, 0, WW * Q, WH * Q); c.globalCompositeOperation = 'source-over';
+            ctx.drawImage(HRWF_CV, hx + X0 * hs, hy + Y0 * hs, WW * hs, WH * hs);
+          }
+          ctx.save(); ctx.translate(hx, hy); ctx.scale(hs, hs);
+          for (let i = 0; i < 4; i++) {
+            const k = (T * 0.6 + i / 4) % 1;
+            ctx.fillStyle = `rgba(240,250,255,${0.5 * (1 - k)})`;
+            ctx.beginPath(); ctx.arc(797 + (i - 1.5) * 5 + Math.sin(T + i) * 1.5, 445 - k * 6, 3 + k * 3.5, 0, TAU); ctx.fill();
+          }
+          ctx.restore();
+          // haze along the horizon, thicker where the boardwalk meets it
+          const hz = ctx.createLinearGradient(0, v - 12, 0, v + 12);
+          hz.addColorStop(0, 'rgba(226,240,250,0)'); hz.addColorStop(0.5, 'rgba(226,240,250,0.5)'); hz.addColorStop(1, 'rgba(226,240,250,0)');
+          ctx.fillStyle = hz; ctx.fillRect(0, v - 12, W, 24);
+          const rz = ctx.createRadialGradient(W / 2, v + 2, 1, W / 2, v + 2, 46);
+          rz.addColorStop(0, 'rgba(232,243,250,0.75)'); rz.addColorStop(1, 'rgba(232,243,250,0)');
+          ctx.save(); ctx.scale(1, 0.5); ctx.fillStyle = rz; ctx.fillRect(W / 2 - 46, (v + 2) * 2 - 46, 92, 92); ctx.restore();
+        }
+        /** The finish line in the race view: a checkered strip and a red-posted banner, sized for its distance. */
+        function drawFinishP(z) {
+          const p = proj(z, 1), q = p.s / 0.95, tw = laneW() * 3.6, sq = 16;
+          ctx.save(); ctx.translate(W / 2, p.y); ctx.scale(q, q);
+          for (let r = 0; r < 2; r++) for (let x = -tw / 2, i = 0; x < tw / 2; x += sq, i++) { ctx.fillStyle = (i + r) % 2 ? '#2b2b33' : '#ffffff'; ctx.fillRect(x, -sq * (2 - r), Math.min(sq, tw / 2 - x), sq); }
+          const L = -tw / 2 - 10, R = tw / 2 + 10, top = -230;
+          [L, R].forEach((x) => { ctx.fillStyle = '#c4373a'; DG.roundRect(ctx, x - 9, top, 18, -top + 4, 7); ctx.fill(); ctx.fillStyle = '#f0c75a'; ctx.beginPath(); ctx.arc(x, top, 13, 0, TAU); ctx.fill(); });
+          const wave = Math.sin(T * 4) * 4;
+          ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = '#c4373a'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(L, top + 8); ctx.quadraticCurveTo(0, top + 28 + wave, R, top + 8); ctx.lineTo(R, top + 70); ctx.quadraticCurveTo(0, top + 90 + wave, L, top + 70); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#c4373a'; ctx.font = '800 46px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('🏁 FINISH 🏁', 0, top + 50 + wave); ctx.textBaseline = 'alphabetic';
           ctx.restore();
         }
         g.draw = () => {
+          if (art()) return drawRace();
           const py = playerY(), cx = W / 2;
           ctx.save();
           if (g.shake > 0) ctx.translate((Math.random() - 0.5) * 10 * g.shake / 0.3, (Math.random() - 0.5) * 8 * g.shake / 0.3);
@@ -1369,7 +1671,7 @@
 
   /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
-    phase = 'menu'; cancelAnimationFrame(raf); g = null; DG.audio.homeTrack();
+    phase = 'menu'; cancelAnimationFrame(raf); g = null; hrStop(); DG.audio.homeTrack();
     const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), ids = Object.keys(GAMES);
     menuPick = Math.max(0, Math.min(ids.length - 1, menuPick));
     root.classList.remove('playing');
@@ -1525,7 +1827,7 @@
   }
   /** Hurdles: out of stars. Start the run again (no extra energy). */
   function crashed() {
-    phase = 'crashed';
+    phase = 'crashed'; hrStop();
     const ov = root.querySelector('#t-ov'); ov.hidden = false;
     const cr = def.crash || { title: '💫 Out of stars!', text: (n) => `${n} bumped into 3 obstacles, so this run earns no rewards. Try again — no extra energy needed.` };
     ov.innerHTML = `<div class="ov-card"><h2>${cr.title}</h2>
@@ -1548,7 +1850,7 @@
   function quit() {
     DG.audio.play('click');
     if (phase === 'play' || phase === 'count') {
-      const was = phase; phase = 'paused';
+      const was = phase; phase = 'paused'; hrStop();
       DG.ui.modal({
         title: 'Quit training?', html: '<p>You won\'t get rewards for this session, and the energy is already spent.</p>',
         buttons: [{ label: 'Keep going', cls: 'primary', onClick: () => (phase = was) }, { label: 'Quit', cls: 'ghost', onClick: menu }],
@@ -1558,7 +1860,7 @@
   }
 
   function finish() {
-    phase = 'done';
+    phase = 'done'; hrStop();
     const p = DG.pet(), st = DG.STAT_INFO[def.stat];
     const perf = clamp(g.perf(), 0, 1);
     const tier = perf >= 0.75 ? 2 : perf >= 0.45 ? 1 : 0;
@@ -1655,7 +1957,7 @@
 
   DG.Training = {
     enter() { root = document.getElementById('screen-train'); if (tiltOn()) listenTilt(); menu(); },
-    exit() { cancelAnimationFrame(raf); phase = 'menu'; g = null; def = null; if (root) root.classList.remove('playing'); },
+    exit() { cancelAnimationFrame(raf); hrStop(); phase = 'menu'; g = null; def = null; if (root) root.classList.remove('playing'); },
     GAMES,
     // test hooks (used by the verification script; not part of normal play)
     _start: (id, d) => start(id, d),

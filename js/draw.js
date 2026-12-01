@@ -1048,7 +1048,7 @@
     back.forEach((n) => { shadow(n); if (n === 'fish') atticFish(ctx, t); else aput(ctx, n); });
     if (decor.includes('floorlamp')) { const b = abox('floorlamp'), g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.55, 3, b.x + b.w / 2, b.y + b.h * 0.55, 55);
       g.addColorStop(0, `rgba(255,220,130,${0.3 + 0.35 * night})`); g.addColorStop(1, 'rgba(255,220,130,0)'); ctx.fillStyle = g; ctx.fillRect(b.x - 50, b.y - 30, b.w + 100, b.h + 60); }
-    if (decor.includes('rug')) aput(ctx, 'rug');
+    if (decor.includes('rug')) atticRug(ctx, wall);
     // furniture and anything on the floor, back to front by where it touches the floor
     const bb = abox('bed'), tb = abox('bath'), kb = abox('basket'), ob = abox('bowl');
     const items = [
@@ -1117,6 +1117,22 @@
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
     return b;
   };
+  /** The round rug, dyed to match the wall colour (its own shading and weave kept). Peach walls keep the rug as painted. */
+  const RUGC = {};
+  function atticRug(ctx, wall) {
+    if (wall === PEACH || typeof document === 'undefined') { aput(ctx, 'rug'); return; }
+    const im = A2.rug, key = wall.a + '|' + (wall.b || '');
+    let cv = RUGC.key === key ? RUGC.cv : null;
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const c = cv.getContext('2d');
+      c.drawImage(im, 0, 0);
+      c.globalCompositeOperation = 'color'; c.fillStyle = wall.dark ? mix(wall.a, '#ffffff', 0.25) : wall.a; c.fillRect(0, 0, cv.width, cv.height); // the wall's hue, the rug's own light and dark
+      c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.6; c.fillStyle = wall.a; c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 1; // and deeper, so it reads as the same colour
+      c.globalCompositeOperation = 'destination-in'; c.drawImage(im, 0, 0);
+      RUGC.key = key; RUGC.cv = cv;
+    }
+    const b = abox('rug'); ctx.drawImage(cv, b.x, b.y, b.w, b.h);
+  }
   const CUR = {};
   const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=1`; } return im && im.complete && im.naturalWidth ? im : null; };
   /** The window with the curtains chosen in Decorate (day art, the night one fading in). False if it isn't ready, so the usual window shows. */
