@@ -936,7 +936,7 @@
   const APX = { lights: [540, 500, 650], window: [545, 771, 330], painting: [775, 588, 110], poster: [770, 737, 92],
     clock: [927, 575, 109], shelf: [930, 772, 207], lantern: [330, 632, 83], plant: [322, 872, 130], fish: [708, 885, 105],
     floorlamp: [825, 885, 75], beanbag: [452, 892, 148], rug: [540, 1198, 556, 0.87], bed: [931, 1045, 312], teddy: [885, 911, 62],
-    bath: [140, 1161, 280], basket: [950, 1156, 170], bowl: [545, 1192, 160] };
+    bath: [140, 1161, 280], basket: [950, 1186, 170], bowl: [545, 1222, 160] };
   /** A piece's box in room units. */
   function abox(n) {
     const p = APX[n] || APX[n.split('_')[0]], im = A2[n], w = p[2], h = w * (im.naturalHeight || 1) / (im.naturalWidth || 1) * (p[3] || 1);
@@ -953,9 +953,9 @@
     const box = (x0, y0, x1, y1) => ({ x: x0 * AK, y: y0 * AK - AOY, w: (x1 - x0) * AK, h: (y1 - y0) * AK });
     return {
       W: 560, attic: true,
-      tub: box(0, 950, 280, 1161), bowl: box(465, 1095, 625, 1192), basket: box(865, 998, 1035, 1156), bed: box(775, 735, 1087, 1045),
+      tub: box(0, 950, 280, 1161), bowl: box(465, 1125, 625, 1222), basket: box(865, 1028, 1035, 1186), bed: box(775, 735, 1087, 1045),
       door: { x: -9999, y: -9999, w: 0, h: 0 }, // no door in the attic: the walk starts from its own button
-      spots: { home: PU(545, 1058), bowl: PU(545, 1104), bed: PU(930, 1085), tub: PU(305, 1120) },
+      spots: { home: PU(545, 1058), bowl: PU(545, 1134), bed: PU(930, 1085), tub: PU(305, 1120) },
       bedO: [365.8, 293.5], bedK: 0.1656, pos: {}, deco: {}, walkMin: 345,
     };
   })();
@@ -1024,7 +1024,7 @@
       if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.35 + 0.1 * Math.sin(t * 3)); ctx.drawImage(A2.lights, b.x, b.y, b.w, b.h); ctx.restore(); }
     }
     // the window (day / night)
-    atticVariant(ctx, 'window', night);
+    if (!atticCurtains(ctx, home.curtain, night)) atticVariant(ctx, 'window', night);
     // wall decorations
     if (decor.includes('painting')) aput(ctx, 'painting');
     if (decor.includes('poster')) aput(ctx, 'poster');
@@ -1117,6 +1117,18 @@
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
     return b;
   };
+  const CUR = {};
+  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=1`; } return im && im.complete && im.naturalWidth ? im : null; };
+  /** The window with the curtains chosen in Decorate (day art, the night one fading in). False if it isn't ready, so the usual window shows. */
+  function atticCurtains(ctx, id, night) {
+    if (!id || id === 'classic' || !DG.CURTAINS || !DG.CURTAINS[id]) return false;
+    const day = curImg(id + '_day'), nt = curImg(id); if (!day || !nt) return false;
+    const p = APX.window, k = (p[2] / 467) * AK, w = day.naturalWidth * k, h = day.naturalHeight * k, x = p[0] * AK - w / 2, y = p[1] * AK - AOY - h;
+    ctx.drawImage(day, x, y, w, h);
+    if (night > 0.01) { ctx.save(); ctx.globalAlpha = Math.min(1, night); ctx.drawImage(nt, x, y, w, h); ctx.restore(); }
+    return true;
+  }
+  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=1`);
   /** Door / window for the time of day: the night art fades in over the day one. */
   function atticVariant(ctx, n, night) {
     const b = aput(ctx, n);

@@ -2330,3 +2330,9 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .tg2-d.go.first { flex-grow: 1.15; height: 100%; font-size: 4.7cqw; }
 .tg2-d.go:active { transform: translateY(0.6cqw); box-shadow: 0 0.3cqw 0 #9c1518; }
 .tg2-d.locked { background: linear-gradient(180deg, #fffaf1, #f4e4cc); border: 0.4cqw solid #dcc09a; color: #4a2a12; box-shadow: 0 0.6cqw 0 #d9bd97; }
+
+/* Decorate: five tabs, all in one row */
+.dc-tabs { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.dc-tab { font-size: 0.85em; padding: 6px 1px 7px; min-width: 0; white-space: nowrap; }
+@media (max-width: 600px) { .dc-tab { font-size: 0.72em; } .dc-tab span { font-size: 1.55em; } }
+.dc-cur { background-color: #fff8ef; background-size: 88% auto; background-repeat: no-repeat; }

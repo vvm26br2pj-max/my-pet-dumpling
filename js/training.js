@@ -267,19 +267,20 @@
   /* ---------- Pea Dodge on phones: your pond garden, with swimming koi, lily-pad ripples and your pea sprites ---------- */
   const PD = {};
   if (typeof Image !== 'undefined') ['bg', 'water_tr', 'water_bl', 'pea', 'pea_roll', 'pea_fall', 'pea_squish', 'pea_flat', 'pea_gold'].forEach((n) => {
-    const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/pd_${n}.webp`]) || `img/pd_${n}.webp?v=2`; PD[n] = im;
+    const f = ['bg', 'water_tr', 'water_bl'].includes(n) ? `pd2_${n}` : `pd_${n}`; // pd2_: the taller garden picture
+    const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/${f}.webp`]) || `img/${f}.webp?v=1`; PD[n] = im;
   });
   const pdReady = () => ['bg', 'pea', 'pea_roll', 'pea_fall', 'pea_squish', 'pea_gold'].every((n) => PD[n] && PD[n].complete && PD[n].naturalWidth);
-  /** Picture pixels (1089 x 1337, the top bar cut off) to play-area units: the board fills the width, the picture sits in the middle. */
+  /** Picture pixels (852 x 1678, the top bar cut off) to play-area units: fills the area, but never so far that the board's lanterns are cut off. */
   function pdMap() {
-    const s = W / 880, ox = W / 2 - 544 * s, oy = Math.max(0, (H - 1337 * s) / 2 - 10);
+    const s = Math.min(Math.max(W / 852, H / 1678), W / 810), ox = W / 2 - 426 * s, oy = (H - 1678 * s) / 2;
     return { s, ox, oy, x: (ax) => ox + ax * s, y: (ay) => oy + ay * s };
   }
-  const PDW = [{ n: 'water_tr', x: 800, y: -108, w: 289, h: 330, pond: 'tr' }, { n: 'water_bl', x: 0, y: 992, w: 300, h: 345, pond: 'bl' }];
-  const PADS = [{ x: 1000, y: 22, r: 30 }, { x: 1070, y: 12, r: 17 }, { x: 1025, y: 92, r: 43 }, { x: 18, y: 1117, r: 25 }, { x: 42, y: 1177, r: 32 }, { x: 85, y: 1262, r: 37 }];
+  const PDW = [{ n: 'water_tr', x: 476, y: 0, w: 376, h: 261, pond: 'tr' }, { n: 'water_bl', x: 0, y: 1317, w: 155, h: 314, pond: 'bl' }];
+  const PADS = [{ x: 806, y: 96, r: 26 }, { x: 824, y: 176, r: 26 }, { x: 24, y: 1360, r: 22 }, { x: 36, y: 1430, r: 26 }, { x: 76, y: 1520, r: 28 }];
   const ROUTES = {
-    tr: [[[1140, 32], [860, 77], [1140, 167]], [[1140, 167], [870, 122], [1140, 22]], [[950, -58], [925, 142], [1140, 127]], [[1140, 92], [900, 152], [960, -68]]],
-    bl: [[[-60, 1097], [240, 1202], [40, 1392]], [[40, 1392], [230, 1192], [-60, 1082]], [[-60, 1312], [210, 1222], [-60, 1142]], [[-60, 1152], [200, 1272], [110, 1392]]],
+    tr: [[[640, -50], [760, 110], [920, 150]], [[920, 60], [740, 70], [620, -50]], [[920, 250], [780, 150], [900, -40]], [[700, -50], [800, 140], [920, 220]]],
+    bl: [[[-60, 1330], [90, 1470], [60, 1720]], [[60, 1720], [100, 1480], [-60, 1380]], [[-60, 1550], [110, 1560], [-60, 1660]], [[-60, 1420], [120, 1520], [90, 1720]]],
   };
   const KOI = [{ body: '#ff8a3a', belly: '#ffc07a', line: '#b34a1c', patch: '#fffaf0' }, { body: '#fff6ea', belly: '#ffffff', line: '#c06a3a', patch: '#ff7a33' },
     { body: '#ffb02e', belly: '#ffd77a', line: '#b86d12', patch: null }, { body: '#ff6a3d', belly: '#ff9d6b', line: '#a63a1c', patch: '#2b2b33' }];
@@ -970,7 +971,7 @@
       create(d) {
         const N = 5;
         const geo = () => {
-          if (PT && pdReady()) { const m = pdMap(), C = 139.2 * m.s; return { C, B: N * C, ox: m.x(193), oy: m.y(244), art: m }; }
+          if (PT && pdReady()) { const m = pdMap(), C = 126.9 * m.s; return { C, B: N * C, ox: m.x(108), oy: m.y(352), art: m }; }
           const C = PT ? Math.min(84, (W - 90) / N) : 66, B = N * C;
           return { C, B, ox: W / 2 - B / 2, oy: PT ? Math.max(90, (H - B) / 2 - 10) : 52 };
         };
@@ -1077,9 +1078,8 @@
         const drawPond = ({ C, B, ox, oy, art: m }) => {
           const s = m.s, now = performance.now() / 1000, dt = Math.min(0.05, g.fxLast ? now - g.fxLast : 0); g.fxLast = now;
           // on tall screens the picture's own top and bottom edges carry on, softly, into the space above and below it
-          let sh = ctx.createLinearGradient(0, 0, 0, m.oy + 60 * s); sh.addColorStop(0, '#3f6a22'); sh.addColorStop(1, '#6c842a'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, m.oy + 60 * s);
-          const by = m.oy + 1280 * s; sh = ctx.createLinearGradient(0, by, 0, H); sh.addColorStop(0, '#768430'); sh.addColorStop(1, '#3f6a22'); ctx.fillStyle = sh; ctx.fillRect(0, by, W, H - by);
-          ctx.drawImage(PD.bg, m.ox, m.oy, 1089 * s, 1337 * s);
+          ctx.fillStyle = '#4f7f2a'; ctx.fillRect(0, 0, W, H); // only shows if the screen is taller than the picture
+          ctx.drawImage(PD.bg, m.ox, m.oy, 852 * s, 1678 * s);
           ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(s, s); pdPonds(g.pond || (g.pond = {}), dt, now); ctx.restore();
           const spr = (n, x, y, d, rot, alpha) => { const im = PD[n], h = d * im.naturalHeight / im.naturalWidth; ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (alpha != null) ctx.globalAlpha = alpha; ctx.drawImage(im, -d / 2, -h / 2, d, h); ctx.restore(); };
           const w = g.wave, sp = 1 - Math.min(0.3, g.t / 140), warn = g.warn * sp, flash = 0.5 + 0.5 * Math.sin(T * 18), D = C * 0.62;
@@ -1116,11 +1116,14 @@
           }
           if (!(g.inv > 0 && Math.sin(T * 30) > 0)) {
             const hop = g.hopT > 0 ? Math.sin((1 - g.hopT / 0.16) * Math.PI) * 14 : 0;
-            DG.draw.dumpling(ctx, petOpts({ x: ox + g.fx * C + C / 2, y: oy + g.fy * C + C * 0.78, size: C * 0.8, hop, mood: g.inv > 0 ? 'dizzy' : w && w.t < warn ? 'surprised' : 'happy' }));
+            DG.draw.dumpling(ctx, petOpts({ x: ox + g.fx * C + C / 2, y: oy + g.fy * C + C * 0.95, size: C * 1.35, hop, mood: g.inv > 0 ? 'dizzy' : w && w.t < warn ? 'surprised' : 'happy' }));
           }
           // stars left: a white pill in the corner, like the picture
-          ctx.fillStyle = 'rgba(255,253,246,0.94)'; DG.roundRect(ctx, 10, 10, 132, 42, 21); ctx.fill(); ctx.strokeStyle = 'rgba(200,170,130,0.6)'; ctx.lineWidth = 2; ctx.stroke();
-          for (let i = 0; i < 3; i++) { if (i < 3 - g.hits) sbStar(34 + i * 40, 31, 14, true); else { ctx.globalAlpha = 0.3; sbStar(34 + i * 40, 31, 14, false); ctx.globalAlpha = 1; } }
+          // right over the stars pill painted in the picture
+          const px0 = m.x(24), py0 = m.y(11), pw2 = 218 * s, ph2 = 68 * s, sr = 23 * s;
+          ctx.fillStyle = 'rgba(255,251,240,1)'; DG.roundRect(ctx, px0, py0, pw2, ph2, ph2 / 2); ctx.fill(); ctx.strokeStyle = 'rgba(220,190,150,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+          for (let i = 0; i < 3; i++) { const sx = px0 + pw2 * (0.22 + i * 0.28), sy = py0 + ph2 / 2;
+            if (i < 3 - g.hits) sbStar(sx, sy, sr, true); else { ctx.globalAlpha = 0.3; sbStar(sx, sy, sr, false); ctx.globalAlpha = 1; } }
         };
         g.draw = () => {
           const G0 = geo();

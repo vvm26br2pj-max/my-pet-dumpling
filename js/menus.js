@@ -485,6 +485,7 @@
       walls:    { icon: 'walls', label: 'Walls',    title: 'Wall Color',    sub: 'Choose a color for your walls' },
       patterns: { icon: 'patterns', label: 'Patterns', title: 'Wallpaper',     sub: 'Pick a pattern for your walls' },
       floors:   { icon: 'floors', label: 'Floors',   title: 'Floor',         sub: 'Choose your floor' },
+      curtains: { icon: 'curtains', label: 'Curtains', title: 'Curtains',      sub: 'Choose curtains for your window' },
       decor:    { icon: 'decor', label: 'Decor',    title: 'Decorations',   sub: 'Tap to show or hide · buy more in the Shop' },
     };
     const ico = (n) => `<img class="dc-ico" src="${(window.DG_ASSETS && window.DG_ASSETS[`img/dc_${n}.webp`]) || `img/dc_${n}.webp?v=1`}" alt="">`;
@@ -525,6 +526,8 @@
       if (tab === 'walls') return Object.entries(DG.WALLS).filter(([, x]) => !x.custom).map(([id, x]) => ({ id, name: x.name, on: h.wall === id,
         html: `<i class="dc-sw" style="background:radial-gradient(circle at 35% 30%, #ffffffaa, transparent 45%), ${x.dark ? x.a : DG.draw.mix(x.a, x.trim, 0.55)}"></i>` }));
       if (tab === 'patterns') return Object.entries(DG.PATTERNS).map(([id, x]) => ({ id, name: x.name, on: h.pattern === id, html: `<i class="dc-sw dc-pat" style="background-image:url(${thumb('pattern', id)})"></i>` }));
+      if (tab === 'curtains') return Object.entries(DG.CURTAINS).map(([id, x]) => ({ id, name: x.name, on: (h.curtain || 'classic') === id,
+        html: `<i class="dc-sw dc-cur" style="background-image:url(${(window.DG_ASSETS && window.DG_ASSETS[DG.curtainSrc(id).split('?')[0]]) || DG.curtainSrc(id)})"></i>` }));
       if (tab === 'floors') return Object.entries(DG.FLOORS).map(([id, x]) => ({ id, name: x.name, on: h.floor === id, html: `<i class="dc-sw" style="background-image:url(${thumb('floor', id)})"></i>` }));
       return Object.entries(DG.DECOR).map(([id, x]) => {
         const own = st.inventory.decor.includes(id);
@@ -549,7 +552,7 @@
           <div class="dc-view"><canvas id="dc-prev"></canvas></div>
           <div class="dc-tabs">${Object.entries(TABS).map(([k, x]) => `<button class="dc-tab ${k === tab ? 'on' : ''}" data-tab="${k}"><span>${ico(x.icon)}</span>${x.label}</button>`).join('')}</div>
           <div class="dc-panel" id="dc-panel"></div>
-          <div class="dc-info"><span class="dc-i">i</span><p>Walls, patterns and floors are free to change anytime. Buy more decorations in the <b>Shop!</b> 🛍️</p></div>
+          <div class="dc-info"><span class="dc-i">i</span><p>Walls, patterns, floors and curtains are free to change anytime. Buy more decorations in the <b>Shop!</b> 🛍️</p></div>
           <div class="dc-foot"><button class="dc-shop" id="dc-shop">🛍️ Shop Decor</button><button class="dc-done" id="dc-done">Done</button></div>
         </div>`,
       onClose() { cancelAnimationFrame(raf); DG.save(); },
@@ -584,7 +587,7 @@
               if (b.classList.contains('locked')) { DG.ui.toast(`${DG.DECOR[id].icon} ${DG.DECOR[id].name} is in the Shop for 🪙${DG.DECOR[id].price}`); return; }
               const eq = st.equipped.decor, i = eq.indexOf(id); if (i >= 0) eq.splice(i, 1); else eq.push(id);
             } else {
-              const key = { walls: 'wall', patterns: 'pattern', floors: 'floor' }[tab];
+              const key = { walls: 'wall', patterns: 'pattern', floors: 'floor', curtains: 'curtain' }[tab];
               h[key] = id; DG.unlock('decorator');
             }
             DG.audio.play('pop'); DG.save(); draw();

@@ -166,6 +166,23 @@ window.DG = window.DG || {};
     carpet:  { name: 'Fluffy Carpet', a: '#b07ccc', b: '#a26fbf', line: null, art: true },
   };
 
+  /* Curtains for the window (your art). 'classic' is the window the room comes with. */
+  DG.CURTAINS = {
+    classic:  { name: 'Classic' },
+    sprig:    { name: 'Leafy Sprigs' },
+    stripe:   { name: 'Blue Stripes' },
+    gingham:  { name: 'Sunny Gingham' },
+    starry:   { name: 'Starry Teal' },
+    cabin:    { name: 'Cosy Stripes' },
+    lavender: { name: 'Lavender Waves' },
+    buffalo:  { name: 'Green Check' },
+    navy:     { name: 'Navy Pinstripe' },
+    tartan:   { name: 'Red Tartan' },
+    tweed:    { name: 'Grey Tweed' },
+    mustard:  { name: 'Mustard' },
+    peaks:    { name: 'Mountain Peaks' },
+  };
+
   DG.FOODS = {
     rice:   { name: 'Rice Bowl',         icon: '🍚', price: 0,  free: true, full: 25, hap: 2,  en: 0,
               desc: 'Free everyday meal. Always available!' },
