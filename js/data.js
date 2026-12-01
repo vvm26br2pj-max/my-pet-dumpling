@@ -162,9 +162,8 @@ window.DG = window.DG || {};
   DG.FLOORS = {
     wood:    { name: 'Honey Wood',  a: '#eac9a0', b: '#ddb487', line: 'rgba(160,110,60,0.25)' },
     dark:    { name: 'Walnut',      a: '#b98a62', b: '#a3764f', line: 'rgba(80,50,25,0.3)' },
-    checker: { name: 'Checkers',    a: '#fff4e6', b: '#f4c7c7', line: null, checker: true },
-    tatami:  { name: 'Tatami',      a: '#dfe3b0', b: '#cfd59a', line: 'rgba(110,120,50,0.3)', tatami: true },
-    carpet:  { name: 'Fluffy Carpet', a: '#d9cdf2', b: '#cbbdea', line: null },
+    checker: { name: 'Checkers',    a: '#2a2a30', b: '#f6f2ec', line: null, checker: true, art: true },
+    carpet:  { name: 'Fluffy Carpet', a: '#b07ccc', b: '#a26fbf', line: null, art: true },
   };
 
   DG.FOODS = {
@@ -249,6 +248,7 @@ window.DG = window.DG || {};
     fish:     { name: 'Fishbowl',        icon: '🐠', price: 35 },
     beanbag:  { name: 'Beanbag',         icon: '🛋️', price: 30 },
     teddy:    { name: 'Teddy Bear',      icon: '🧸', price: 25 },
+    floorlamp:{ name: 'Star Lamp',       icon: '🏮', price: 30 },
   };
 
   DG.ARENAS = {

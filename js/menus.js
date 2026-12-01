@@ -259,7 +259,7 @@
       if (tab === 'accessories') return Object.entries(DG.ACCESSORIES).map(([id, x]) => ({ cat: 'accessories', id, name: x.name, price: x.price, own: inv.accessories.includes(id), art: `<img src="${A(`img/col/a-${id}.webp`)}" alt="">` }));
       if (tab === 'toys') return Object.entries(DG.TOYS).filter(([, x]) => x.price > 0).map(([id, x]) => ({ cat: 'toys', id, name: x.name, price: x.price, own: inv.toys.includes(id), art: `<canvas class="sh-cv" data-toy="${id}" width="120" height="120"></canvas>` }));
       if (tab === 'decor') return Object.entries(DG.DECOR).map(([id, x]) => ({ cat: 'decor', id, name: x.name, price: x.price, own: inv.decor.includes(id),
-        art: RM.includes(id) ? `<img src="${A(`img/rm_${id}.webp`)}" alt="">` : `<span class="sh-emoji">${x.icon}</span>` }));
+        art: `<img src="${A(`img/r2_${id}.webp`)}" alt="">` }));
       return Object.entries(DG.TAP_MOVES).map(([id, x]) => {
         const can = DG.canUseMove(id), o = ORB[id] || ['#ffb34a', ''];
         return { cat: 'abilities', id, name: DG.MOVES[id].name, price: x.price, own: st.moves && st.moves.owned.includes(id), why: can.ok ? '' : can.why,
@@ -495,7 +495,7 @@
       const full = document.createElement('canvas'); full.width = R.W * 0.5; full.height = (R.H + 140) * 0.5;
       const c = full.getContext('2d'), keep = [DG.devNight, DG.devSky]; c.scale(0.5, 0.5);
       DG.devNight = false; DG.devSky = { hour: 12, weather: 'clear' }; // samples always in daylight
-      try { DG.draw.room(c, { t: 0, decor: [], toys: [], home, bottom: 140 }); } finally { [DG.devNight, DG.devSky] = keep; }
+      try { DG.draw.room(c, { t: 0, decor: [], toys: [], home, bottom: 140, noBowl: true }); } finally { [DG.devNight, DG.devSky] = keep; }
       const out = document.createElement('canvas'); out.width = out.height = 96;
       out.getContext('2d').drawImage(full, box[0] * 0.5, box[1] * 0.5, box[2] * 0.5, box[3] * 0.5, 0, 0, 96, 96);
       return out.toDataURL();
@@ -509,9 +509,17 @@
           DG.WALLS.__pv = w0.dark ? { a: w0.a, b: mx(w0.a, '#ffffff', 0.45), trim: w0.trim, dark: true } : { a: mx(w0.a, '#ffffff', 0.3), b: mx(w0.trim, '#000000', 0.12), trim: w0.trim };
           over = { pattern: id, wall: '__pv' };
         } else over = { floor: id };
-        try { thumbs[key] = sample(Object.assign({}, h, over), kind === 'pattern' ? 'wall' : 'floor'); } finally { delete DG.WALLS.__pv; }
+        try {
+          if (kind === 'pattern') { // just the wallpaper itself, with nothing from the room in front of it
+            const out = document.createElement('canvas'); out.width = out.height = 96; const c = out.getContext('2d');
+            c.scale(96 / 150, 96 / 150); c.translate(-380, -60); DG.draw.wallPaintOn(c, R.W, R.floorY, DG.WALLS.__pv, id);
+            thumbs[key] = out.toDataURL();
+          } else thumbs[key] = sample(Object.assign({}, h, over), 'floor');
+        } finally { delete DG.WALLS.__pv; }
       }
-      return thumbs[key];
+      const out = thumbs[key];
+      if (kind === 'floor' && !DG.floorArtReady(id)) delete thumbs[key]; // its art is still loading: draw it again next time
+      return out;
     };
     const items = () => {
       if (tab === 'walls') return Object.entries(DG.WALLS).filter(([, x]) => !x.custom).map(([id, x]) => ({ id, name: x.name, on: h.wall === id,
@@ -553,7 +561,7 @@
           // same framing as the home screen on a phone: a strip of wall above the window, the furniture, then floor
           const dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
           if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
-          const TOP = 18, baseF = R.W < 700 ? 125 : 10, need = R.H - TOP + baseF;
+          const TOP = R.attic ? 18 - R.atticTop * 0.85 : 18, baseF = R.attic ? 90 : R.W < 700 ? 125 : 10, need = R.H - TOP + baseF;
           let s = cw / R.W, ox = 0;
           if (ch / s < need) { s = ch / need; ox = (cw - R.W * s) / 2; }
           const F = ch / s - (R.H - TOP);
@@ -824,7 +832,7 @@
         <div class="dev-row"><button data-d="away">Simulate 12h away</button><button data-d="coins">+100 coins</button></div>
         <div class="dev-row"><button data-d="low">Lower needs</button><button data-d="fill">Fill needs</button></div>
         <div class="dev-row"><button data-d="night">Toggle fake night</button><button data-d="lowEnergy">Energy to 30</button></div>
-        <div class="dev-row"><button data-d="sky">Window: next time of day</button><button data-d="wx">Window: next weather</button></div>` : '<div class="dev-info">No pet adopted yet.</div>'}
+        <div class="dev-row"><button data-d="sky">Window: next time of day</button></div>` : '<div class="dev-info">No pet adopted yet.</div>'}
         <div class="dev-row"><button data-d="reset" class="danger">Reset test save</button></div>`;
       el.querySelector('#dv-x').onclick = () => (el.hidden = true);
       const sel = el.querySelector('#dv-stage');

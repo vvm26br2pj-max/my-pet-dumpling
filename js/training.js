@@ -45,6 +45,300 @@
   }
 
   /* ======================= GAMES ======================= */
+  /* ---------- Steamer Balance on phones: your kitchen picture, with steam, the waterfall, and the plank drawn on top ---------- */
+  const SB = {};
+  if (typeof Image !== 'undefined') { SB.bg = new Image(); SB.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/sb_bg.webp']) || 'img/sb_bg.webp?v=1'; }
+  const sbReady = () => SB.bg && SB.bg.complete && SB.bg.naturalWidth;
+  /** Picture pixels (857 x 1750) to play-area units: fills the width, centred up and down. */
+  function sbMap() {
+    const s = Math.max(W / 857, H / 1750), ox = (W - 857 * s) / 2, oy = (H - 1750 * s) / 2;
+    return { s, ox, oy, x: (ax) => ox + ax * s, y: (ay) => oy + ay * s };
+  }
+  function sbPuff() {
+    if (SB.puff) return SB.puff;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const p = c.getContext('2d');
+    const gr = p.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.4, 'rgba(255,250,245,0.45)'); gr.addColorStop(1, 'rgba(255,250,245,0)');
+    p.fillStyle = gr; p.fillRect(0, 0, 64, 64); return (SB.puff = c);
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  /** Steam rising off the two side steamers and the waterfall in the round window (from your animation), in picture pixels. */
+  function sbAmbient(fx, dt, t) {
+    const puff = sbPuff();
+    if (!fx.init) {
+      fx.init = true; fx.steam = []; fx.mist = [];
+      fx.src = [{ x: 72, y: 772, spread: 50, rate: 0.9, acc: 0 }, { x: 812, y: 788, spread: 40, rate: 0.8, acc: 0 }];
+      fx.streaks = Array.from({ length: 46 }, () => ({ u: Math.random(), y: rnd(424, 564), len: rnd(14, 38), speed: rnd(70, 120), w: rnd(0.8, 2.2), a: rnd(0.25, 0.6) }));
+      for (let i = 0; i < 120; i++) sbAmbient(fx, 1 / 30, t - (120 - i) / 30); // warm up so steam is already rising
+    }
+    // waterfall (the window lattice stays in front of it)
+    const LE = [[465, 507], [467, 502], [472, 498.5], [479, 496], [492, 493], [514, 489.5], [534, 487], [564, 484]];
+    const RE = [[464, 544], [468, 545], [489, 539], [514, 535], [539, 535], [564, 537]];
+    const xAt = (y, left) => { const e = left ? LE : RE; if (y <= e[0][0]) return e[0][1];
+      for (let i = 1; i < e.length; i++) if (y <= e[i][0]) { const k = (y - e[i - 1][0]) / (e[i][0] - e[i - 1][0]); return e[i - 1][1] + (e[i][1] - e[i - 1][1]) * k; }
+      return e[e.length - 1][1]; };
+    ctx.save(); ctx.beginPath(); ctx.moveTo(LE[0][1], LE[0][0]); RE.forEach(([y, x]) => ctx.lineTo(x, y)); for (let i = LE.length - 1; i >= 0; i--) ctx.lineTo(LE[i][1], LE[i][0]); ctx.closePath(); ctx.clip();
+    const off = (t * 0.6) % 1, sh = ctx.createLinearGradient(0, 464, 0, 564);
+    sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(Math.max(0, off - 0.15), 'rgba(255,255,255,0)'); sh.addColorStop(off, 'rgba(235,248,255,0.18)');
+    sh.addColorStop(Math.min(1, off + 0.15), 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh; ctx.fillRect(470, 464, 90, 100); ctx.lineCap = 'round';
+    for (const st of fx.streaks) {
+      st.y += st.speed * dt;
+      if (st.y - st.len > 564) { st.y = 464 - rnd(0, 30); st.u = Math.random(); st.len = rnd(14, 38); }
+      const yc = Math.min(Math.max(st.y, 464), 564), x = xAt(yc, true) + (xAt(yc, false) - xAt(yc, true)) * st.u;
+      const gr = ctx.createLinearGradient(0, st.y - st.len, 0, st.y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${st.a})`);
+      ctx.strokeStyle = gr; ctx.lineWidth = st.w; ctx.beginPath(); ctx.moveTo(x, st.y - st.len); ctx.lineTo(x - 0.6, st.y); ctx.stroke();
+    }
+    ctx.restore();
+    // a little splash mist at the foot of the fall, kept behind the lattice
+    for (let n = 0; n < 2; n++) if (Math.random() < dt * 30) fx.mist.push({ x: rnd(488, 534), y: rnd(556, 566), vx: rnd(-6, 6), vy: rnd(-9, -3), size: rnd(5, 10), grow: rnd(4, 8), life: 0, max: rnd(1.2, 2.2) });
+    ctx.save(); ctx.beginPath(); ctx.ellipse(510, 562, 34, 15, 0, 0, TAU); ctx.rect(440, 569, 0, 0);
+    [[541, 538, 14, 80], [500, 569, 44, 14], [500, 569, 14, 50], [440, 594, 106, 14]].forEach(([x, y, w, h]) => { ctx.moveTo(x, y); ctx.rect(x, y, w, h); });
+    ctx.clip('evenodd'); ctx.globalCompositeOperation = 'screen';
+    for (let i = fx.mist.length - 1; i >= 0; i--) {
+      const m = fx.mist[i]; m.life += dt; if (m.life > m.max) { fx.mist.splice(i, 1); continue; }
+      const k = m.life / m.max, sz = m.size + m.grow * m.life; m.x += m.vx * dt; m.y += m.vy * dt;
+      ctx.globalAlpha = Math.sin(Math.PI * k) * 0.35; ctx.drawImage(puff, m.x - sz / 2, m.y - sz / 2, sz, sz);
+    }
+    ctx.restore();
+    // steam
+    for (const sc of fx.src) { sc.acc += dt * sc.rate * 6; while (sc.acc > 1) { sc.acc--;
+      fx.steam.push({ x: sc.x + rnd(-sc.spread, sc.spread), y: sc.y + rnd(-6, 6), vy: rnd(24, 40), drift: rnd(-6, 6), ph: rnd(0, TAU), wob: rnd(8, 18), size: rnd(22, 34), grow: rnd(18, 30), life: 0, max: rnd(3.5, 5.5) }); } }
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (let i = fx.steam.length - 1; i >= 0; i--) {
+      const p = fx.steam[i]; p.life += dt; if (p.life > p.max) { fx.steam.splice(i, 1); continue; }
+      const k = p.life / p.max; p.y -= p.vy * dt;
+      const x = p.x + p.drift * p.life + Math.sin(t * 1.4 + p.ph + k * 3) * p.wob * k, sz = p.size + p.grow * p.life;
+      ctx.globalAlpha = Math.min(1, k * 5) * Math.pow(1 - k, 1.6) * 0.5; ctx.drawImage(puff, x - sz / 2, p.y - sz / 2, sz, sz * 1.15);
+    }
+    ctx.restore();
+  }
+  /** A plump five-point star, like the one in the picture. */
+  function sbStar(x, y, r, gold) {
+    ctx.save(); ctx.translate(x, y); ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.5 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.closePath(); ctx.lineJoin = 'round';
+    const gr = ctx.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, gold ? '#ffe45c' : '#fff07a'); gr.addColorStop(1, gold ? '#f5a20f' : '#f7c22a');
+    ctx.fillStyle = gr; ctx.strokeStyle = gold ? '#d98a00' : '#e0a516'; ctx.lineWidth = r * 0.12; ctx.stroke(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-r * 0.2, -r * 0.3, r * 0.18, r * 0.1, -0.6, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /** One frame of Steamer Balance in the kitchen. */
+  function drawKitchen(g, G0) {
+    const { px, py, L, art: m } = G0, R = L * 1.077, s = m.s;
+    const now = performance.now() / 1000, dt = Math.min(0.05, g.fxLast ? now - g.fxLast : 0); g.fxLast = now;
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(SB.bg, m.ox, m.oy, 857 * s, 1750 * s);
+    ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(s, s); sbAmbient(g.fx || (g.fx = {}), dt, now); ctx.restore();
+    // the plank on top of the steamer stack, tipping with the wobble
+    const top = -30 * s, face = 38 * s, edge = 15 * s;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(g.ang);
+    ctx.fillStyle = 'rgba(60,30,10,0.25)'; DG.roundRect(ctx, -R + 4, top + 8 * s, R * 2, face + edge, 6 * s); ctx.fill(); // soft shadow
+    let gr = ctx.createLinearGradient(0, top, 0, top + face); gr.addColorStop(0, '#f6d88e'); gr.addColorStop(1, '#e3b562');
+    ctx.fillStyle = gr; DG.roundRect(ctx, -R, top, R * 2, face, 5 * s); ctx.fill();
+    gr = ctx.createLinearGradient(0, top + face, 0, top + face + edge); gr.addColorStop(0, '#c98d3c'); gr.addColorStop(1, '#a86f2b');
+    ctx.fillStyle = gr; DG.roundRect(ctx, -R, top + face - 2 * s, R * 2, edge + 2 * s, 4 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,70,20,0.55)'; ctx.lineWidth = Math.max(1, 2 * s); DG.roundRect(ctx, -R, top, R * 2, face + edge, 5 * s); ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,105,40,0.22)'; ctx.lineWidth = Math.max(1, 1.4 * s); // wood grain
+    for (let i = 0; i < 3; i++) { const yy = top + face * (0.3 + i * 0.22); ctx.beginPath(); ctx.moveTo(-R + 12 * s, yy); ctx.bezierCurveTo(-R * 0.3, yy - 3 * s, R * 0.3, yy + 3 * s, R - 12 * s, yy); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-R + 6 * s, top + 3 * s, R * 2 - 12 * s, 3 * s);
+    ctx.fillStyle = 'rgba(126,200,60,0.85)'; ctx.fillRect(-g.zone * L, top + 1.5 * s, g.zone * 2 * L, face - 3 * s); // the safe middle
+    ctx.fillStyle = 'rgba(90,160,40,0.9)'; ctx.fillRect(-g.zone * L, top + face - 3 * s, g.zone * 2 * L, edge);
+    ctx.fillStyle = '#d8231f'; ctx.beginPath(); ctx.arc(0, top + face * 0.55, 11 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(-3.5 * s, top + face * 0.55 - 3.5 * s, 3.5 * s, 0, TAU); ctx.fill();
+    g.stars.forEach((st) => { // stars in little glass bubbles, floating above the plank
+      const sy = top - 62 * s + Math.sin(T * 3 + st.bob) * 6 * s, sx = st.x * L, r = (st.gold ? 44 : 38) * s;
+      ctx.globalAlpha = Math.min(1, st.life * 1.5) * (st.life < 0.8 ? 0.5 + 0.5 * Math.abs(Math.sin(T * 12)) : 1);
+      const bg2 = ctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r); bg2.addColorStop(0, st.gold ? 'rgba(255,230,140,0.55)' : 'rgba(255,245,210,0.35)'); bg2.addColorStop(1, 'rgba(255,255,255,0.12)');
+      ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.5 * s; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(sx, sy, r * 0.72, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+      sbStar(sx, sy, r * 0.62, st.gold);
+      ctx.globalAlpha = 1;
+    });
+    if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: top + 6 * s, size: 150 * s, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
+    ctx.restore();
+    if (g.fallT > 0) { const k = 1.2 - g.fallT; DG.draw.dumpling(ctx, petOpts({ x: px + g.fallDir * (R + k * 120), y: py - 16 + k * k * 400, size: 150 * s, mood: 'dizzy', rot: k * 6 * g.fallDir, shadow: false })); }
+    if (g.gust) {
+      const k = Math.min(1, g.gust.t / 0.9), dir = g.gust.dir, ax = px - dir * (L + 40), ay = py - 70;
+      ctx.save(); ctx.globalAlpha = g.gust.hit ? Math.max(0, 1 - (g.gust.t - 0.9) * 2) : 0.5 + 0.5 * Math.abs(Math.sin(T * 10));
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(ax - dir * i * 16 + dir * k * 30, ay + Math.sin(T * 6 + i) * 6, 16 - i * 2, 0, TAU); ctx.fill(); }
+      ctx.translate(px, py - 170); ctx.scale(dir, 1);
+      ctx.fillStyle = '#5aa8ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-50, -12); ctx.lineTo(20, -12); ctx.lineTo(20, -28); ctx.lineTo(55, 0); ctx.lineTo(20, 28); ctx.lineTo(20, 12); ctx.lineTo(-50, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.restore();
+      if (!g.gust.hit) { ctx.font = '800 20px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText('💨 Steam gust!', px, py - 210); ctx.fillStyle = '#3a78d0'; ctx.fillText('💨 Steam gust!', px, py - 210); }
+    }
+    // the knob on the painted "hold & slide" track shows how far your finger has slid
+    const v = clamp(g.steer + g.tilt, -1, 1), kx = m.x(428 + v * 241), ky = m.y(1582), kr = 26 * s;
+    const kg = ctx.createRadialGradient(kx - kr * 0.3, ky - kr * 0.35, kr * 0.1, kx, ky, kr); kg.addColorStop(0, '#c9a2ff'); kg.addColorStop(1, '#8a4ff0');
+    ctx.fillStyle = 'rgba(60,30,90,0.25)'; ctx.beginPath(); ctx.arc(kx, ky + 3 * s, kr, 0, TAU); ctx.fill();
+    ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(kx, ky, kr, 0, TAU); ctx.fill();
+    if (tiltOn()) { ctx.font = '600 13px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9c9'; ctx.fillText('(or tilt your phone)', W / 2, m.y(1625)); }
+  }
+
+  /* ---------- Jump Rope on phones: your cherry-blossom garden, with shimmering water, the waterfall, mist and falling petals ---------- */
+  const JR = {};
+  if (typeof Image !== 'undefined') { JR.bg = new Image(); JR.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/jr_bg.webp']) || 'img/jr_bg.webp?v=1'; }
+  const jrReady = () => JR.bg && JR.bg.complete && JR.bg.naturalWidth;
+  /** Picture pixels (843 x 1770, the top bar cut off) to play-area units: fills the area, centred. */
+  function jrMap() {
+    const s = Math.max(W / 843, H / 1770), ox = (W - 843 * s) / 2, oy = (H - 1770 * s) / 2;
+    return { s, ox, oy, x: (ax) => ox + ax * s, y: (ay) => oy + ay * s };
+  }
+  // shapes from your animation, in the original picture's pixels (before the top bar was cut off)
+  const JW = [[205, 1068], [235, 1056], [300, 1058], [360, 1056], [420, 1046], [455, 1030], [470, 1012], [490, 1003], [530, 1002], [560, 1008], [576, 1020], [590, 1030], [612, 1042],
+    [618, 1074], [665, 1076], [705, 1080], [712, 1090], [690, 1098], [672, 1112], [668, 1140], [650, 1158], [560, 1166], [470, 1170], [400, 1172], [330, 1168], [260, 1160], [215, 1140], [200, 1100]];
+  const JF = [
+    { poly: [[684, 790], [700, 785], [722, 782], [717, 795], [713, 810], [709, 830], [705, 850], [701, 863], [670, 863], [669, 850], [671, 835], [673, 818], [677, 802]], n: 60 },
+    { poly: [[654, 862], [672, 858], [690, 857], [700, 860], [694, 874], [684, 888], [674, 904], [669, 924], [664, 944], [652, 948], [642, 942], [643, 918], [646, 890]], n: 60 },
+    { poly: [[476, 1005], [500, 1002], [530, 1003], [546, 1012], [548, 1030], [540, 1044], [512, 1048], [484, 1045], [474, 1030], [472, 1014]], n: 24, flow: true },
+  ];
+  const JMIST = [{ x: 656, y: 940, spread: 26, rate: 9, size: 16 }, { x: 684, y: 862, spread: 18, rate: 5, size: 10 }, { x: 510, y: 1032, spread: 20, rate: 1.5, size: 6 }];
+  const PETC = [['#ffd6e4', '#f59bbb'], ['#ffe3ec', '#f7a8c4'], ['#ffcadb', '#ec86aa'], ['#fff0f5', '#f6b3cb']];
+  const jbox = (p) => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
+  const jpath = (c, p) => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]); c.closePath(); };
+  function jrNewPetal(scatter) {
+    const r = Math.random(), e = r < 0.75 ? [0, 480, 90, 420] : r < 0.9 ? [690, 843, 620, 700] : [0, 843, -30, -10], size = rnd(7, 14);
+    return { x: scatter ? rnd(0, 843) : rnd(e[0], e[1]), y: scatter ? rnd(0, 1866 * 0.9) : rnd(e[2], e[3]), size, vy: rnd(28, 55) * (size / 8), vx: rnd(10, 30),
+      swA: rnd(15, 40), swF: rnd(0.6, 1.4), ph: rnd(0, TAU), rot: rnd(0, TAU), spin: rnd(-2, 2), flip: rnd(0, TAU), flipS: rnd(1.5, 4), col: pick1(PETC), t: 0, fade: scatter ? 1 : 0 };
+  }
+  /** The garden's moving parts, drawn in original-picture pixels. */
+  function jrAmbient(fx, dt, t) {
+    const wb = jbox(JW);
+    if (!fx.init) {
+      fx.init = true; fx.mist = []; fx.macc = JMIST.map(() => 0); fx.petals = Array.from({ length: 16 }, () => jrNewPetal(true));
+      const spark = (rp) => ({ x: rnd(wb.x0 + 10, wb.x1 - 10), y: rnd(wb.y0 + 10, wb.y1 - 8), len: rnd(4, 14), life: rp ? Math.random() : 0, speed: rnd(0.25, 0.6), drift: rnd(2, 6) });
+      fx.spark = spark; fx.sparks = Array.from({ length: 38 }, () => spark(true));
+      fx.falls = JF.map((f) => { const r = jbox(f.poly); return { f, r, list: Array.from({ length: f.n }, () => (f.flow ? jrRip(r, true) : jrStreak(r, true))) }; });
+    }
+    // water: the picture's own pond, redrawn in thin strips that sway sideways, plus glints
+    ctx.save(); jpath(ctx, JW); ctx.clip();
+    for (let y = wb.y0; y < wb.y1; y += 2) {
+      const dep = (y - wb.y0) / (wb.y1 - wb.y0), amp = 0.8 + dep * 1.6, dx = Math.sin(y * 0.22 + t * 2.2) * amp + Math.sin(y * 0.07 - t * 1.3) * amp * 0.6;
+      ctx.drawImage(JR.bg, wb.x0, y - 96, wb.x1 - wb.x0, 2, wb.x0 + dx, y, wb.x1 - wb.x0, 2);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const by = wb.y0 + ((t * 6 + i * 40) % (wb.y1 - wb.y0)), gr = ctx.createLinearGradient(0, by - 6, 0, by + 6);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.fillRect(wb.x0, by - 6, wb.x1 - wb.x0, 12); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round';
+    fx.sparks.forEach((sp2, i) => { sp2.life += dt * sp2.speed; if (sp2.life >= 1) { fx.sparks[i] = fx.spark(false); return; }
+      const a = Math.sin(sp2.life * Math.PI), x = sp2.x + sp2.life * sp2.drift; ctx.strokeStyle = `rgba(255,255,245,${0.45 * a})`; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(x - sp2.len / 2, sp2.y); ctx.lineTo(x + sp2.len / 2, sp2.y); ctx.stroke(); });
+    ctx.restore();
+    // the waterfall's two drops and the stream under the bridge
+    fx.falls.forEach((F) => {
+      const r = F.r; ctx.save(); jpath(ctx, F.f.poly); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      if (F.f.flow) F.list.forEach((q, i) => { q.y += q.speed * dt; q.x += q.drift * dt; if (q.y > r.y1 + 4) { F.list[i] = jrRip(r, false); return; }
+        const k = (q.y - r.y0) / (r.y1 - r.y0), a = q.a * Math.sin(Math.max(0, Math.min(1, k)) * Math.PI) * (0.6 + 0.4 * Math.sin(t * 3 + q.ph)), wob = Math.sin(t * 2 + q.ph) * 1.2;
+        ctx.strokeStyle = `rgba(250,253,255,${a})`; ctx.lineWidth = q.w; ctx.beginPath(); ctx.moveTo(q.x - q.len / 2 + wob, q.y); ctx.quadraticCurveTo(q.x + wob, q.y - 1.2, q.x + q.len / 2 + wob, q.y); ctx.stroke(); });
+      else {
+        for (let i = 0; i < 3; i++) { const span = r.y1 - r.y0 + 40, py = r.y0 - 20 + ((t * 45 + i * span / 3) % span), gr = ctx.createLinearGradient(0, py - 14, 0, py + 14);
+          gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.fillRect(r.x0 - 10, py - 14, r.x1 - r.x0 + 20, 28); }
+        F.list.forEach((q, i) => { q.y += q.speed * dt; if (q.y - q.len > r.y1 + 10) { F.list[i] = jrStreak(r, false); return; }
+          const gr = ctx.createLinearGradient(0, q.y - q.len, 0, q.y); gr.addColorStop(0, 'rgba(225,242,255,0)'); gr.addColorStop(1, `rgba(245,252,255,${q.a})`);
+          ctx.strokeStyle = gr; ctx.lineWidth = q.w; ctx.beginPath(); ctx.moveTo(q.x, q.y - q.len); ctx.quadraticCurveTo(q.x + q.bend, q.y - q.len / 2, q.x, q.y); ctx.stroke(); });
+      }
+      ctx.restore();
+    });
+    // mist where the water lands
+    JMIST.forEach((m2, i) => { fx.macc[i] += dt * m2.rate; while (fx.macc[i] >= 1) { fx.macc[i]--;
+      fx.mist.push({ x: m2.x + rnd(-m2.spread, m2.spread) * 0.6, y: m2.y + rnd(-4, 4), vx: rnd(-8, 8), vy: rnd(-14, -5), r: m2.size * rnd(0.6, 1.1), grow: m2.size * rnd(0.8, 1.5), life: 0, max: rnd(1.6, 2.8) }); } });
+    for (let i = fx.mist.length - 1; i >= 0; i--) { const q = fx.mist[i]; q.life += dt; if (q.life > q.max) { fx.mist.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt; const k = q.life / q.max, r = q.r + q.grow * k, gr = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+      gr.addColorStop(0, `rgba(255,255,255,${Math.sin(k * Math.PI) * 0.28})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill(); }
+  }
+  /** Cherry petals drifting down over everything (drawn last). */
+  function jrPetals(fx, dt) {
+    fx.petals.forEach((p2, i) => {
+      p2.t += dt; p2.fade = Math.min(1, p2.fade + dt * 1.5); p2.y += p2.vy * dt; p2.x += (p2.vx + Math.cos(p2.t * p2.swF + p2.ph) * p2.swA) * dt; p2.rot += p2.spin * dt; p2.flip += p2.flipS * dt;
+      if (p2.y > 1886 || p2.x > 873) { fx.petals[i] = jrNewPetal(false); return; }
+      const z = p2.size; ctx.save(); ctx.translate(p2.x, p2.y); ctx.rotate(p2.rot); ctx.scale(1, Math.max(0.15, Math.abs(Math.cos(p2.flip)))); ctx.globalAlpha = p2.fade;
+      const gr = ctx.createLinearGradient(0, -z, 0, z); gr.addColorStop(0, p2.col[0]); gr.addColorStop(1, p2.col[1]); ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.moveTo(0, z); ctx.bezierCurveTo(-z * 0.95, z * 0.35, -z * 0.75, -z * 0.85, -z * 0.18, -z * 0.95); ctx.lineTo(0, -z * 0.7); ctx.lineTo(z * 0.18, -z * 0.95);
+      ctx.bezierCurveTo(z * 0.75, -z * 0.85, z * 0.95, z * 0.35, 0, z); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(0, z * 0.8); ctx.lineTo(0, -z * 0.5); ctx.stroke(); ctx.restore();
+    });
+  }
+  const jrStreak = (r, any) => ({ x: rnd(r.x0, r.x1), y: any ? rnd(r.y0 - 30, r.y1) : r.y0 - rnd(0, 40), len: rnd(14, 42), speed: rnd(80, 140), w: rnd(0.6, 1.8), a: rnd(0.12, 0.38), bend: rnd(-0.6, 0.6) });
+  const jrRip = (r, any) => ({ x: rnd(r.x0 + 4, r.x1 - 4), y: any ? rnd(r.y0, r.y1) : r.y0 + rnd(0, 6), len: rnd(5, 14), speed: rnd(9, 18), drift: rnd(-4, 4), w: rnd(0.8, 1.4), a: rnd(0.18, 0.4), ph: rnd(0, TAU) });
+
+  /* ---------- Pea Dodge on phones: your pond garden, with swimming koi, lily-pad ripples and your pea sprites ---------- */
+  const PD = {};
+  if (typeof Image !== 'undefined') ['bg', 'water_tr', 'water_bl', 'pea', 'pea_roll', 'pea_fall', 'pea_squish', 'pea_flat', 'pea_gold'].forEach((n) => {
+    const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/pd_${n}.webp`]) || `img/pd_${n}.webp?v=2`; PD[n] = im;
+  });
+  const pdReady = () => ['bg', 'pea', 'pea_roll', 'pea_fall', 'pea_squish', 'pea_gold'].every((n) => PD[n] && PD[n].complete && PD[n].naturalWidth);
+  /** Picture pixels (1089 x 1337, the top bar cut off) to play-area units: the board fills the width, the picture sits in the middle. */
+  function pdMap() {
+    const s = W / 880, ox = W / 2 - 544 * s, oy = Math.max(0, (H - 1337 * s) / 2 - 10);
+    return { s, ox, oy, x: (ax) => ox + ax * s, y: (ay) => oy + ay * s };
+  }
+  const PDW = [{ n: 'water_tr', x: 800, y: -108, w: 289, h: 330, pond: 'tr' }, { n: 'water_bl', x: 0, y: 992, w: 300, h: 345, pond: 'bl' }];
+  const PADS = [{ x: 1000, y: 22, r: 30 }, { x: 1070, y: 12, r: 17 }, { x: 1025, y: 92, r: 43 }, { x: 18, y: 1117, r: 25 }, { x: 42, y: 1177, r: 32 }, { x: 85, y: 1262, r: 37 }];
+  const ROUTES = {
+    tr: [[[1140, 32], [860, 77], [1140, 167]], [[1140, 167], [870, 122], [1140, 22]], [[950, -58], [925, 142], [1140, 127]], [[1140, 92], [900, 152], [960, -68]]],
+    bl: [[[-60, 1097], [240, 1202], [40, 1392]], [[40, 1392], [230, 1192], [-60, 1082]], [[-60, 1312], [210, 1222], [-60, 1142]], [[-60, 1152], [200, 1272], [110, 1392]]],
+  };
+  const KOI = [{ body: '#ff8a3a', belly: '#ffc07a', line: '#b34a1c', patch: '#fffaf0' }, { body: '#fff6ea', belly: '#ffffff', line: '#c06a3a', patch: '#ff7a33' },
+    { body: '#ffb02e', belly: '#ffd77a', line: '#b86d12', patch: null }, { body: '#ff6a3d', belly: '#ff9d6b', line: '#a63a1c', patch: '#2b2b33' }];
+  const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+  function newKoi(pond, delay) {
+    return { pond, delay, t: 0, dur: rnd(9, 14), len: rnd(50, 62), c: pick1(KOI), ph: rnd(0, TAU), seed: Math.random(),
+      route: pick1(ROUTES[pond]).map(([x, y]) => [x + rnd(-12, 12), y + rnd(-12, 12)]) };
+  }
+  const bez = (r, t) => { const u = 1 - t; return [u * u * r[0][0] + 2 * u * t * r[1][0] + t * t * r[2][0], u * u * r[0][1] + 2 * u * t * r[1][1] + t * t * r[2][1]]; };
+  const bezA = (r, t) => Math.atan2(2 * (1 - t) * (r[1][1] - r[0][1]) + 2 * t * (r[2][1] - r[1][1]), 2 * (1 - t) * (r[1][0] - r[0][0]) + 2 * t * (r[2][0] - r[1][0]));
+  /** One koi seen from above, wiggling as it swims (your animation). */
+  function drawKoi(c2, f, time) {
+    const t = f.t / f.dur, [x, y] = bez(f.route, t), ang = bezA(f.route, t), N = 14, pts = [];
+    for (let i = 0; i <= N; i++) { const q = i / N; pts.push([-q * f.len, Math.sin(f.ph + time * 7 - q * 3.2) * f.len * 0.09 * Math.pow(q, 1.4)]); }
+    const wAt = (q) => Math.sin(Math.min(1, q * 1.25) * Math.PI) ** 0.75 * 0.21 + (q < 0.12 ? 0.03 : 0);
+    const L = [], Rr = [];
+    pts.forEach((pt, i) => { const a2 = pts[Math.min(i + 1, N)], b2 = pts[Math.max(i - 1, 0)]; let nx = -(b2[1] - a2[1]), ny = b2[0] - a2[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const w = wAt(i / N) * f.len; L.push([pt[0] + nx * w, pt[1] + ny * w]); Rr.push([pt[0] - nx * w, pt[1] - ny * w]); });
+    const body = new Path2D(); body.moveTo(pts[0][0] + f.len * 0.02, pts[0][1]); L.forEach((q) => body.lineTo(q[0], q[1])); Rr.reverse().forEach((q) => body.lineTo(q[0], q[1])); body.closePath();
+    const tA = pts[N], tB = pts[N - 2], ta = Math.atan2(tA[1] - tB[1], tA[0] - tB[0]), TL = f.len * 0.38, flap = Math.sin(f.ph + time * 5);
+    c2.save(); c2.translate(x, y); c2.rotate(ang);
+    const tail = () => { c2.save(); c2.translate(pts[N - 1][0], pts[N - 1][1]); c2.rotate(ta); c2.beginPath(); c2.moveTo(0, 0);
+      c2.bezierCurveTo(TL * 0.5, -TL * 0.15, TL * 0.9, -TL * 0.6, TL * 1.05, -TL * 0.55); c2.quadraticCurveTo(TL * 0.7, 0, TL * 1.05, TL * 0.55); c2.bezierCurveTo(TL * 0.9, TL * 0.6, TL * 0.5, TL * 0.15, 0, 0); c2.restore(); };
+    const fin = (side) => { const z = f.len * 0.17; c2.save(); c2.translate(pts[3][0], pts[3][1]); c2.rotate(side * 0.5); c2.beginPath(); c2.moveTo(0, 0);
+      c2.quadraticCurveTo(z * 0.2, side * z * 0.9, -z * 0.7, side * z * (1 + side * flap * 0.25)); c2.quadraticCurveTo(-z * 0.5, side * z * 0.3, 0, 0); c2.restore(); };
+    c2.save(); c2.translate(5, 7); c2.fillStyle = 'rgba(0,45,60,0.22)'; c2.fill(body); tail(); c2.fill(); c2.restore(); // shadow on the pond floor
+    c2.lineJoin = 'round'; c2.lineWidth = 1.6; c2.strokeStyle = f.c.line; c2.fillStyle = f.c.belly; c2.globalAlpha = 0.75;
+    [1, -1].forEach((sd) => { fin(sd); c2.fill(); c2.stroke(); }); tail(); c2.fill(); c2.stroke();
+    c2.globalAlpha = 0.9;
+    const gr = c2.createLinearGradient(0, -f.len * 0.16, 0, f.len * 0.16); gr.addColorStop(0, f.c.body); gr.addColorStop(0.5, f.c.belly); gr.addColorStop(1, f.c.body);
+    c2.fillStyle = gr; c2.fill(body);
+    if (f.c.patch) { c2.save(); c2.clip(body); c2.fillStyle = f.c.patch; c2.beginPath();
+      c2.ellipse(-f.len * (0.25 + f.seed * 0.15), pts[4][1] + f.len * 0.05, f.len * 0.16, f.len * 0.1, 0.4, 0, TAU);
+      c2.ellipse(-f.len * (0.6 + f.seed * 0.1), pts[9][1] - f.len * 0.04, f.len * 0.12, f.len * 0.08, -0.3, 0, TAU); c2.fill(); c2.restore(); }
+    c2.stroke(body);
+    c2.strokeStyle = 'rgba(255,255,255,0.55)'; c2.lineWidth = 2; c2.lineCap = 'round'; c2.beginPath(); c2.moveTo(pts[1][0], pts[1][1] - f.len * 0.04);
+    for (let i = 2; i <= 6; i++) c2.lineTo(pts[i][0], pts[i][1] - f.len * 0.04); c2.stroke();
+    c2.fillStyle = '#2a1a14'; [-1, 1].forEach((sd) => { c2.beginPath(); c2.arc(-f.len * 0.08, sd * f.len * 0.075, f.len * 0.028, 0, TAU); c2.fill(); });
+    c2.restore();
+  }
+  /** The two ponds: clean water, koi and ripples drawn only on the open water, under the lily pads. Picture-pixel coordinates. */
+  function pdPonds(fx, dt, time) {
+    if (!fx.init) { fx.init = true; fx.koi = ['tr', 'tr', 'bl', 'bl'].map((p, i) => newKoi(p, i * 2.5 + rnd(0, 2))); fx.rings = []; fx.pads = PADS.map((p) => Object.assign({ next: rnd(0, 4) }, p)); fx.cv = {}; }
+    fx.koi.forEach((f, i) => { if (f.delay > 0) { f.delay -= dt; return; } f.t += dt; if (f.t >= f.dur) fx.koi[i] = newKoi(f.pond, rnd(1.5, 6)); });
+    fx.pads.forEach((p) => { if ((p.next -= dt) <= 0) { fx.rings.push({ x: p.x, y: p.y, r: p.r, age: 0, k: rnd(0.7, 1) }); p.next = rnd(4, 7); } });
+    fx.rings.forEach((r) => (r.age += dt)); fx.rings = fx.rings.filter((r) => r.age < 3.6);
+    PDW.forEach((w) => {
+      const im = PD[w.n]; if (!im || !im.complete || !im.naturalWidth) return;
+      const cv = fx.cv[w.n] || (fx.cv[w.n] = document.createElement('canvas')); if (cv.width !== w.w) { cv.width = w.w; cv.height = w.h; }
+      const c2 = cv.getContext('2d'); c2.globalCompositeOperation = 'source-over'; c2.clearRect(0, 0, w.w, w.h); c2.drawImage(im, 0, 0);
+      c2.globalCompositeOperation = 'source-atop'; c2.save(); c2.translate(-w.x, -w.y);
+      fx.koi.forEach((f) => { if (f.pond === w.pond && f.delay <= 0) drawKoi(c2, f, time); });
+      fx.rings.forEach((r) => { const q = r.age / 3.6, rad = r.r + 2 + (1 - (1 - q) ** 2) * 55, fade = Math.sin(Math.PI * Math.min(1, q * 1.3)) * (1 - q) * r.k;
+        if (fade > 0) { c2.beginPath(); c2.arc(r.x, r.y, rad, 0, TAU); c2.strokeStyle = `rgba(220,255,250,${0.32 * fade})`; c2.lineWidth = 1.6; c2.stroke(); } });
+      c2.restore();
+      ctx.drawImage(cv, w.x, w.y);
+    });
+  }
+
   const GAMES = {
     /* ---------- 1. Jump rope: stamina ---------- */
     jumprope: {
@@ -94,11 +388,65 @@
             }
           }
         };
-        const ground = () => (PT ? H - Math.max(70, H * 0.17) : H - 45);
+        const ground = () => (PT && jrReady() ? jrMap().y(1424) : PT ? H - Math.max(70, H * 0.17) : H - 45);
         g.perf = () => g.ok / Math.max(8, g.passes);
         g.hud = () => `Jumps <b>${g.ok}</b> · ⭐<b>${g.perfect}</b>`;
         g.summary = () => `${g.ok}/${g.passes} jumps cleared · ${g.perfect} perfect`;
+        /** Jump Rope in the cherry-blossom garden: picture coordinates throughout. */
+        const drawGarden = () => {
+          const m = jrMap(), now = performance.now() / 1000, dt = Math.min(0.05, g.fxLast ? now - g.fxLast : 0); g.fxLast = now;
+          ctx.fillStyle = '#f6dce6'; ctx.fillRect(0, 0, W, H);
+          ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(m.s, m.s);
+          ctx.drawImage(JR.bg, 0, 0);
+          ctx.save(); ctx.translate(0, -96); jrAmbient(g.garden || (g.garden = {}), dt, now); ctx.restore();
+          const cx = 421, gy = 1424, Tc = feetAt(), a = (g.ph - Tc) * TAU, front = Math.sin(a) < 0, ropeY = gy - 205 + Math.cos(a) * 205;
+          const FR = [
+            { x: 97, s: 1, type: 'soup', col: { base: '#d9ecc6', light: '#f6fff0', line: '#a9c493' } },
+            { x: 742, s: -1, type: 'bao', col: { base: '#ffd3df', light: '#fff4f7', line: '#e3a3b5' } },
+          ];
+          const ts = 150;
+          FR.forEach((f) => { f.hx = f.x + f.s * (ts * 0.55 + Math.cos(a) * 6); f.hy = gy - ts * 0.45 - Math.sin(a) * 8; });
+          const L = FR[0], R2 = FR[1];
+          const rope = () => {
+            const cy = 2 * ropeY - (L.hy + R2.hy) / 2;
+            ctx.lineCap = 'round'; ctx.strokeStyle = '#c23a55'; ctx.lineWidth = front ? 14 : 10;
+            ctx.beginPath(); ctx.moveTo(L.hx + 10, L.hy); ctx.quadraticCurveTo(cx, cy, R2.hx - 10, R2.hy); ctx.stroke();
+            ctx.strokeStyle = '#ef5b7a'; ctx.lineWidth = front ? 10 : 7; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 9]); ctx.stroke(); ctx.setLineDash([]);
+          };
+          const hands = () => FR.forEach((f) => {
+            ctx.save(); ctx.translate(f.hx, f.hy); ctx.rotate(f.s > 0 ? -0.35 + Math.cos(a) * 0.25 : Math.PI + 0.35 - Math.cos(a) * 0.25);
+            const gr = ctx.createLinearGradient(0, -9, 0, 9); gr.addColorStop(0, '#4f9cff'); gr.addColorStop(1, '#2a62c9');
+            ctx.fillStyle = gr; ctx.strokeStyle = '#1f3f80'; ctx.lineWidth = 3; DG.roundRect(ctx, -6, -9, 30, 18, 9); ctx.fill(); ctx.stroke(); ctx.restore();
+          });
+          const shadow = (x, w, k) => { ctx.fillStyle = `rgba(110,70,40,${0.22 * k})`; ctx.beginPath(); ctx.ellipse(x, gy + 4, w, w * 0.18, 0, 0, TAU); ctx.fill(); };
+          FR.forEach((f) => shadow(f.x, ts * 0.5, 1));
+          const jh = g.jumpT >= 0 ? Math.sin(Math.PI * g.jumpT / g.air) * 205 : 0;
+          shadow(cx, 80 * (1 - jh / 400), 1 - jh / 300);
+          if (!front) rope();
+          FR.forEach((f) => DG.draw.dumpling(ctx, { type: f.type, x: f.x, y: gy, size: ts, t: T, mood: 'joy', colors: f.col, rot: f.s * Math.sin(a) * 0.06, flip: f.s < 0, shadow: false }));
+          hands();
+          DG.draw.dumpling(ctx, petOpts({ x: cx, y: gy, size: 175, hop: jh, mood: g.stumble > 0 ? 'dizzy' : jh > 0 ? 'joy' : 'happy', shadow: false,
+            squash: g.land > 0 ? 0.15 : g.stumble > 0 ? 0.12 : 0, rot: g.stumble > 0 ? Math.sin(T * 20) * 0.1 : 0 }));
+          if (front) { rope(); hands(); }
+          ctx.save(); ctx.translate(0, -96); jrPetals(g.garden, dt); ctx.restore();
+          // the timing bar, where the picture has it
+          const bx = 92, bw = 672, by = 78, bh = 34, air = airFor(), okStart = Tc - air / g.period, ideal = Tc - air / 2 / g.period, pw = (air * 0.2) / g.period;
+          ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.strokeStyle = 'rgba(210,180,160,0.9)'; ctx.lineWidth = 4; DG.roundRect(ctx, 76, 64, 704, 60, 22); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fffaf3'; ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = '#bdf0d4'; ctx.fillRect(bx + okStart * bw, by, (Tc - okStart) * bw, bh);
+          ctx.fillStyle = '#3fbf7f'; ctx.fillRect(bx + (ideal - pw) * bw, by, pw * 2 * bw, bh);
+          ctx.strokeStyle = '#c9ab92'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, bh);
+          const fxl = bx + Tc * bw; ctx.fillStyle = '#e8607a'; ctx.fillRect(fxl - 2.5, by - 6, 5, bh + 12);
+          const mph = ((g.ph % 1) + 1) % 1, mx = bx + mph * bw;
+          ctx.fillStyle = '#4a2f22'; ctx.fillRect(mx - 3.5, by - 6, 7, bh + 12); ctx.beginPath(); ctx.moveTo(mx, by + bh + 4); ctx.lineTo(mx - 15, by + bh + 28); ctx.lineTo(mx + 15, by + bh + 28); ctx.fill();
+          ctx.font = '700 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.fillStyle = '#d0455d';
+          const fxT = Math.min(bx + bw - 30, Math.max(bx + 30, fxl)); ctx.strokeText('feet ↑', fxT, by + bh + 58); ctx.fillText('feet ↑', fxT, by + bh + 58);
+          if (g.mult > 1) { ctx.font = '700 52px Fredoka, sans-serif'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.strokeText(`x${g.mult} combo`, cx, 260); ctx.fillStyle = '#ff8f3f'; ctx.fillText(`x${g.mult} combo`, cx, 260); }
+          ctx.restore();
+        };
         g.draw = () => {
+          if (PT && jrReady()) return drawGarden();
           const cx = W / 2, gy = ground();
           sky('#ffe3c8', '#fff6ea', gy);
           ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(W - 90, PT ? 170 : 100, 34, 0, TAU); ctx.fill();
@@ -622,6 +970,7 @@
       create(d) {
         const N = 5;
         const geo = () => {
+          if (PT && pdReady()) { const m = pdMap(), C = 139.2 * m.s; return { C, B: N * C, ox: m.x(193), oy: m.y(244), art: m }; }
           const C = PT ? Math.min(84, (W - 90) / N) : 66, B = N * C;
           return { C, B, ox: W / 2 - B / 2, oy: PT ? Math.max(90, (H - B) / 2 - 10) : 52 };
         };
@@ -724,8 +1073,59 @@
           ctx.fillStyle = gold ? '#fff0a0' : '#a6e584'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, TAU); ctx.fill();
           if (!gold) { ctx.fillStyle = '#2f5a24'; ctx.beginPath(); ctx.arc(x - r * 0.3, y + r * 0.1, r * 0.11, 0, TAU); ctx.arc(x + r * 0.3, y + r * 0.1, r * 0.11, 0, TAU); ctx.fill(); }
         };
+        /** Pea Dodge in the pond garden, with your pea sprites. */
+        const drawPond = ({ C, B, ox, oy, art: m }) => {
+          const s = m.s, now = performance.now() / 1000, dt = Math.min(0.05, g.fxLast ? now - g.fxLast : 0); g.fxLast = now;
+          // on tall screens the picture's own top and bottom edges carry on, softly, into the space above and below it
+          let sh = ctx.createLinearGradient(0, 0, 0, m.oy + 60 * s); sh.addColorStop(0, '#3f6a22'); sh.addColorStop(1, '#6c842a'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, m.oy + 60 * s);
+          const by = m.oy + 1280 * s; sh = ctx.createLinearGradient(0, by, 0, H); sh.addColorStop(0, '#768430'); sh.addColorStop(1, '#3f6a22'); ctx.fillStyle = sh; ctx.fillRect(0, by, W, H - by);
+          ctx.drawImage(PD.bg, m.ox, m.oy, 1089 * s, 1337 * s);
+          ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(s, s); pdPonds(g.pond || (g.pond = {}), dt, now); ctx.restore();
+          const spr = (n, x, y, d, rot, alpha) => { const im = PD[n], h = d * im.naturalHeight / im.naturalWidth; ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (alpha != null) ctx.globalAlpha = alpha; ctx.drawImage(im, -d / 2, -h / 2, d, h); ctx.restore(); };
+          const w = g.wave, sp = 1 - Math.min(0.3, g.t / 140), warn = g.warn * sp, flash = 0.5 + 0.5 * Math.sin(T * 18), D = C * 0.62;
+          if (g.gold) { const x = ox + g.gold.c * C + C / 2, y = oy + g.gold.r * C + C / 2;
+            ctx.fillStyle = 'rgba(255,215,80,0.35)'; ctx.beginPath(); ctx.arc(x, y, C * 0.42, 0, TAU); ctx.fill();
+            spr('pea_gold', x, y - C * 0.08 + Math.sin(T * 4) * 3 * s, C * 0.66, 0, g.gold.life < 1 ? 0.4 + 0.6 * Math.abs(Math.sin(T * 10)) : 1); }
+          if (w) {
+            w.lines.forEach((l) => {
+              ctx.fillStyle = `rgba(240,80,70,${w.t < warn ? 0.22 + 0.16 * flash : 0.14})`;
+              if (l.axis === 'row') ctx.fillRect(ox, oy + l.idx * C, B, C); else ctx.fillRect(ox + l.idx * C, oy, C, B);
+              const off = C * 0.3, cx = l.axis === 'row' ? (l.dir > 0 ? ox - off : ox + B + off) : ox + l.idx * C + C / 2, cy = l.axis === 'row' ? oy + l.idx * C + C / 2 : (l.dir > 0 ? oy - off : oy + B + off);
+              ctx.save(); ctx.translate(cx, cy); ctx.rotate(l.axis === 'row' ? (l.dir > 0 ? 0 : Math.PI) : (l.dir > 0 ? Math.PI / 2 : -Math.PI / 2));
+              ctx.globalAlpha = w.t < warn ? 0.6 + 0.4 * flash : 0.6; const a = C * 0.2;
+              ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(-a * 0.7, -a); ctx.lineTo(-a * 0.7, a); ctx.closePath(); ctx.lineJoin = 'round';
+              ctx.lineWidth = 6 * s; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#f0605a'; ctx.fill(); ctx.restore();
+              if (w.t > warn && (w.k || 0) < 1) { // a pea rolls down the lane, spinning
+                const pos = -40 * C / 66 + (w.k || 0) * (B + 80 * C / 66), along = l.dir > 0 ? pos : B - pos;
+                const x = ox + (l.axis === 'row' ? along : l.idx * C + C / 2), y = oy + (l.axis === 'row' ? l.idx * C + C / 2 : along);
+                ctx.save(); ctx.beginPath(); ctx.rect(ox - C * 0.2, oy - C * 0.2, B + C * 0.4, B + C * 0.4); ctx.clip();
+                spr('pea_roll', x, y, D, (pos / (D / 2)) * l.dir, null); ctx.restore();
+              }
+            });
+            w.cells.forEach((q) => { // shadow grows, a startled pea drops in, squishes, then bounces and fades
+              const x = ox + q.c * C + C / 2, y = oy + q.r * C + C / 2;
+              if (w.t < warn) { const k = w.t / warn;
+                ctx.fillStyle = `rgba(60,40,20,${0.12 + 0.28 * k})`; ctx.beginPath(); ctx.ellipse(x, y + C * 0.1, C * 0.38 * k, C * 0.17 * k + 2, 0, 0, TAU); ctx.fill();
+                ctx.strokeStyle = `rgba(240,80,70,${0.45 + 0.4 * flash})`; ctx.lineWidth = 3 * s; ctx.strokeRect(ox + q.c * C + 4 * s, oy + q.r * C + 4 * s, C - 8 * s, C - 8 * s);
+                if (k > 0.5) spr('pea_fall', x, y - (1 - k) * H * 0.55 - C * 0.12, D * 1.05, 0, null);
+              } else { const k = (w.t - warn) / 0.5;
+                if (k < 0.3) spr('pea_squish', x, y, D * 1.1, 0, null);
+                else { const b = Math.sin(Math.min(1, (k - 0.3) / 0.7) * Math.PI) * C * 0.2; spr('pea', x, y - b, D, 0, 1 - Math.min(1, k) * 0.7); }
+              }
+            });
+          }
+          if (!(g.inv > 0 && Math.sin(T * 30) > 0)) {
+            const hop = g.hopT > 0 ? Math.sin((1 - g.hopT / 0.16) * Math.PI) * 14 : 0;
+            DG.draw.dumpling(ctx, petOpts({ x: ox + g.fx * C + C / 2, y: oy + g.fy * C + C * 0.78, size: C * 0.8, hop, mood: g.inv > 0 ? 'dizzy' : w && w.t < warn ? 'surprised' : 'happy' }));
+          }
+          // stars left: a white pill in the corner, like the picture
+          ctx.fillStyle = 'rgba(255,253,246,0.94)'; DG.roundRect(ctx, 10, 10, 132, 42, 21); ctx.fill(); ctx.strokeStyle = 'rgba(200,170,130,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+          for (let i = 0; i < 3; i++) { if (i < 3 - g.hits) sbStar(34 + i * 40, 31, 14, true); else { ctx.globalAlpha = 0.3; sbStar(34 + i * 40, 31, 14, false); ctx.globalAlpha = 1; } }
+        };
         g.draw = () => {
-          const { C, B, ox, oy } = geo(), u = C / 66;
+          const G0 = geo();
+          if (G0.art) return drawPond(G0);
+          const { C, B, ox, oy } = G0, u = C / 66;
           sky('#dff6ea', '#c8eedc');
           ctx.fillStyle = 'rgba(255,255,255,0.5)';
           for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc((i * 151 + T * 6) % (W + 60) - 30, 30 + (i * 97) % (H - 60), 10 + (i % 3) * 6, 0, TAU); ctx.fill(); }
@@ -805,7 +1205,10 @@
         const g = { t: 0, x: 0, vx: 0, ang: 0, amp: [0.16, 0.22, 0.28][d], falls: 0, fallT: 0, stars: [], starT: 0.8, spawned: 0,
           got: 0, center: 0, score: 0, ph: Math.random() * 6, steer: 0, tilt: 0, zone: [0.26, 0.2, 0.15][d],
           gust: null, gustT: [6, 4.5, 3.5][d], gusts: 0 };
-        const geo = () => ({ px: W / 2, py: PT ? H * 0.56 : 300, L: PT ? W * 0.39 : 260 });
+        const geo = () => { // on phones the plank sits where it is in the kitchen picture
+          if (PT && sbReady()) { const m = sbMap(); return { px: m.x(428), py: m.y(899), L: (375 * m.s) / 1.077, art: m }; }
+          return { px: W / 2, py: PT ? H * 0.56 : 300, L: PT ? W * 0.39 : 260 };
+        };
         g.press = () => {};
         g.update = (dt, hd) => {
           g.t += dt;
@@ -843,7 +1246,9 @@
         g.hud = () => `⭐<b>${g.got}</b> · Falls <b>${g.falls}</b>`;
         g.summary = () => `${g.got} stars · ${Math.round(g.center)}s centered · ${g.falls} falls`;
         g.draw = () => {
-          const { px, py, L } = geo(), R = L * 1.077;
+          const G0 = geo();
+          if (G0.art) return drawKitchen(g, G0);
+          const { px, py, L } = G0, R = L * 1.077;
           sky('#ece3ff', '#fbefff');
           // kitchen wall tiles + a counter top under the steamer stack
           const ct = py + 20 + 2 * 58; // counter top
@@ -954,36 +1359,50 @@
   const BOLT = '<svg class="bolt" viewBox="0 0 16 22" aria-hidden="true"><path d="M10 1 L2 13 H8 L6 21 L14 8 H8 Z" fill="#ffd23a" stroke="#e8a21a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   const LOCK = '<svg class="lock" viewBox="0 0 16 18" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2" fill="#b49a82"/><path d="M5 8 V5.5 a3 3 0 0 1 6 0 V8" fill="none" stroke="#b49a82" stroke-width="2.2"/></svg>';
 
+  let menuPick = 0; // which game card the menu shows (kept while you play)
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=1`;
+  const CHEV = (d) => `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#f08a2c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const SPARK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0 Z" fill="#ffc93a" stroke="#f2a51a" stroke-width="0.8"/></svg>';
+
+  /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
     phase = 'menu'; cancelAnimationFrame(raf); g = null; DG.audio.homeTrack();
-    const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap();
+    const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), ids = Object.keys(GAMES);
+    menuPick = Math.max(0, Math.min(ids.length - 1, menuPick));
     root.classList.remove('playing');
     root.innerHTML = `
-      <div class="tg">
-        <header class="tg-top">
-          <button class="tg-home img" id="t-home" aria-label="Home"><img src="img/tg_home.webp?v=1" alt="Home"></button>
-          <h2 class="tg-sign img"><img src="img/tg_sign.webp?v=1" alt="Training Grounds"></h2>
-          <div class="tg-energy">${BOLT}<span>Energy <b>${Math.round(p.needs.energy)}</b></span></div>
-        </header>
-        <p class="tg-info">Each game lasts about <b>35</b> seconds and trains one stat. Everyone gets progress for joining in — great play earns more! Stats can reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</p>
-        <div class="tg-list">
-          ${Object.entries(GAMES).map(([id, gm]) => {
-            const s2 = DG.STAT_INFO[gm.stat], v = Math.floor(p.stats[gm.stat]);
-            return `<div class="tg-card">
-              <div class="tg-ico img">${TG_IMG[id]}</div>
-              <div class="tg-main">
-                <div class="tg-row"><h3>${gm.name}</h3>${TG_CHIP[gm.stat]}</div>
-                <div class="tg-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%;background:${s2.color}"></i></div>
-                <div class="tg-diffs">${DIFFS.map((df, i) => {
-                  const locked = si < df.stage;
-                  return `<button class="tg-d ${locked ? 'locked' : 'go'}" data-g="${id}" data-d="${i}" ${locked ? `title="Unlocks at ${DG.STAGES[df.stage].name} stage"` : ''}>${locked ? LOCK : ''}<span>${df.name}</span>${BOLT}<b>${df.cost}</b></button>`;
-                }).join('')}</div>
-              </div>
-              <div class="tg-num">${v}/${cap}</div>
-            </div>`;
-          }).join('')}
-        </div>
+      <div class="tg2" style="background-image:url(${ASSET('tg2_bg.webp')})">
+        <button class="tg2-home" id="t-home" aria-label="Home"></button>
+        <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
+        <p class="tg2-info"><span>Play quick mini games to train your stats!<br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
+        <button class="tg2-arrow l" data-step="-1" aria-label="Previous game">${CHEV(-1)}</button>
+        <div class="tg2-tiles">${ids.map((id, k) => `<button class="tg2-tile" data-k="${k}" aria-label="${GAMES[id].name}"><img src="${ASSET(`tg2_tile_${id}.webp`)}" alt=""></button>`).join('')}</div>
+        <button class="tg2-arrow r" data-step="1" aria-label="Next game">${CHEV(1)}</button>
+        <div class="tg2-cards">${ids.map((id) => {
+          const gm = GAMES[id], v = Math.floor(p.stats[gm.stat]);
+          return `<section class="tg2-card" style="background-image:url(${ASSET('tg2_card.webp')})">
+            <h3 class="tg2-title"><span>${gm.name}</span></h3>
+            <div class="tg2-count">${v}/${cap}</div>
+            <div class="tg2-pic"><img src="${ASSET(`tg2_pic_${id}.webp`)}" alt=""><i class="sp a">${SPARK}</i><i class="sp b">${SPARK}</i><i class="sp c">${SPARK}</i></div>
+            <div class="tg2-chip">${TG_CHIP[gm.stat]}</div>
+            <div class="tg2-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%"></i></div>
+            <div class="tg2-diffs">${DIFFS.map((df, d) => {
+              const locked = si < df.stage;
+              return `<button class="tg2-d ${locked ? 'locked' : 'go'} ${d === 0 ? 'first' : ''}" data-g="${id}" data-d="${d}" ${locked ? `title="Unlocks at ${DG.STAGES[df.stage].name} stage"` : ''}>${locked ? LOCK : ''}<span>${df.name}</span>${BOLT}<b>${df.cost}</b></button>`;
+            }).join('')}</div>
+          </section>`;
+        }).join('')}</div>
       </div>`;
+    const tg = root.querySelector('.tg2'), track = tg.querySelector('.tg2-cards'), cards = [...track.children], tiles = [...tg.querySelectorAll('.tg2-tile')];
+    const mark = (k) => { menuPick = k; tiles.forEach((t, i) => t.classList.toggle('on', i === k)); };
+    const goTo = (k, smooth) => { k = Math.max(0, Math.min(cards.length - 1, k)); track.scrollTo({ left: cards[k].offsetLeft - cards[0].offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); mark(k); };
+    let st = 0;
+    track.addEventListener('scroll', () => { // swiping: light up the tile of the card that's in view
+      const k = Math.round(track.scrollLeft / Math.max(1, cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : 1));
+      if (k !== menuPick && k >= 0 && k < cards.length) { mark(k); clearTimeout(st); st = setTimeout(() => DG.audio.play('click'), 60); }
+    }, { passive: true });
+    tiles.forEach((t) => (t.onclick = () => { DG.audio.play('click'); goTo(+t.dataset.k, true); }));
+    tg.querySelectorAll('.tg2-arrow').forEach((b) => (b.onclick = () => { DG.audio.play('click'); goTo(menuPick + +b.dataset.step, true); }));
     root.querySelector('#t-home').onclick = () => { DG.audio.play('click'); DG.ui.show('home'); };
     root.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => {
       const d = +b.dataset.d, df = DIFFS[d];
@@ -991,7 +1410,14 @@
       if (DG.pet().needs.energy < df.cost) { DG.ui.toast(`😴 ${DG.ui.esc(DG.pet().name)} is too tired (needs ⚡${df.cost}). Try a nap or Warm Broth!`); DG.audio.play('bad'); return; }
       DG.audio.play('click'); start(b.dataset.g, d);
     }));
-    const tg = root.querySelector('.tg'); DG.ui.autoFit(tg, { top: tg.getBoundingClientRect().top + window.scrollY, pad: 4 }); // fit the phone screen without scrolling
+    // the whole scene keeps the picture's shape and fills the screen's height
+    const fit = () => {
+      if (!tg.isConnected) { window.removeEventListener('resize', fit); return; }
+      const top = tg.getBoundingClientRect().top + window.scrollY, availH = window.innerHeight - top - 4, availW = tg.parentElement.clientWidth;
+      tg.style.width = Math.min(availW, Math.max(280, availH * 859 / 1832)) + 'px';
+      goTo(menuPick, false);
+    };
+    window.addEventListener('resize', fit); fit(); requestAnimationFrame(fit);
   }
 
   /* ======================= Playing ======================= */

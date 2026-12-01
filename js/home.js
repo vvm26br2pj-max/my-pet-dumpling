@@ -147,7 +147,8 @@
   function layoutRoom() {
     const phone = window.matchMedia('(max-width: 600px)').matches;
     const dockEl = root.querySelector('.dock');
-    if (DG.setRoomLayout(phone ? 'tall' : 'wide')) { // switched arrangement: put the dumpling back on its spot
+    const wb = root.querySelector('#h-walk'); if (wb) wb.hidden = !(phone && DG.atticReady()); // the attic has no door: its walk button sits in the corner
+    if (DG.setRoomLayout(phone ? (DG.atticReady() ? 'attic' : 'tall') : 'wide')) { // switched arrangement: put the dumpling back on its spot
       CAM.init = false;
       if (!busy && !play) { P.x = R.spots.home.x; P.y = R.spots.home.y; P.walking = false; }
     }
@@ -158,6 +159,16 @@
     }
     const r = canvas.getBoundingClientRect(), top = r.top + window.scrollY;
     const cssW = canvas.clientWidth, cssH = Math.max(300, Math.round(window.innerHeight - top - 12));
+    if (R.attic) { // the painted attic: whole width; as much of the beams as fits above, the button bar over the floor below
+      const dock = root.querySelector('.dock'), dockPx = (dock ? dock.offsetHeight : 50) + 14;
+      CAM.zoomMax = R.W; CAM.zoomMin = 300;
+      const zoom = Math.max(CAM.zoomMin, Math.min(CAM.zoomMax, (DG.state.settings && DG.state.settings.roomZoomAttic) || 470));
+      const s = cssW / zoom, vw = Math.min(R.W, cssW / s), vh = cssH / s, dockL = dockPx / s;
+      const E = Math.min(DG.ROOM.atticTop - 4, vh - R.H - (dockL + 24)), F = vh - R.H - E;
+      Object.assign(CAM, { on: true, s, vw, cssW, cssH, E, F, measured: true, walkMax: Math.min(560, R.H + F - dockL - 30) });
+      if (!CAM.init) { CAM.init = true; CAM.x = clampCam(P.x - vw / 2); }
+      return;
+    }
     // Fit the room so only a thin strip of wall shows above the window (window top is at y=40),
     // with just enough floor under the furniture for the button bar. Solved for the zoom s.
     const dock = root.querySelector('.dock'), dockPx = (dock ? dock.offsetHeight : 50) + 14;
@@ -180,7 +191,7 @@
   }
   function setRoomZoom(z) {
     const st = DG.state.settings || (DG.state.settings = {});
-    st.roomZoomTall = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
+    st[R.attic ? 'roomZoomAttic' : 'roomZoomTall'] = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
     layoutRoom();
   }
   function toRoom(e) {
@@ -213,6 +224,7 @@
       </header>
       <div class="room-wrap">
         <canvas id="room-canvas" aria-label="Your dumpling's home. Tap your dumpling to pet it."></canvas>
+        <button class="walk-btn" id="h-walk" hidden aria-label="Go for a walk" title="Go for a walk"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/r2_walk_icon.webp']) || 'img/r2_walk_icon.webp?v=1'}" alt=""></button>
         <nav class="actions dock glass labelled" aria-label="Actions">
           <button class="act big train" data-a="train" title="Training" aria-label="Training"><span>🏋️</span><em class="act-lbl">Train</em></button>
           <button class="act big arena" data-a="arena" id="h-arena" title="Arena" aria-label="Arena"><span>🏟️</span><em class="act-lbl">Arena</em></button>
@@ -231,6 +243,7 @@
     root.querySelector('#h-settings').onclick = () => DG.Menus.settings();
     const tb = root.querySelector('#h-trophy'); if (tb) tb.onclick = () => { DG.audio.play('click'); DG.Menus.trophies(); };
     root.querySelector('#h-pic-btn').onclick = () => { DG.audio.play('click'); DG.Menus.stats(); };
+    root.querySelector('#h-walk').onclick = () => askWalk();
     askWalk = () => {
       DG.audio.play('click');
       DG.ui.modal({
@@ -410,7 +423,7 @@
     const p = DG.pet();
     if (p.asleep) { say('zzz...', 1.2); return; }
     if (busy || P.action === 'eat') return;
-    const x = Math.max(70, Math.min(R.W - 70, pt.x)), y = Math.max(410, Math.min(CAM.on ? CAM.walkMax : 495, pt.y < R.floorY ? 450 : pt.y));
+    const x = Math.max(70, Math.min(R.W - 70, pt.x)), y = Math.max(R.walkMin || 410, Math.min(CAM.on ? CAM.walkMax : 495, pt.y < R.floorY ? (R.walkMin || 410) + 40 : pt.y));
     P.action = null; P.flip = x < P.x;
     walkTo({ x, y }, () => { if (Math.random() < 0.35) { P.mood = 'joy'; P.moodT = 1; say(pick(['Here!', '♪', 'Ta-da!', 'Hi!']), 1.1); } });
     P.momentT = Math.max(P.momentT, 8);
@@ -614,7 +627,7 @@
         play.dance = Math.min(3, play.dance + 0.45);
         if (play.beats.length >= 6) { play.beats = []; say(pick(['Dance party!', 'Groovy!', '♪ La la la ♪']), 1.4); playReward('Groovy!'); }
       } else { // tap elsewhere: carry the drum over there
-        walkTo({ x: Math.max(80, Math.min(R.W - 80, pt.x)), y: Math.max(420, Math.min(CAM.on ? CAM.walkMax : 480, pt.y)) }, () => { P.flip = false; });
+        walkTo({ x: Math.max(80, Math.min(R.W - 80, pt.x)), y: Math.max((R.walkMin || 410) + 10, Math.min(CAM.on ? CAM.walkMax : 480, pt.y)) }, () => { P.flip = false; });
       }
     } else if (play.toy === 'feather') {
       const f = play.feather;
@@ -797,6 +810,7 @@
     if (p.needs.energy < 15) { wakeIfAsleep(); say('Too tired...'); DG.ui.toast(`${pname()} is too tired for a walk. Let it rest first!`); return; }
     wakeIfAsleep();
     busy = true; say(pick(['Walkies!', 'Adventure time!', 'Outside!!']), 1.2); P.hopV = 380; DG.audio.play('squeak');
+    if (R.attic) { setTimeout(() => { busy = false; DG.Walk.open(); }, 650); return; } // the attic has no door: straight out to the park
     const door = R.door, dx = door.x + door.w / 2;
     P.flip = dx < P.x;
     // squeeze along the back wall, behind the bathtub, to the door in the corner
@@ -1020,7 +1034,7 @@
 
   function draw() {
     const p = DG.pet(); if (!p) return;
-    if (!CAM.measured) layoutRoom();
+    if (!CAM.measured || (R.layout === 'tall' && DG.atticReady())) { CAM.measured = false; layoutRoom(); } // the attic art finished loading: switch to it
     if (CAM.on) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), bw = Math.round(CAM.cssW * dpr), bh = Math.round(CAM.cssH * dpr);
       canvas.style.height = CAM.cssH + 'px';
@@ -1045,6 +1059,10 @@
       DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: DG.bedPoint(860, 0).x, y: DG.bedPoint(0, 440).y, size: Math.min(s, 150 * DG.bedScale()), t: T, mood: 'sleeping', stage: si, accessory: p.accessory, trait: p.trait,
         squash: Math.sin(T * 1.6) * 0.03, shadow: false });
       DG.draw.bedBlanket(ctx, true);
+    } else if (P.inTub && R.attic) { // sitting in the bubbles: the bubbles, duck and towel are drawn back over the pet
+      const tb = R.tub, ps = Math.min(s, tb.w * 0.52);
+      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: tb.x + tb.w * 0.64, y: tb.y + tb.h * 0.27 - P.hop * 0.3, size: ps, t: T, mood: 'joy', stage: si, accessory: null, trait: p.trait, shadow: false, squash: Math.sin(T * 3) * 0.03 });
+      DG.atticBathOver(ctx, T);
     } else if (P.inTub) {
       const tb = R.tub;
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, R.W, tb.y + 34); ctx.clip();

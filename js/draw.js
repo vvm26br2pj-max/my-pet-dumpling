@@ -904,9 +904,9 @@
     const L = LAYOUTS[name] || LAYOUTS.wide;
     if (ROOM.layout === name) return false;
     ROOM.layout = name; ROOM.W = L.W;
-    ['tub', 'bowl', 'basket', 'bed', 'door'].forEach((k) => Object.assign(ROOM[k], L[k]));
+    ['tub', 'bowl', 'basket', 'bed', 'door'].forEach((k) => Object.assign(ROOM[k], L[k])); ROOM.attic = !!L.attic;
     Object.keys(L.spots).forEach((k) => Object.assign(ROOM.spots[k], L.spots[k]));
-    ROOM.deco = L.deco; ROOM.pos = L.pos; BEDO = L.bedO.slice(); BEDK = L.bedK;
+    ROOM.deco = L.deco; ROOM.pos = L.pos; BEDO = L.bedO.slice(); BEDK = L.bedK; ROOM.walkMin = L.walkMin || 410;
     return true;
   };
   ROOM.layout = null; DG.setRoomLayout('wide');
@@ -923,6 +923,207 @@
   const sprReady = () => Object.keys(SPR).length && Object.values(SPR).every((o) => o.im.complete && o.im.naturalWidth);
   function spr(ctx, n, x, y) { const o = SPR[n]; if (o) ctx.drawImage(o.im, x, y, o.w, o.h); }
   function sprAt(ctx, n) { const p = ROOM.pos[n]; spr(ctx, n, p[0], p[1]); }
+  /* ===== The attic room (phones): your painted empty room + furniture pieces, all in the picture's pixels ===== */
+  const AK = 560 / 1087, AOY = 850 * AK - 300; // picture px → room units (the baseboard sits on floorY = 300)
+  const A2 = {}, A2N = ['room', 'wallmask', 'ceilmask', 'floormask', 'shade', 'window', 'window_night',
+    'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
+  const A2F = {};
+  if (typeof Image !== 'undefined') A2N.forEach((n) => {
+    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=6`; A2[n] = im;
+  });
+  DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
+  // where each piece sits in the picture: [centre x, bottom y, width, height squash]
+  const APX = { lights: [540, 500, 650], window: [545, 771, 330], painting: [775, 588, 110], poster: [770, 737, 92],
+    clock: [927, 575, 109], shelf: [930, 772, 207], lantern: [330, 632, 83], plant: [322, 872, 130], fish: [708, 885, 105],
+    floorlamp: [825, 885, 75], beanbag: [452, 892, 148], rug: [540, 1198, 556, 0.87], bed: [931, 1045, 312], teddy: [885, 911, 62],
+    bath: [140, 1161, 280], basket: [950, 1156, 170], bowl: [545, 1192, 160] };
+  /** A piece's box in room units. */
+  function abox(n) {
+    const p = APX[n] || APX[n.split('_')[0]], im = A2[n], w = p[2], h = w * (im.naturalHeight || 1) / (im.naturalWidth || 1) * (p[3] || 1);
+    return { x: (p[0] - w / 2) * AK, y: p[1] * AK - AOY - h * AK, w: w * AK, h: h * AK };
+  }
+  function aput(ctx, n, alpha) {
+    const b = abox(n); if (alpha != null) { ctx.save(); ctx.globalAlpha = alpha; }
+    ctx.drawImage(A2[n], b.x, b.y, b.w, b.h); if (alpha != null) ctx.restore();
+    return b;
+  }
+  const PU = (px, py) => ({ x: px * AK, y: py * AK - AOY });
+  ROOM.atticTop = AOY;
+  LAYOUTS.attic = (() => {
+    const box = (x0, y0, x1, y1) => ({ x: x0 * AK, y: y0 * AK - AOY, w: (x1 - x0) * AK, h: (y1 - y0) * AK });
+    return {
+      W: 560, attic: true,
+      tub: box(0, 950, 280, 1161), bowl: box(465, 1095, 625, 1192), basket: box(865, 998, 1035, 1156), bed: box(775, 735, 1087, 1045),
+      door: { x: -9999, y: -9999, w: 0, h: 0 }, // no door in the attic: the walk starts from its own button
+      spots: { home: PU(545, 1058), bowl: PU(545, 1104), bed: PU(930, 1085), tub: PU(305, 1120) },
+      bedO: [365.8, 293.5], bedK: 0.1656, pos: {}, deco: {}, walkMin: 345,
+    };
+  })();
+  /* Decorate recolours the painted walls / floor: a colour + pattern layer, shaded like the picture, kept inside the wall or floor mask. */
+  const ACACHE = {};
+  function atticSurface(kind, key, paint) {
+    if (ACACHE[kind] && ACACHE[kind].key === key) return ACACHE[kind].cv;
+    const m = A2[kind + 'mask'], cv = document.createElement('canvas'); cv.width = m.naturalWidth; cv.height = m.naturalHeight;
+    const c = cv.getContext('2d'), s2 = cv.width / 560; // canvas px per room unit
+    c.save(); c.scale(s2, s2); c.translate(0, AOY); paint(c); c.restore();
+    c.globalCompositeOperation = 'multiply'; c.drawImage(A2.shade, 0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0, cv.width, cv.height);
+    ACACHE[kind] = { key, cv }; return cv;
+  }
+  const FART = {};
+  /** Floor art (your checkers and fluffy carpet), loaded the first time it is needed; null until it is ready. */
+  function floorArt(id) {
+    let im = FART[id];
+    if (!im && typeof Image !== 'undefined') { im = FART[id] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_floor_${id}.webp`]) || `img/r2_floor_${id}.webp?v=2`; }
+    return im && im.complete && im.naturalWidth ? im : null;
+  }
+  if (typeof Image !== 'undefined') setTimeout(() => ['checker', 'carpet'].forEach(floorArt), 1500); // fetch them early, after the room itself
+  DG.floorArtReady = (id) => !(DG.FLOORS[id] && DG.FLOORS[id].art) || !!floorArt(id);
+  const PEACH = { a: '#fdc19a', b: '#f0a97f', trim: '#e39a6f' }; // the painted wall's own colours
+  function roomAttic(ctx, o) {
+    const { W, H, floorY } = ROOM, t = o.t || 0, decor = o.decor || [], home = o.home || {};
+    const E = o.top || 0, F = o.bottom || 0, Hf = H + F, PH = 1447 * AK, top = -AOY, bot = top + PH;
+    let wall = home.wall === 'peach' || !home.wall ? PEACH : DG.WALLS[home.wall] || PEACH; const pat = home.pattern || 'plain';
+    if (wall.custom) wall = customWall(home.wallColor || wall.a);
+    const flo = DG.FLOORS[home.floor] || DG.FLOORS.wood;
+    const L = DG.skyLight(), night = 1 - L.day;
+    ROOM.painted = 'attic';
+    // the room picture (more floor below it for tall screens; the bottom planks repeat)
+    ctx.drawImage(A2.room, 0, top, W, PH);
+    for (let y = bot; y < Hf; y += 60) ctx.drawImage(A2.room, 0, 1447 - 120, 1087, 120, 0, y - 1, W, 62);
+    if (E > AOY) ctx.drawImage(A2.room, 0, 0, 1087, 40, 0, -E, W, E - AOY + 1);
+    // the ceiling above the first beam is always plain white
+    ctx.drawImage(atticSurface('ceil', 'white', (c) => { c.fillStyle = '#fffaf4'; c.fillRect(0, -AOY - 20, W, floorY + AOY + 20); }), 0, top, W, PH);
+    // Decorate: walls and floor
+    if (!(wall === PEACH && pat === 'plain')) {
+      const cv = atticSurface('wall', [home.wall, home.wallColor, pat].join('|'), (c) => {
+        const WT = floorY - 36;
+        c.fillStyle = wall.a; c.fillRect(0, -AOY - 20, W, floorY + AOY + 120); // one solid coat first, so no seams show between the repeats
+        c.save(); c.translate(0, WT); c.beginPath(); c.rect(0, 0, W, WT); c.clip(); wallPaintOn(c, W, floorY, wall, pat); c.restore(); // and below: the side walls' baseboards sit lower than the back wall's
+        for (let k = 1; (k - 1) * WT < AOY + 10; k++) { c.save(); c.translate(0, -k * WT); c.beginPath(); c.rect(0, 0, W, WT); c.clip(); wallPaintOn(c, W, floorY, wall, pat); c.restore(); }
+        wallPaintOn(c, W, floorY, wall, pat);
+      });
+      ctx.drawImage(cv, 0, top, W, PH);
+    }
+    const fart = flo.art && floorArt(home.floor);
+    if (fart) { // a painted floor of its own (checkers, fluffy carpet), cut to the room's floor; its bottom row repeats below
+      ctx.drawImage(fart, 0, top + 851 * AK, W, fart.naturalHeight * AK);
+      for (let y = bot; y < Hf; y += 60) ctx.drawImage(fart, 0, fart.naturalHeight - 120, fart.naturalWidth, 120, 0, y - 1, W, 62);
+    } else if (home.floor && home.floor !== 'wood') {
+      const cv = atticSurface('floor', home.floor, (c) => floorPaintOn(c, W, floorY, bot + 4, bot - H, flo));
+      ctx.drawImage(cv, 0, top, W, PH);
+    }
+    // warm light from the window on the wall
+    const wb = abox('window'), wcx = wb.x + wb.w / 2;
+    const wl = ctx.createRadialGradient(wcx, wb.y + wb.h * 0.4, 20, wcx, wb.y + wb.h * 0.4, W * 0.55);
+    wl.addColorStop(0, L.day < 0.35 ? 'rgba(160,170,255,0.10)' : L.warm > 0.3 ? `rgba(255,190,130,${0.25 * L.day})` : `rgba(255,250,235,${(L.wet ? 0.12 : 0.3) * L.day})`); wl.addColorStop(1, 'rgba(255,250,235,0)');
+    ctx.fillStyle = wl; ctx.fillRect(0, top, W, floorY - top);
+    // ceiling lights
+    if (decor.includes('lights')) {
+      const b = aput(ctx, 'lights');
+      if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.35 + 0.1 * Math.sin(t * 3)); ctx.drawImage(A2.lights, b.x, b.y, b.w, b.h); ctx.restore(); }
+    }
+    // the window (day / night)
+    atticVariant(ctx, 'window', night);
+    // wall decorations
+    if (decor.includes('painting')) aput(ctx, 'painting');
+    if (decor.includes('poster')) aput(ctx, 'poster');
+    if (decor.includes('clock')) aput(ctx, 'clock');
+    if (decor.includes('shelf')) aput(ctx, 'shelf');
+    if (decor.includes('lantern')) { // hangs on a string from the beam and sways a little
+      const b = abox('lantern'), cx = b.x + b.w / 2;
+      ctx.save(); ctx.translate(cx, b.y); ctx.rotate(Math.sin(t * 1.2) * 0.03); ctx.translate(-cx, -b.y);
+      ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, b.y - 70); ctx.lineTo(cx, b.y + 3); ctx.stroke();
+      ctx.drawImage(A2.lantern, b.x, b.y, b.w, b.h); ctx.restore();
+      const g = ctx.createRadialGradient(cx, b.y + b.h * 0.45, 4, cx, b.y + b.h * 0.45, 70);
+      g.addColorStop(0, `rgba(255,200,140,${0.25 + 0.25 * night})`); g.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 70, b.y - 30, 140, 160);
+    }
+    // floor pieces along the back wall, and the rug
+    const shadow = (n, k) => { const b = abox(n); floorShadow(ctx, b.x + b.w / 2, b.y + b.h - 2, b.w * (k || 0.45), 7); };
+    const back = [];
+    if (decor.includes('plant')) back.push('plant');
+    if (decor.includes('beanbag')) back.push('beanbag');
+    if (decor.includes('fish')) back.push('fish');
+    if (decor.includes('floorlamp')) back.push('floorlamp');
+    back.forEach((n) => { shadow(n); if (n === 'fish') atticFish(ctx, t); else aput(ctx, n); });
+    if (decor.includes('floorlamp')) { const b = abox('floorlamp'), g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.55, 3, b.x + b.w / 2, b.y + b.h * 0.55, 55);
+      g.addColorStop(0, `rgba(255,220,130,${0.3 + 0.35 * night})`); g.addColorStop(1, 'rgba(255,220,130,0)'); ctx.fillStyle = g; ctx.fillRect(b.x - 50, b.y - 30, b.w + 100, b.h + 60); }
+    if (decor.includes('rug')) aput(ctx, 'rug');
+    // furniture and anything on the floor, back to front by where it touches the floor
+    const bb = abox('bed'), tb = abox('bath'), kb = abox('basket'), ob = abox('bowl');
+    const items = [
+      { y: tb.y + tb.h - 6, draw: () => { floorShadow(ctx, tb.x + tb.w / 2, tb.y + tb.h - 4, tb.w * 0.48, 10, 0.3); atticBath(ctx, tb, t); } },
+      { y: ob.y + ob.h - 4, draw: () => {
+        if (o.noBowl) return;
+        floorShadow(ctx, ob.x + ob.w / 2, ob.y + ob.h - 3, ob.w * 0.5, 7, 0.32); aput(ctx, 'bowl');
+        if (o.bowlFood) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, ob.x + ob.w / 2, ob.y + ob.h * 0.42 + Math.sin(t * 10) * 1.5); }
+      } },
+      { y: kb.y + kb.h - 4, draw: () => { floorShadow(ctx, kb.x + kb.w / 2, kb.y + kb.h - 3, kb.w * 0.5, 8, 0.3); aput(ctx, 'basket'); } },
+      { y: bb.y + bb.h * 0.94, draw: () => { aput(ctx, 'bed'); if (decor.includes('teddy')) aput(ctx, 'teddy'); } },
+    ].concat(o.sprites || []);
+    items.sort((p, q) => p.y - q.y).forEach((it) => it.draw());
+    // sunbeams from the window and drifting dust
+    const x0 = wb.x + wb.w * 0.25, x1 = wb.x + wb.w * 0.75, y0 = wb.y + wb.h * 0.85;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    [[0, 0.9], [0.4, 0.65], [0.75, 0.8]].forEach(([k, a], i) => {
+      const xa = x0 + (x1 - x0) * k, sw = 18 + i * 5, drift = W * 0.22, pulse = 0.75 + 0.25 * Math.sin(t * 0.8 + i * 1.7), bk = L.wet ? 0.35 : 1;
+      const g = ctx.createLinearGradient(0, y0, 0, bot);
+      g.addColorStop(0, L.day < 0.35 ? `rgba(150,170,255,${0.12 * a * pulse})` : L.warm > 0.3 ? `rgba(255,185,120,${0.3 * a * pulse * L.day * bk})` : `rgba(255,245,210,${0.32 * a * pulse * L.day * bk})`); g.addColorStop(1, 'rgba(255,245,210,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(xa, y0); ctx.lineTo(xa + sw, y0); ctx.lineTo(xa + sw * 3 + drift, bot); ctx.lineTo(xa + drift, bot); ctx.closePath(); ctx.fill();
+    });
+    for (let i = 0; i < 18; i++) {
+      const dx = x0 + ((i * 61 + t * (5 + i % 4)) % (W * 0.5)), dy = y0 + (((i * 47) - t * (4 + i % 3)) % (bot - y0) + (bot - y0)) % (bot - y0);
+      ctx.fillStyle = `rgba(255,250,225,${0.25 + 0.3 * Math.sin(t * 2 + i)})`; ctx.beginPath(); ctx.arc(dx, dy, 1.1 + (i % 3) * 0.7, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // soft vignette, then the night
+    const vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.45, W / 2, H * 0.55, W * 0.75);
+    vg.addColorStop(0, 'rgba(120,60,30,0)'); vg.addColorStop(1, 'rgba(120,60,30,0.14)');
+    ctx.fillStyle = vg; ctx.fillRect(0, -E, W, Hf + E);
+    if (night > 0.02 && !o.noNight) { ctx.fillStyle = `rgba(30,30,90,${0.22 * night})`; ctx.fillRect(0, -E, W, Hf + E);
+      if (decor.includes('lights') || decor.includes('lantern') || decor.includes('floorlamp')) { ctx.fillStyle = `rgba(255,210,120,${0.07 * night})`; ctx.fillRect(0, -E, W, Hf + E); } }
+  }
+  /** The bath, with its bubbles swaying gently from side to side behind the duck, towel and rim. */
+  function atticBath(ctx, b, t) {
+    ctx.drawImage(A2.bath, b.x, b.y, b.w, b.h);
+    const k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.3) * 3.5 * k, dy = Math.sin(t * 1.9 + 1) * 1 * k;
+    ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
+    ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
+  }
+  /** The fishbowl: the goldfish drifts gently back and forth (always facing the same way) and now and then blows a bubble. */
+  function atticFish(ctx, t) {
+    const b = abox('fish'), k = b.w / 349, f = A2.fish_fish;
+    ctx.drawImage(A2.fish_bowl, b.x, b.y, b.w, b.h);
+    const dx = Math.sin(t * 0.6) * 9 * k, dy = Math.sin(t * 1.4) * 2.2 * k;
+    ctx.save(); ctx.beginPath(); ctx.ellipse(b.x + 177 * k, b.y + 186 * k, 150 * k, 88 * k, 0, 0, TAU); ctx.clip();
+    ctx.drawImage(f, b.x + 137 * k + dx, b.y + 127 * k + dy, f.naturalWidth * k, f.naturalHeight * k);
+    for (let i = 0; i < 2; i++) { // a bubble from the fish's mouth every few seconds, rising and wobbling to the top
+      const cyc = 3.4, ph = (t / cyc + i * 0.47) % 1;
+      if (ph > 0.55) continue;
+      const u = ph / 0.55, t0 = t - ph * cyc, mx = b.x + (140 + Math.sin(t0 * 0.6) * 9) * k;
+      const x = mx - 4 * k + Math.sin(u * 9 + i) * 3 * k, y = b.y + (178 - u * 78) * k, r = (3 + u * 2.5) * k;
+      ctx.globalAlpha = u > 0.85 ? (1 - u) / 0.15 : 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.2 * k + 0.4; ctx.fillStyle = 'rgba(200,235,255,0.35)';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.28, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+  /** Bubbles, duck, towel and rim drawn again over a pet sitting in the bath. */
+  DG.atticBathOver = (ctx, t) => {
+    const b = abox('bath'), k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.3) * 3.5 * k, dy = Math.sin(t * 1.9 + 1) * 1 * k;
+    ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
+    ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
+    return b;
+  };
+  /** Door / window for the time of day: the night art fades in over the day one. */
+  function atticVariant(ctx, n, night) {
+    const b = aput(ctx, n);
+    if (night > 0.01) aput(ctx, n + '_night', Math.min(1, night));
+    return b;
+  }
+
   /* ===== The view through the window: live time of day and weather ===== */
   DG.devSky = null; // dev-only: { hour, weather }
   const frac = (x) => x - Math.floor(x);
@@ -944,17 +1145,12 @@
     const nightLen = 24 - (set - rise), since = h > set ? h - set : h + 24 - set; // through the night
     return (19.2 + since / nightLen * 11) % 24;
   }
-  /** Local hour (fractional) and the weather. Weather (clear or rain) changes every 3 hours, fading over 10 minutes. */
+  /** Local hour (fractional) and the weather. It never rains in Dumpling Land, so the weather is always clear. */
   DG.skyNow = function () {
     const now = DG.now(), d = new Date(now);
     let h = skyHour(d);
     if (DG.devSky && DG.devSky.hour != null) h = DG.devSky.hour; else if (DG.devNight != null) h = DG.devNight ? 23 : 13;
-    const BL = 3 * 3600e3, blk = Math.floor(now / BL), wet = (b) => frac(Math.sin(b * 12.9898 + 4.1) * 43758.5453) < 0.2;
-    let w = wet(blk) ? 'rain' : 'clear';
-    const into = (now - blk * BL) / 60e3, left = 180 - into; // minutes into / left in this spell
-    let rain = w === 'rain' ? Math.min(1, wet(blk - 1) ? 1 : into / 10, wet(blk + 1) ? 1 : left / 10) : 0;
-    if (DG.devSky && DG.devSky.weather) { w = DG.devSky.weather; rain = w === 'rain' ? 1 : 0; }
-    return { h, w, rain };
+    return { h, w: 'clear', rain: 0 };
   };
   /** 0 at night … 1 in full day, and how golden the light is (sunrise / sunset). */
   DG.skyLight = function () {
@@ -1260,15 +1456,8 @@
     });
     ctx.restore();
   }
-  function room(ctx, o) {
-    const { W, H, floorY } = ROOM, t = o.t || 0, decor = o.decor || [];
-    const E = o.top || 0, F = o.bottom || 0, Hf = H + F; // extra wall above / extra floor below (tall phone view)
-    const home = o.home || {};
-    let wall = DG.WALLS[home.wall] || DG.WALLS.peach; const pat = home.pattern || 'stripes';
-    if (wall.custom) wall = customWall(home.wallColor || wall.a);
-    const flo = DG.FLOORS[home.floor] || DG.FLOORS.wood;
-    // wall (tiled upwards when the view is taller than the room)
-    const wallPaint = () => {
+  /** Wallpaper: base colour and pattern over the wall area (0…floorY), in room units. */
+  function wallPaintOn(ctx, W, floorY, wall, pat) {
     ctx.fillStyle = wall.a; ctx.fillRect(0, 0, W, floorY);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, floorY); ctx.clip(); // patterns stay on the wall
     ctx.fillStyle = wall.b;
@@ -1314,7 +1503,58 @@
       }
     }
     ctx.restore();
-    };
+  }
+  /** Floor style (wood planks, checkers, tatami, carpet) from floorY down to Hf, in room units. */
+  function floorPaintOn(ctx, W, floorY, Hf, F, flo) {
+    const fg = ctx.createLinearGradient(0, floorY, 0, Hf);
+    fg.addColorStop(0, flo.a); fg.addColorStop(1, flo.b);
+    ctx.fillStyle = fg; ctx.fillRect(0, floorY, W, Hf - floorY);
+    if (flo.checker) {
+      ctx.fillStyle = flo.b;
+      for (let r = 0; r < Math.ceil((Hf - floorY) / 40); r++) for (let x = (r % 2) * 60; x < W; x += 120) ctx.fillRect(x, floorY + r * 40, 60, 40);
+    } else if (flo.line && !flo.tatami) {
+      // wooden planks running back toward the wall, in perspective
+      const vx = W / 2, vy = floorY - 620, atY = (x0, y) => vx + (x0 - vx) * (y - vy) / (Hf - vy);
+      const pw = 64, n = Math.ceil(W / pw) + 8;
+      for (let i = -n; i <= n; i++) { // alternate plank tones
+        if (i % 2) continue;
+        const a0 = vx + i * pw, a1 = a0 + pw;
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.beginPath(); ctx.moveTo(atY(a0, floorY), floorY); ctx.lineTo(atY(a1, floorY), floorY); ctx.lineTo(a1, Hf); ctx.lineTo(a0, Hf); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = flo.line; ctx.lineWidth = 2;
+      for (let i = -n; i <= n; i++) { const x0 = vx + i * pw; ctx.beginPath(); ctx.moveTo(atY(x0, floorY), floorY); ctx.lineTo(x0, Hf); ctx.stroke(); }
+      // staggered plank ends
+      for (let r = 0, y = floorY + 26; y < Hf; r++, y += 22 + r * 5) {
+        for (let i = -n; i <= n; i++) {
+          if ((i * 7 + r * 3) % 4) continue;
+          const x0 = vx + i * pw, xa = atY(x0, y), xb = atY(x0 + pw, y);
+          ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(xb, y); ctx.stroke();
+        }
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, floorY, W, 6);
+    } else if (flo.line) {
+      ctx.strokeStyle = flo.line; ctx.lineWidth = 2;
+      for (let y = floorY + 30; y < Hf; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      const step = flo.tatami ? 150 : 180;
+      for (let r = 0; r < Math.ceil((Hf - floorY) / 40); r++) for (let x = (r % 2) * (step / 2); x < W; x += step) {
+        const y = floorY + r * 40 - 10; ctx.beginPath(); ctx.moveTo(x, y + 10); ctx.lineTo(x, y + 40); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let i = 0; i < 60 + F / 4; i++) { ctx.beginPath(); ctx.arc((i * 137) % W, floorY + 10 + (i * 71) % (Hf - floorY - 10), 3, 0, TAU); ctx.fill(); }
+    }
+  }
+  function room(ctx, o) {
+    if (ROOM.layout === 'attic' && DG.atticReady() && !o.vector) return roomAttic(ctx, o);
+    const { W, H, floorY } = ROOM, t = o.t || 0, decor = o.decor || [];
+    const E = o.top || 0, F = o.bottom || 0, Hf = H + F; // extra wall above / extra floor below (tall phone view)
+    const home = o.home || {};
+    let wall = DG.WALLS[home.wall] || DG.WALLS.peach; const pat = home.pattern || 'stripes';
+    if (wall.custom) wall = customWall(home.wallColor || wall.a);
+    const flo = DG.FLOORS[home.floor] || DG.FLOORS.wood;
+    // wall (tiled upwards when the view is taller than the room)
+    const wallPaint = () => wallPaintOn(ctx, W, floorY, wall, pat);
     const WT = floorY - 36;
     for (let k = 1; (k - 1) * WT < E; k++) { ctx.save(); ctx.translate(0, -k * WT); ctx.beginPath(); ctx.rect(0, 0, W, WT); ctx.clip(); wallPaint(); ctx.restore(); }
     wallPaint();
@@ -1498,44 +1738,7 @@
     });
     ctx.restore(); // end wall shift
     // floor
-    const fg = ctx.createLinearGradient(0, floorY, 0, Hf);
-    fg.addColorStop(0, flo.a); fg.addColorStop(1, flo.b);
-    ctx.fillStyle = fg; ctx.fillRect(0, floorY, W, Hf - floorY);
-    if (flo.checker) {
-      ctx.fillStyle = flo.b;
-      for (let r = 0; r < Math.ceil((Hf - floorY) / 40); r++) for (let x = (r % 2) * 60; x < W; x += 120) ctx.fillRect(x, floorY + r * 40, 60, 40);
-    } else if (flo.line && !flo.tatami) {
-      // wooden planks running back toward the wall, in perspective
-      const vx = W / 2, vy = floorY - 620, atY = (x0, y) => vx + (x0 - vx) * (y - vy) / (Hf - vy);
-      const pw = 64, n = Math.ceil(W / pw) + 8;
-      for (let i = -n; i <= n; i++) { // alternate plank tones
-        if (i % 2) continue;
-        const a0 = vx + i * pw, a1 = a0 + pw;
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        ctx.beginPath(); ctx.moveTo(atY(a0, floorY), floorY); ctx.lineTo(atY(a1, floorY), floorY); ctx.lineTo(a1, Hf); ctx.lineTo(a0, Hf); ctx.closePath(); ctx.fill();
-      }
-      ctx.strokeStyle = flo.line; ctx.lineWidth = 2;
-      for (let i = -n; i <= n; i++) { const x0 = vx + i * pw; ctx.beginPath(); ctx.moveTo(atY(x0, floorY), floorY); ctx.lineTo(x0, Hf); ctx.stroke(); }
-      // staggered plank ends
-      for (let r = 0, y = floorY + 26; y < Hf; r++, y += 22 + r * 5) {
-        for (let i = -n; i <= n; i++) {
-          if ((i * 7 + r * 3) % 4) continue;
-          const x0 = vx + i * pw, xa = atY(x0, y), xb = atY(x0 + pw, y);
-          ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(xb, y); ctx.stroke();
-        }
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, floorY, W, 6);
-    } else if (flo.line) {
-      ctx.strokeStyle = flo.line; ctx.lineWidth = 2;
-      for (let y = floorY + 30; y < Hf; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      const step = flo.tatami ? 150 : 180;
-      for (let r = 0; r < Math.ceil((Hf - floorY) / 40); r++) for (let x = (r % 2) * (step / 2); x < W; x += step) {
-        const y = floorY + r * 40 - 10; ctx.beginPath(); ctx.moveTo(x, y + 10); ctx.lineTo(x, y + 40); ctx.stroke();
-      }
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      for (let i = 0; i < 60 + F / 4; i++) { ctx.beginPath(); ctx.arc((i * 137) % W, floorY + 10 + (i * 71) % (Hf - floorY - 10), 3, 0, TAU); ctx.fill(); }
-    }
+    floorPaintOn(ctx, W, floorY, Hf, F, flo);
     if (useSpr) {
       // glossy sheen on the floor, the doormat, and the floor-standing pieces by the wall
       const sh = ctx.createRadialGradient(W * 0.55, floorY + 120, 10, W * 0.55, floorY + 120, W * 0.7);
@@ -1920,6 +2123,9 @@
   function drawBed(ctx) { drawBedBack(ctx); drawBedFront(ctx); }
   /** Redraws the quilt and front of the bed over a sleeping dumpling, so it looks tucked in. */
   function bedBlanket(ctx) {
+    if (ROOM.painted === 'attic') { const b = abox('bed');
+      ctx.save(); ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h * 0.62); ctx.lineTo(b.x + b.w, b.y + b.h * 0.5); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.lineTo(b.x, b.y + b.h); ctx.closePath(); ctx.clip();
+      ctx.drawImage(A2.bed, b.x, b.y, b.w, b.h); ctx.restore(); return; }
     if (!ROOM.painted) { drawBedFront(ctx, true); return; }
     const b = ROOM.bed, o = SPR.bed;
     ctx.save(); ctx.beginPath(); ctx.moveTo(b.x, b.y + o.h * 0.5); ctx.lineTo(b.x + o.w, b.y + o.h * 0.4); ctx.lineTo(b.x + o.w, b.y + o.h); ctx.lineTo(b.x, b.y + o.h); ctx.closePath(); ctx.clip();
@@ -2024,5 +2230,5 @@
     ctx.restore();
   }
 
-  DG.draw = { wallColors, toy, bedBlanket, dumpling, room, particle, updateParticles, confetti, sparkle, roundRect, bodyPath, shade, mix, colorsFromHex, burstShape, INK };
+  DG.draw = { wallColors, wallPaintOn, toy, bedBlanket, dumpling, room, particle, updateParticles, confetti, sparkle, roundRect, bodyPath, shade, mix, colorsFromHex, burstShape, INK };
 })(window.DG);
