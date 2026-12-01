@@ -12,7 +12,8 @@
   /* Tap combat (single-player default). All times are in fight-seconds (they pause and slow with the match). */
   const TAP = {
     bubbleTime: 6, bubbleTimeRival: 5, bubbleReflect: 0.2, bubbleTake: 0.45, // Broth Bubble: how long it lasts, and how much damage bounces back
-    hitCharge: 20,     // each of your normal hits that lands fills this much of the special meter (about 3 hits = one special)
+    hitCharge: 20,
+    pvpWindup: 0.34,   // friend battles: how long a basic attack glows before it lands     // each of your normal hits that lands fills this much of the special meter (about 3 hits = one special)
     eHitCharge: 22, eDefCharge: 9, // the rival charges when its attacks land / when you defend them
     spWarn: 0.9,       // warning before a rival special
     spBlock: 0.35,     // damage you still take from a rival special while blocking
@@ -92,7 +93,7 @@
             <button class="ar-btn host" id="a-host" ${hasThree ? '' : 'disabled'}>⚔️ Host a Battle</button>
             <button class="ar-btn join" id="a-join" ${hasThree ? '' : 'disabled'}>🔑 Join with a Code</button>
           </div>
-          <p class="ar-fine">Same Wi‑Fi only · just for fun · classic controls.</p>
+          <p class="ar-fine">Same Wi‑Fi only · just for fun · tap battles.</p>
         </div>
         <div class="ar-section ar-setup">
           <button class="ar-spbig" id="a-specials"><span class="ar-sp-orbs" aria-hidden="true"><i></i><i></i></span><span class="ar-sp-txt"><b>✨ Special Attacks</b><small>Buy &amp; equip your abilities</small></span><span class="ar-sp-go" aria-hidden="true">›</span></button>
@@ -839,6 +840,7 @@
     floatText(f, 'Guard tired!', '#ffc75a'); sfx('bad');
   }
   function knockout(loser, winner) {
+    if (match.pvp && loser !== F[0] && !match.remoteKO) { loser.hp = Math.max(1, loser.hp); return; } // your friend's phone decides their KO
     loser.hp = 0; setState(loser, 'ko'); loser.mv = null; loser.blocking = false; loser.bubble = 0;
     sfx('thud'); cheer(1.5); match.shake = 0.3 * match.S;
     match.hitstop = 0.18; match.slow = 1.1; speedLines(1.1); flashScreen(); burst3d(loser.pos, 5, 0xffffff);
@@ -1310,7 +1312,7 @@
         <div class="bt-bar hp"><i></i><em></em></div><div class="bt-bar en"><i></i></div><div class="bt-ready" id="bt-ready1"></div></div></div>
       <div class="bt-timer"><img src="${btSrc('timer')}" alt=""><b id="bt-time">90</b></div>
       <div class="bt-card them"><div class="bt-info"><b class="bt-name">${DG.ui.esc(e.name)}</b>
-        <div class="bt-bar hp"><i></i><em></em></div><div class="bt-bar en"><i></i></div><div class="bt-ready style">${DG.STYLES[e.style].name}</div></div>${oppImg ? `<img class="bt-face" src="${oppImg}" alt="">` : '<span class="bt-face"></span>'}</div>
+        <div class="bt-bar hp"><i></i><em></em></div><div class="bt-bar en"><i></i></div><div class="bt-ready style">${e.style && DG.STYLES[e.style] ? DG.STYLES[e.style].name : '👥 Friend'}</div></div>${oppImg ? `<img class="bt-face" src="${oppImg}" alt="">` : '<canvas class="bt-face" id="bt-face2" width="120" height="120"></canvas>'}</div>
     </div>`;
   }
   function btHudUpdate() {
@@ -1524,7 +1526,7 @@
       }
       const glow = f.meteor ? 'rgba(255,120,30,0.95)' : f.onFire ? `rgba(255,${90 + 40 * Math.sin(T * 30) | 0},20,0.95)` : f === e && warn ? (a.color === 'blue' ? `rgba(70,150,255,${0.75 + 0.25 * Math.sin(T * 20)})` : a.color === 'special' ? `rgba(170,90,255,${0.8 + 0.2 * Math.sin(T * 24)})` : `rgba(255,60,50,${0.75 + 0.25 * Math.sin(T * 20)})`) : null;
       const warnTint = f === e && warn ? (a.color === 'blue' ? '#5f9dff' : a.color === 'special' ? '#b98aff' : '#ff6a5a') : null; // the rival turns blue, red or purple
-      drawDumpling2D(ctx, p.x + dx, p.y - lift, { species: f.shape, pose, size: D, mirror: f.mirror2d, tint: warnTint || bodyTint(f), acc: f.isPlayer ? null : f.accessory, glow, flash: f.flash, sx: sxk, sy: syk, rot,
+      drawDumpling2D(ctx, p.x + dx, p.y - lift, { species: f.shape, pose, size: D, mirror: f.mirror2d, tint: warnTint || bodyTint(f), acc: f.isPlayer || match.pvp ? null : f.accessory, glow, flash: f.flash, sx: sxk, sy: syk, rot,
         alpha: f.state === 'ko' && f.stT > 2.4 ? Math.max(0.4, 1 - (f.stT - 2.4)) : 1 });
       if (f.stumbling && f.state === 'stun') { // dazed: little birds flap in circles around the head
         const hy = p.y - lift - D * ((875 - ANCH[f.shape].idle[3]) / 1024) - D * 0.02;
@@ -1540,7 +1542,7 @@
         ctx.drawImage(colImg('e-attack-slash'), -D * 0.62, -D * 0.5, D * 1.24, D * 1.0); ctx.restore();
       }
       // Block: a shield bubble pops up around YOU, with the shield held toward the rival
-      if (f === F[0] && (f.shieldT || 0) > 0 && colOk(colImg('e-shield-bubble'))) {
+      if ((f === F[0] || match.pvp) && (f.shieldT || 0) > 0 && colOk(colImg('e-shield-bubble'))) {
         f.shieldT -= dt; f.shieldHit = Math.max(0, (f.shieldHit || 0) - dt);
         const kk = Math.min(1, (TAP.blockHold + 0.15 - f.shieldT) / 0.12), fadeK = Math.min(1, f.shieldT / 0.15);
         const s = D * 1.02 * (0.7 + 0.3 * ease.pop(kk)) * (1 + f.shieldHit * 0.25), cy0 = p.y - lift - D * 0.32;
@@ -2220,7 +2222,7 @@
   /** Broth Bubble in tap mode: a short protective bubble that pops outward for bonus damage. */
   function tapBubble(f, o) {
     let t = 0;
-    f.bubble = f.isPlayer ? TAP.bubbleTime : TAP.bubbleTimeRival; sfx('pop'); sfx('splash');
+    f.bubble = f.isPlayer || match.pvp ? TAP.bubbleTime : TAP.bubbleTimeRival; sfx('pop'); sfx('splash');
     sprite('e-shield-bubble', { at: at(f, f.mesh.topY * 0.45), size: 5 * match.S, life: 0.5, z: 8, anim: (k) => ({ s: 0.3 + ease.pop(k) * 0.9, o: fade(k, 0.4) }) });
     floatText(f, 'Bubble shield!', '#9fe0ff', true);
     return { update(dt) { t += dt; f.vel.set(0, 0, 0); f.mvPose = t < 0.25 ? 'wind-up' : 'block'; return t >= 0.5; }, t: () => t };
@@ -2263,7 +2265,8 @@
   function tapAttack(p) {
     if (p.state !== 'idle' || p.blocking || match.ft < (p.atkReady || 0)) return;
     p.atkReady = match.ft + TAP.atkWindup + TAP.atkRecover + TAP.atkGap;
-    setState(p, 'windup'); p.hitDone = false; p.windup = TAP.atkWindup;
+    setState(p, 'windup'); p.hitDone = false; p.windup = match.pvp ? TAP.pvpWindup : TAP.atkWindup;
+    if (match.pvp && p === F[1]) { p.tap = p.tap || {}; p.tap.atk = { color: 'blue', choice: null, resolved: false }; tapCueEl(p.tap.atk); sfx('charge'); }
   }
 
   /** The enemy decides, at the moment your basic attack lands, whether it blocks or sidesteps. */
@@ -2287,9 +2290,9 @@
     slashFx(p, false);
     p.atkLog = (p.atkLog || []).filter((t0) => match.ft - t0 < TAP.spamWindow); p.atkLog.push(match.ft);
     const counter = e.state === 'recover' || e.state === 'stun';
-    const react = tapEnemyReact(e, p.atkLog.length);
+    const react = match.pvp ? (e.blocking || (e.shieldT || 0) > 0 ? 'block' : e.state === 'dodge' ? 'dodge' : null) : tapEnemyReact(e, p.atkLog.length);
     if (react === 'block') { // blocked! the rival's guard bounces you off and you stumble
-      e.blocking = true; e.tapShieldT = 0.5; setState(e, 'idle');
+      e.blocking = true; e.tapShieldT = 0.5; if (!match.pvp) setState(e, 'idle'); else e.shieldHit = 0.3;
       sfx('block'); floatText(e, 'Blocked!', '#7fb2ff');
       sprite('e-block-shield', { at: at(e, e.mesh.topY * 0.55), size: 2.6 * match.S, life: 0.6, z: 7, anim: (k) => ({ s: ease.pop(k), o: fade(k, 0.5) }) });
       btBadge(e, 'blockbadge');
@@ -2297,9 +2300,10 @@
       p.kb.copy(dirTo(e, p)).multiplyScalar(5 * match.S); match.shake = Math.max(match.shake, 0.12);
       floatText(p, 'Stumbled!', '#ffc75a', true);
       tapCancelCue('stumble');
-      e.pummel = { n: TAP.pummel, next: match.ft + 0.35 }; // …and the rival piles in while you're dazed
+      if (!match.pvp) e.pummel = { n: TAP.pummel, next: match.ft + 0.35 }; // …and the rival piles in while you're dazed
       return;
     }
+    if (react === 'dodge' && match.pvp) { floatText(e, 'Dodged!', '#6fd3b5'); sfx('whoosh'); return; }
     if (react === 'dodge') {
       setState(e, 'dodge'); e.tapSide = Math.random() < 0.5 ? 1 : -1; floatText(e, 'Dodged!', '#6fd3b5'); sfx('whoosh');
       if (e.ai) e.ai.counter = true; return;
@@ -2364,6 +2368,40 @@
     return g;
   }
 
+  /** One fighter's own state machine in a tap battle (you; and, in friend battles, your friend's dumpling too). Returns where to walk. */
+  function tapStepSelf(p, e, dt) {
+    const S = match.S;
+    if (p.blocking) { p.blockT -= dt; if (p.blockT <= 0) p.blocking = false; }
+    const reach = p.radius + e.radius + 0.25 * S;
+    let walk0 = null; // where to walk this frame, and how fast (world units / second)
+    switch (p.state) {
+      case 'idle': walk0 = [p.goal, p.speed * S * 1.3]; break;
+      case 'windup': if (p.stT >= p.windup) { setState(p, 'attack'); if (match.pvp && p.tap && p.tap.atk) { p.tap.atk.resolved = true; tapCueEl(null); } } break;
+      case 'attack': {
+        const dir = dirTo(p, e), stop = e.pos.clone().addScaledVector(dir, -reach);
+        walk0 = [stop, 16 * S];
+        if (!p.hitDone && (flatDist(p, e) <= reach + 0.2 * S || p.stT >= 0.55)) { if (flatDist(p, e) <= reach + 0.6 * S) tapPlayerImpact(p, e); else { p.hitDone = true; floatText(p, 'Too far!', '#ffe08a'); } }
+        if (p.hitDone) { setState(p, 'recover'); p.goal = p.pos.clone(); }
+        break;
+      }
+      case 'recover': if (p.stT >= TAP.atkRecover) { setState(p, 'idle'); p.goal = p.pos.clone(); } break;
+      case 'dodge': {
+        if (!p.dodgeTo) { // retreat straight back from the rival (sliding along the ring edge if needed)
+          const back = p.pos.clone().addScaledVector(dirTo(p, e), -TAP.dodgeBack * S), lim = match.R - p.radius, d = Math.hypot(back.x, back.z);
+          if (d > lim) back.multiplyScalar(lim / d);
+          p.dodgeTo = back;
+        }
+        walk0 = [p.dodgeTo, 14 * S];
+        p.hopY = Math.sin(Math.min(1, p.stT / TAP.dodgeHold) * Math.PI) * 0.45 * S;
+        if (p.stT >= TAP.dodgeHold) { setState(p, 'idle'); p.goal = p.pos.clone(); p.dodgeTo = null; p.hopY = 0; }
+        break;
+      }
+      case 'stun': if (p.stT >= p.stunDur) { setState(p, 'idle'); p.goal = p.pos.clone(); p.stumbling = false; } break;
+      case 'move': if (p.mv && p.mv.update(dt)) { p.mv = null; p.mvMul = null; p.spin = false; p.lockFacing = false; p.hopY = 0; p.mvPose = p.mvRot = p.mvSq = null; p.mvFace = 0; p.meteor = false; p.onFire = false; setState(p, 'recover'); p.goal = p.pos.clone(); } break;
+    }
+    if (p.state !== 'dodge') p.dodgeTo = null;
+    return walk0;
+  }
   function tapStep(dt) {
     const p = F[0], e = F[1], S = match.S;
     match.ft += dt;
@@ -2388,44 +2426,29 @@
     const k = E('KeyJ') ? 'attack' : E('KeyK') ? 'block' : E('Space') ? 'dodge' : E('KeyL') ? 'sp0' : E('KeyI') ? 'sp1' : null;
     let inp = tapQ || k; tapQ = null;
     if (p.stumbling) { inp = null; tapMoveTo = null; } // dazed: no moving, attacking or defending
-    if (tapMoveTo) { if (['idle', 'recover', 'dodge'].includes(p.state) && !p.blocking) { p.goal = tapMoveTo.clone(); if (p.state === 'recover') setState(p, 'idle'); } tapMoveTo = null; }
+    if (tapMoveTo) { if (['idle', 'recover', 'dodge'].includes(p.state) && !p.blocking) { p.goal = tapMoveTo.clone(); if (p.state === 'recover') setState(p, 'idle'); if (match.pvp) pvpSend({ k: 'go', x: p.goal.x, z: p.goal.z }); } tapMoveTo = null; }
     if (inp && !match.over) {
-      if (inp === 'attack') tapAttack(p);
-      else if (inp === 'block' || inp === 'dodge') tapDefend(p, inp);
-      else tapStartSpecial(p, e, inp === 'sp0' ? 0 : 1);
+      const was = p.state, cd0 = p.defCd;
+      if (inp === 'attack') { tapAttack(p); if (match.pvp && p.state === 'windup' && was !== 'windup') pvpSend({ k: 'atk' }); }
+      else if (inp === 'block' || inp === 'dodge') { tapDefend(p, inp); if (match.pvp && p.defCd > cd0) pvpSend({ k: inp }); }
+      else { const i = inp === 'sp0' ? 0 : 1; tapStartSpecial(p, e, i, match.pvp ? 1 : undefined); if (match.pvp && p.state === 'move' && was !== 'move') pvpSend({ k: 'sp', i, id: p.tapMoves[i] }); }
     }
 
     // --- you ---  (you walk to wherever you tapped; an attack runs into range first)
-    if (p.blocking) { p.blockT -= dt; if (p.blockT <= 0) p.blocking = false; }
-    const reach = p.radius + e.radius + 0.25 * S;
-    let walk0 = null; // where to walk this frame, and how fast (world units / second)
-    switch (p.state) {
-      case 'idle': walk0 = [p.goal, p.speed * S * 1.3]; break;
-      case 'windup': if (p.stT >= p.windup) setState(p, 'attack'); break;
-      case 'attack': {
-        const dir = dirTo(p, e), stop = e.pos.clone().addScaledVector(dir, -reach);
-        walk0 = [stop, 16 * S];
-        if (!p.hitDone && (flatDist(p, e) <= reach + 0.2 * S || p.stT >= 0.55)) { if (flatDist(p, e) <= reach + 0.6 * S) tapPlayerImpact(p, e); else { p.hitDone = true; floatText(p, 'Too far!', '#ffe08a'); } }
-        if (p.hitDone) { setState(p, 'recover'); p.goal = p.pos.clone(); }
-        break;
-      }
-      case 'recover': if (p.stT >= TAP.atkRecover) { setState(p, 'idle'); p.goal = p.pos.clone(); } break;
-      case 'dodge': {
-        if (!p.dodgeTo) { // retreat straight back from the rival (sliding along the ring edge if needed)
-          const back = p.pos.clone().addScaledVector(dirTo(p, e), -TAP.dodgeBack * S), lim = match.R - p.radius, d = Math.hypot(back.x, back.z);
-          if (d > lim) back.multiplyScalar(lim / d);
-          p.dodgeTo = back;
-        }
-        walk0 = [p.dodgeTo, 14 * S];
-        p.hopY = Math.sin(Math.min(1, p.stT / TAP.dodgeHold) * Math.PI) * 0.45 * S;
-        if (p.stT >= TAP.dodgeHold) { setState(p, 'idle'); p.goal = p.pos.clone(); p.dodgeTo = null; p.hopY = 0; }
-        break;
-      }
-      case 'stun': if (p.stT >= p.stunDur) { setState(p, 'idle'); p.goal = p.pos.clone(); p.stumbling = false; } break;
-      case 'move': if (p.mv && p.mv.update(dt)) { p.mv = null; p.mvMul = null; p.spin = false; p.lockFacing = false; p.hopY = 0; p.mvPose = p.mvRot = p.mvSq = null; p.mvFace = 0; p.meteor = false; p.onFire = false; setState(p, 'recover'); p.goal = p.pos.clone(); } break;
-    }
-    if (p.state !== 'dodge') p.dodgeTo = null;
+    const walk0 = tapStepSelf(p, e, dt);
+
     // --- the opponent ---  (closes in before it winds up; lunges at impact)
+    if (match.pvp) {
+      let walk1 = tapStepSelf(e, p, dt);
+      if (e.tap && e.tap.atk && !e.tap.atk.resolved && e.state !== 'windup') { e.tap.atk.resolved = true; tapCueEl(null); } // their wind-up was interrupted
+      if (e.netPos && e.state !== 'move' && e.state !== 'ko') { // drift toward where your friend's phone says they are
+        const k = Math.min(1, dt * (['idle', 'recover'].includes(e.state) ? 5 : 2));
+        e.pos.x += (e.netPos.x - e.pos.x) * k; e.pos.z += (e.netPos.z - e.pos.z) * k;
+        if (e.state === 'idle') walk1 = null;
+      }
+      tapMove(p, e, walk0, walk1, dt);
+      return;
+    }
     const t = tapTier(), st = e.style === 'mixed' ? e.ai.cur : e.style;
     const atkRange = e.radius + p.radius + (st === 'dodger' ? 1.0 : 0.6) * S, hitRange = e.radius + p.radius + 1.9 * S;
     let walk1 = null;
@@ -2490,6 +2513,9 @@
     // a telegraph that is no longer valid (the enemy was staggered, knocked out, or the match ended) is cleared
     if (e.tap.atk && !e.tap.atk.resolved && (e.state !== 'windup' || match.over)) tapCancelCue('interrupted');
 
+    tapMove(p, e, walk0, walk1, dt);
+  }
+  function tapMove(p, e, walk0, walk1, dt) {
     // --- positions: walk toward goals at a steady speed (specials drive their own movement) ---
     [[p, walk0], [e, walk1]].forEach(([f, w]) => {
       if (f.state !== 'move') f.vel.set(0, 0, 0); // a special keeps its own velocity
@@ -2572,21 +2598,21 @@
     if (root._stop) root._stop();
     DG.audio.setTrack('battle');
     const practice = opts.net ? null : opts.practice || null;
-    const pDef = opts.net ? Object.assign({}, opts.net.hostDef, { isMe: net.me === 0 }) : playerDef(!!practice);
+    const pDef = opts.net ? Object.assign({}, net.me === 0 ? opts.net.hostDef : opts.net.guestDef, { isMe: true, isPlayer: true }) : playerDef(!!practice);
     const opp = practice || opts.net ? null : DG.OPPONENTS[opts.opp];
-    const oDef = opts.net ? Object.assign({}, opts.net.guestDef, { isMe: net.me === 1 }) : oppDef(opp, pDef, practice);
-    const myDef = opts.net && net.me === 1 ? oDef : pDef;
+    const oDef = opts.net ? Object.assign({}, net.me === 0 ? opts.net.guestDef : opts.net.hostDef, { isMe: false, isPlayer: false }) : oppDef(opp, pDef, practice);
+    const myDef = pDef;
     const si = opts.net ? Math.max(pDef.stageIdx, oDef.stageIdx) : pDef.stageIdx;
     const S = STAGE_SCALE[si] || 1.2, R = ARENA_R[si] || 10.5;
     // tap controls are the default for single-player; friend battles keep the classic controls and protocol
-    const mode = opts.net ? 'classic' : 'tap'; // solo battles are always tap battles
+    const mode = 'tap'; // solo and friend battles both use tap battles
     const Rt = mode === 'tap' ? 4.7 * S : R; // tap battles use a cosier painted ring
     if (mode === 'tap') {
       DG.seedMoves();
       Object.assign(pDef, { canSpecial: true, canMove2: false, canUlt: false, tapMoves: DG.state.moves.equipped.slice(0, 2).filter(Boolean) }); // snapshot of the loadout (empty slots skipped)
     }
     tapQ = null;
-    match = { mode, ft: 0, R: Rt, net: !!opts.net, stats: { maxCombo: 0, perfect: 0, parries: 0, smashes: 0, blocks: 0, dodges: 0, specials: 0 }, hitstop: 0, slow: 0, speedT: 0, practice, opp, S, si, time: MATCH_TIME, phase: 'intro', phaseT: 0, over: false, endT: 0, shake: 0, cheer: 0.6, paused: false, winner: null };
+    match = { mode, ft: 0, R: Rt, net: !!opts.net, pvp: !!opts.net, stats: { maxCombo: 0, perfect: 0, parries: 0, smashes: 0, blocks: 0, dodges: 0, specials: 0 }, hitstop: 0, slow: 0, speedT: 0, practice, opp, S, si, time: MATCH_TIME, phase: 'intro', phaseT: 0, over: false, endT: 0, shake: 0, cheer: 0.6, paused: false, winner: null };
     const tapMv = mode === 'tap' ? pDef.tapMoves.map((id) => ({ id, mv: DG.TAP_MOVES[id], name: DG.MOVES[id].name })) : [];
     root.innerHTML = `
       <div class="arena-stage ${mode === 'tap' ? 'tapmode' : ''}" id="a-stage">
@@ -2661,7 +2687,8 @@
       F[0].special = 0; // the special meter starts empty and fills from your hits
       F[0].sta = F[0].maxSta; // dodge energy starts full
       F[0].chargeMul = Math.max(0.8, 0.85 + (F[0].charge - 4) / 10); // Focus training (and snack / cozy bonuses) make each hit charge more
-      F[1].special = 0; F[1].tapMoves = (DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too
+      F[1].special = 0; F[1].tapMoves = (match.pvp && oDef.tapMoves ? oDef.tapMoves : DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too
+      if (match.pvp) { F[1].sta = F[1].maxSta; F[1].chargeMul = 1; }
       if (!F[1].isPlayer) F[1].tint2d = DG.draw.mix('#' + new THREE.Color(F[1].hex).getHexString(), '#ffffff', 0.3);
       // feet at the art pack's anchors: you at (0.32, 0.50), the rival at (0.75, 0.51) of the plate
       F[0].pos.set(((0.32 - PLATE.U0) / PLATE.AU) * Rt, 0, ((0.50 - PLATE.V0) / PLATE.AV) * Rt);
@@ -2669,6 +2696,8 @@
       F.forEach((f) => (f.goal = f.pos.clone()));
       const fc = root.querySelector('#bt-face');
       if (fc) drawFace2D(fc, F[0]);
+      const fc2 = root.querySelector('#bt-face2'); // a friend's portrait is drawn from their dumpling
+      if (fc2) drawFace2D(fc2, F[1]);
     }
     F[0].facing = Math.PI; F[1].facing = 0;
     F[0].hopY = (si === GIANT ? 30 : 12) * S; F[1].hopY = 0;
@@ -2809,6 +2838,12 @@
 
   function endMatch(result, how) {
     if (match.over) return;
+    if (match.pvp) {
+      if (how === 'ko' && result === 'win' && !match.remoteKO) { const o = F[1]; if (o.hp <= 0) o.hp = 1; return; } // wait for your friend's phone to confirm
+      if (how === 'time' && net && net.role !== 'host' && !match.remoteEnd) return; // the host keeps the clock
+      if (how === 'ko' && result === 'lose') pvpSend({ t: 'ko' });
+      if (how === 'time' && net && net.role === 'host') pvpSend({ t: 'end', r: result });
+    }
     match.over = true; match.result = result; match.how = how; match.endT = 0;
     if (match.mode === 'tap') { tapCancelCue('end'); tapClearInputs(); if (match.tracing) traceFinish(false, 'cancel'); }
     match.winner = result === 'win' ? F[0] : result === 'lose' ? F[1] : null;
@@ -2816,7 +2851,7 @@
     if (loser && loser.state !== 'ko') { setState(loser, 'ko'); loser.mv = null; loser.hopY = 0; }
     F.forEach((f) => { f.blocking = false; f.bubble = 0; f.spin = false; f.hopY = 0; f.mv = null; if (f !== loser) setState(f, 'idle'); });
     const txt = how === 'forfeit' ? 'Match over' : how === 'time' ? "Time's up!" : 'Flop!';
-    if (result === 'win' && !match.net) banner(`<span class="a-win"><span class="a-win-top">🏆 VICTORY! 🏆</span><span class="a-win-sub">${DG.ui.esc(F[0].name)} wins!</span></span>`, 3);
+    if (result === 'win' && (!match.net || match.pvp)) banner(`<span class="a-win"><span class="a-win-top">🏆 VICTORY! 🏆</span><span class="a-win-sub">${DG.ui.esc(F[0].name)} wins!</span></span>`, 3);
     else banner(result === 'win' ? `${txt} — <b>${DG.ui.esc(F[0].name)} wins!</b> 🏆` : result === 'lose' ? `${txt} — ${DG.ui.esc(F[1].name)} wins!` : `${txt} — It's a draw!`, 2.4);
     endSounds(result);
     if (how === 'forfeit') showResults();
@@ -2824,7 +2859,7 @@
 
   /** Win/lose sounds from this device's point of view (the guest flips the host's result). */
   function endSounds(result) {
-    const mine = match.net && net && net.me === 1 ? ({ win: 'lose', lose: 'win' }[result] || result) : result;
+    const mine = match.net && !match.pvp && net && net.me === 1 ? ({ win: 'lose', lose: 'win' }[result] || result) : result;
     if (mine === 'win') { DG.audio.play('cheer'); setTimeout(() => DG.audio.play('fanfare'), 300); confetti3d(); }
     else if (mine === 'lose') DG.audio.play('sad');
     else DG.audio.play('good');
@@ -2880,10 +2915,10 @@
      second plus the effects to replay; the guest sends its button presses back. */
   const NET_PREFIX = 'mypetdumpling-v1-';
   let net = null;
-  const meF = () => (match && match.net && net ? F[net.me] : F[0]);
+  const meF = () => (match && match.net && !match.pvp && net ? F[net.me] : F[0]);
   const camSide = () => (match && match.net && net && net.me === 1 ? -1 : 1);
   function netFx(name, args) {
-    if (!net || net.role !== 'host' || !match || !match.net || net.replaying) return;
+    if (!net || net.role !== 'host' || !match || !match.net || match.pvp || net.replaying) return;
     net.out.push([name, args.map(packArg)]);
   }
   function netSendFx(name, args) { if (net && net.role === 'host') net.out.push([name, args.map(packArg)]); }
@@ -2898,7 +2933,41 @@
     return a === null ? undefined : a;
   }
   const FX = { sfx: (n) => DG.audio.play(n), floatText, banner, burst3d, slashFx, speedLines, cutIn, ring, puffs, sparks, flashScreen, comboText };
-  function netDef() { const d = playerDef(true); d.bonus = null; d.cozy = false; d.isPlayer = true; return d; }
+  function netDef() {
+    const d = playerDef(true); d.bonus = null; d.cozy = false; d.isPlayer = true;
+    DG.seedMoves(); d.tapMoves = DG.state.moves.equipped.slice(0, 2).filter(Boolean);
+    return d;
+  }
+  /* ---- tap friend battles: each phone runs its own dumpling (and its health); the two trade moves and state ---- */
+  function pvpSend(msg) { if (!match || !match.pvp || !net) return; netSend(msg.t ? msg : Object.assign({ t: 'ev' }, msg)); }
+  function pvpTick(dt) {
+    if (!net || !net.conn || !net.conn.open) return;
+    net.acc = (net.acc || 0) + dt; if (net.acc < 1 / 20) return; net.acc = 0;
+    const me = F[0];
+    netSend({ t: 'st', x: me.pos.x, z: me.pos.z, hp: me.hp, sp: me.special, time: net.role === 'host' ? match.time : null, ph: match.phase });
+  }
+  function pvpRecv(msg) {
+    const e = F[1], p = F[0]; if (!e || !match) return;
+    if (msg.t === 'st') {
+      e.netPos = new THREE.Vector3(-msg.x, 0, msg.z); // they see themselves on the left: mirror
+      if (!match.over) { e.hp = Math.min(e.maxHp, msg.hp); e.special = msg.sp; }
+      if (msg.time != null && net.role === 'guest') match.time = msg.time;
+      return;
+    }
+    if (msg.t === 'ko') { if (!match.over) { match.remoteKO = true; knockout(e, p); } return; }
+    if (msg.t === 'end') { if (!match.over) { match.remoteEnd = true; endMatch({ win: 'lose', lose: 'win' }[msg.r] || msg.r, 'time'); } return; }
+    if (msg.t !== 'ev' || match.over || match.phase !== 'fight') return;
+    const free = () => { if (e.state === 'recover' || e.state === 'windup') setState(e, 'idle'); e.atkReady = 0; e.blocking = false; e.defCd = 0; };
+    if (msg.k === 'go') { e.goal = new THREE.Vector3(-msg.x, 0, msg.z); if (e.state === 'recover') setState(e, 'idle'); }
+    else if (msg.k === 'atk') { if (['idle', 'recover', 'windup', 'dodge'].includes(e.state)) { free(); setState(e, 'idle'); tapAttack(e); } }
+    else if (msg.k === 'block' || msg.k === 'dodge') { if (e.state !== 'move' && e.state !== 'ko') { if (e.state === 'stun') setState(e, 'idle'); e.defCd = 0; e.sta = e.maxSta; e.stumbling = false; tapDefend(e, msg.k); } }
+    else if (msg.k === 'sp') {
+      if (e.state === 'ko') return;
+      let i = e.tapMoves.indexOf(msg.id); if (i < 0) { e.tapMoves[msg.i] = msg.id; i = msg.i; }
+      if (e.state !== 'move') setState(e, 'idle');
+      e.special = 100; e.tapCd = {}; tapStartSpecial(e, p, i, 1);
+    }
+  }
   function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
   function needPeer() {
     if (window.Peer) return true;
@@ -2988,7 +3057,7 @@
     if (match && match.net && !match.over) {
       DG.ui.toast('👋 Your friend left the battle.');
       net = { role: n.role, me: n.me, out: [], dead: true };
-      if (n.role === 'host') endMatch('win', 'forfeit');
+      if (n.role === 'host' || match.pvp) endMatch('win', 'forfeit');
       else { match.over = true; match.result = 'lose'; match.how = 'forfeit'; match.left = true; showResults(); }
       net = null;
     } else if (!match) { if (n.close) n.close(); setNetStatus(''); DG.ui.toast('👋 Connection closed.'); }
@@ -3000,6 +3069,7 @@
   }
   function onNet(msg) {
     if (!net || !msg) return;
+    if ((msg.t === 'st' || msg.t === 'ev' || msg.t === 'ko' || msg.t === 'end') && match && match.pvp) { pvpRecv(msg); return; }
     if (net.role === 'host') {
       if (msg.t === 'hello') {
         net.guestDef = msg.def; net.hostDef = netDef();
@@ -3089,7 +3159,7 @@
       title: '👥 Leave the battle?', html: '<p>Your friend will win if you leave now.</p>',
       buttons: [{ label: 'Keep battling', cls: 'primary' }, { label: 'Leave', cls: 'ghost', onClick() {
         netSend({ t: 'leave' });
-        if (net && net.role === 'host') { endMatch('lose', 'forfeit'); }
+        if (net && (net.role === 'host' || (match && match.pvp))) { endMatch('lose', 'forfeit'); }
         else if (match) { match.over = true; match.result = 'win'; match.how = 'forfeit'; showResults(); }
         setTimeout(netClose, 300);
       } }],
@@ -3098,9 +3168,9 @@
   function netResults() {
     const meIdx = net ? net.me : (match.result === 'win' ? 0 : 1);
     let mine = match.result;
-    if (net && net.me === 1) mine = { win: 'lose', lose: 'win' }[match.result] || match.result;
+    if (net && net.me === 1 && !match.pvp) mine = { win: 'lose', lose: 'win' }[match.result] || match.result;
     if (match.left) mine = 'win';
-    const me = F[net ? net.me : 0] || F[0], them = me === F[0] ? F[1] : F[0];
+    const me = match.pvp ? F[0] : F[net ? net.me : 0] || F[0], them = me === F[0] ? F[1] : F[0];
     const titles = { win: '🏆 You win!', lose: '💫 Your friend wins!', draw: '🤝 It\'s a draw!' };
     const stillConnected = !!(net && net.conn && net.conn.open);
     const isHost = net && net.role === 'host';
@@ -3247,9 +3317,9 @@
       const sp = stageEl.querySelector('.a-speed'); if (sp) sp.classList.toggle('on', match.speedT > 0);
       T += gdt;
       try {
-        if (match.net && net && net.role === 'guest') { guestStep(dt); render(dt, dt); }
+        if (match.net && !match.pvp && net && net.role === 'guest') { guestStep(dt); render(dt, dt); }
         else { update(gdt); render(gdt, dt); }
-        if (match.net && net) netTick(dt);
+        if (match.net && net) { if (match.pvp) pvpTick(dt); else netTick(dt); }
       } catch (e) { console.error(e); }
       hudAcc += dt;
       if (hudAcc > 0.06) { hudAcc = 0; renderHud(false); }
@@ -3309,6 +3379,14 @@
     _debug: () => ({ match, F }),
     _tap: { draw: (c, x, y, o) => drawDumpling2D(c, x, y, o), img: (n) => colImg(n), hits: (x, y) => tapHitsRival(x, y), box: () => fighterBox(F[1]), pj: (v) => pj(v), pose: (f) => poseOf(f) },
     _special: (i, traced) => tapStartSpecial(F[0], F[1], i, traced || 1),
+    _pvpTest: (role) => { // a pretend friend: messages you send are collected; recv() feeds in theirs
+      const sent = [];
+      net = { role, me: role === 'host' ? 0 : 1, out: [], acc: 0, pend: {}, conn: { open: true, send: (m) => sent.push(m), close() {} }, peer: { destroy() {} } };
+      const me = netDef(), them = Object.assign(netDef(), { name: 'Friend', shape: 'gyoza', tapMoves: ['steampuff', 'bunslam'] });
+      net.hostDef = role === 'host' ? me : them; net.guestDef = role === 'host' ? them : me;
+      startNetMatch(net.hostDef, net.guestDef);
+      return { sent, recv: (m) => onNet(m) };
+    },
     _forceEnd: (r) => { if (match) { endMatch(r, 'ko'); match.endT = 99; } },
   };
   DG.ui.register('arena', DG.Arena);
