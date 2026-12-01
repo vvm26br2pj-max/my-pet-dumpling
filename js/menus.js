@@ -209,15 +209,28 @@
     });
     return close;
   }
+  /** The toy basket: your painted menu, with a tap area over each card (and its red ✕). Toys you don't own yet are
+      dimmed with their shop price. Card positions are in the picture's own pixels (960 × 1639). */
+  const TOY_CARDS = { ball: [38, 222], mushroom: [486, 222], hoop: [38, 536], bubbles: [486, 536],
+    drum: [38, 847], feather: [486, 847], blocks: [38, 1160], kite: [486, 1160] };
   function toys() {
-    const own = DG.state.inventory.toys;
+    const own = DG.state.inventory.toys, pct = (v, of) => `${((v / of) * 100).toFixed(2)}%`;
+    const src = (window.DG_ASSETS && window.DG_ASSETS['img/toy_menu.webp']) || 'img/toy_menu.webp?v=1';
+    const spot = (id) => {
+      const [x, y] = TOY_CARDS[id], t = DG.TOYS[id], have = own.includes(id), h = id === 'blocks' || id === 'kite' ? 322 : 300;
+      const pos = `left:${pct(x, 960)};top:${pct(y, 1639)};width:${pct(436, 960)};height:${pct(h, 1639)}`;
+      return have ? `<button class="tb-spot" data-toy="${id}" style="${pos}" aria-label="Play with the ${t.name}"></button>`
+        : `<div class="tb-spot locked" style="${pos}"><span>🔒 Shop · 🪙${t.price}</span></div>`;
+    };
     DG.ui.modal({
-      title: '🧺 Toy Basket',
-      html: `<div class="toy-row">${Object.entries(DG.TOYS).map(([id, t]) => own.includes(id)
-        ? `<button class="toy-btn" data-toy="${id}"><span>${t.icon}</span>${t.name}<small>${t.tip}</small></button>`
-        : `<div class="toy-btn locked"><span>${t.icon}</span>${t.name}<small>Shop · 🪙${t.price}</small></div>`).join('')}</div>
-        <p class="fine">Playing makes your dumpling happy but uses a little energy. Every 5 plays completes a care challenge for coins.</p>`,
-      onOpen(el, cl) { el.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { cl(); DG.Home.startPlay(b.dataset.toy); })); },
+      cls: 'tb-modal no-fit', dismissable: true,
+      html: `<div class="tb"><img class="tb-art" src="${src}" alt="Toy Basket">
+        ${Object.keys(TOY_CARDS).map(spot).join('')}
+        <button class="tb-x" aria-label="Close" style="left:${pct(852, 960)};top:${pct(14, 1639)};width:${pct(96, 960)};height:${pct(96, 1639)}"></button></div>`,
+      onOpen(el, cl) {
+        el.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { DG.audio.play('click'); cl(); DG.Home.startPlay(b.dataset.toy); }));
+        el.querySelector('.tb-x').onclick = () => { DG.audio.play('click'); cl(); };
+      },
     });
   }
 

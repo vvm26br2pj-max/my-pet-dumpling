@@ -1,6 +1,7 @@
 /* My Pet Dumpling — tiny synthesized sound effects and music (no audio files needed) */
 (function (DG) {
   let ctx = null, master, sfxGain, musicGain, musicTimer = null, step = 0, nextTime = 0;
+  let bus = null; // the current track's notes go through their own gain, so a track switch can silence notes already booked
 
   function ensure() {
     if (!ctx) {
@@ -10,8 +11,9 @@
       master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
       sfxGain = ctx.createGain(); sfxGain.connect(master);
       musicGain = ctx.createGain(); musicGain.gain.value = 0.12; musicGain.connect(master);
+      newBus();
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running' && ctx.state !== 'closed') { try { ctx.resume(); } catch (e) { /* ignore */ } } // includes iOS "interrupted"
     return ctx;
   }
 
@@ -103,9 +105,20 @@
       bass: [48, 52, 53, 55, 48, 52, 55, 48], drums: { h: (i) => i % 4 === 2, k: (i) => i % 8 === 0 } },
   };
   let track = 'home';
+  /** A fresh path for the music; the old one fades out quickly, taking any notes it still had booked with it. */
+  function newBus() {
+    if (!ctx) return;
+    const old = bus;
+    bus = ctx.createGain(); bus.connect(musicGain);
+    if (old) {
+      const t = ctx.currentTime;
+      old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + 0.08);
+      setTimeout(() => { try { old.disconnect(); } catch (e) { /* ignore */ } }, 800);
+    }
+  }
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function drum(kind, at) {
-    if (kind === 'k') tone(130, 0.16, 'sine', 0.7, 45, 0, musicGain, at);
+    if (kind === 'k') tone(130, 0.16, 'sine', 0.7, 45, 0, bus, at);
     else {
       const dur = kind === 's' ? 0.12 : 0.03;
       const len = Math.floor(ctx.sampleRate * dur);
@@ -114,18 +127,21 @@
       const src = ctx.createBufferSource(); src.buffer = buf;
       const f = ctx.createBiquadFilter(); f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1800 : 7000;
       const g = ctx.createGain(); g.gain.value = kind === 's' ? 0.45 : 0.25;
-      src.connect(f); f.connect(g); g.connect(musicGain); src.start(at);
+      src.connect(f); f.connect(g); g.connect(bus); src.start(at);
     }
   }
   function scheduler() {
     if (!ctx) return;
     const tr = TRACKS[track] || TRACKS.home, beat = tr.beat;
+    // if the timer ran late (the phone was busy, or the page was in the background), skip the notes we missed
+    // instead of booking them all at once in the past, which would play them all together
+    if (nextTime < ctx.currentTime) { const miss = Math.ceil((ctx.currentTime - nextTime) / beat); step += miss; nextTime += miss * beat; }
     while (nextTime < ctx.currentTime + 0.4) {
       const m = tr.mel[step % tr.mel.length];
-      if (m) tone(mtof(m), beat * (tr.melLen || 0.9), tr.melType, tr.melVol, null, 0, musicGain, nextTime);
+      if (m) tone(mtof(m), beat * (tr.melLen || 0.9), tr.melType, tr.melVol, null, 0, bus, nextTime);
       if (step % tr.bassEvery === 0) {
         const b = tr.bass[(step / tr.bassEvery) % tr.bass.length];
-        if (b) tone(mtof(b), beat * tr.bassEvery * (tr.bassLen || 0.9), tr.bassType || 'sine', tr.bassVol || 0.55, null, 0, musicGain, nextTime);
+        if (b) tone(mtof(b), beat * tr.bassEvery * (tr.bassLen || 0.9), tr.bassType || 'sine', tr.bassVol || 0.55, null, 0, bus, nextTime);
       }
       if (tr.drums) for (const k in tr.drums) if (tr.drums[k](step)) drum(k, nextTime);
       nextTime += beat; step++;
@@ -145,7 +161,7 @@
         nextTime = ctx.currentTime + 0.1;
         musicTimer = setInterval(scheduler, 150);
       } else if (!want && musicTimer) {
-        clearInterval(musicTimer); musicTimer = null;
+        clearInterval(musicTimer); musicTimer = null; newBus();
       }
     },
     unlock() { ensure(); DG.audio.syncMusic(); },
@@ -154,7 +170,7 @@
       if (!TRACKS[name]) name = 'home';
       if (name === track) return;
       track = name; step = 0;
-      if (ctx) nextTime = ctx.currentTime + 0.15;
+      if (ctx) { newBus(); nextTime = ctx.currentTime + 0.15; }
     },
     homeTrack() { DG.audio.setTrack(DG.isNight && DG.isNight() ? 'night' : 'home'); },
     track: () => track,

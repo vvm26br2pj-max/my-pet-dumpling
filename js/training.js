@@ -194,7 +194,7 @@
         const v = document.createElement('video');
         v.muted = true; v.defaultMuted = true; v.loop = false; v.playsInline = true; v.preload = 'auto';
         v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-        v.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_run.mp4']) || 'img/hr_run.mp4?v=4';
+        v.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_run.mp4']) || 'img/hr_run.mp4?v=5';
         // copy each new frame of the playing copy into a canvas and always draw that: on phones a video frame is
         // sometimes not ready when the game draws, which would otherwise flash blank
         if (typeof v.requestVideoFrameCallback === 'function') { const cb = () => { if (v === HRVID) hrCopy(v); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); HRRVFC = true; }
@@ -259,11 +259,20 @@
   const HRC = typeof Image !== 'undefined' ? new Image() : null, HRWF = typeof Image !== 'undefined' ? new Image() : null;
   if (HRC) HRC.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_clouds.webp']) || 'img/hr_clouds.webp?v=1';
   if (HRWF) HRWF.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_wf_mask.png']) || 'img/hr_wf_mask.png?v=1';
-  const HRC_GROUPS = [[0, 286], [286, 510], [510, 728], [728, 1024]]; // cloud groups split at clear sky, each drifting on its own
+  const HRC_GROUPS = [[0, 286], [286, 510], [510, 728], [728, 1024]];
   let HRWF_CV = null;
   const HR_SPRITES = true; // true = your painted obstacle sprites on phones; false = the drawn kitchen obstacles
   const HRO = {}, HRO_KIND = { bar: 'jump', xbamboo: 'jump', bundle: 'jump', wall: 'dodge', gchop: 'slide', gblind: 'slide', grope: 'slide', gnoren: 'slide', garch: 'slide', groof: 'slide' };
   if (typeof Image !== 'undefined') Object.keys(HRO_KIND).forEach((k) => { const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/hr_o_${k}.webp`]) || `img/hr_o_${k}.webp?v=${k === "wall" ? 2 : 1}`; HRO[k] = im; });
+
+  /* ---------- Tug o' Dumpling: your arena, the fence strip that stands in front of the crowd, and the momentum meter (loaded when the game opens) ---------- */
+  const TUG = {};
+  function tugLoad() {
+    if (TUG.arena || typeof Image === 'undefined') return;
+    [['arena', 'tug_arena.webp'], ['fence', 'tug_fence.webp'], ['meter', 'tug_meter.webp'], ['needle', 'tug_needle.webp']].forEach(([k, f]) => {
+      const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=1`; TUG[k] = im;
+    });
+  }
 
   /* ---------- Jump Rope on phones: your cherry-blossom garden, with shimmering water, the waterfall, mist and falling petals ---------- */
   const JR = {};
@@ -614,7 +623,7 @@
         const KIND = Object.assign({ rival: 'dodge', chop: 'jump', puddle: 'jump', bowl: 'jump', spoon: 'slide', lantern: 'slide', noodles: 'slide', teapot: 'dodge', steamer: 'dodge', bottle: 'dodge', roller: 'dodge' }, HRO_KIND);
         const POOL = PT && HR_SPRITES ? { // phones: the painted obstacles on the boardwalk
           jump: d === 0 ? ['bar', 'bar', 'bundle'] : ['bar', 'bundle', 'xbamboo'],
-          slide: d === 0 ? ['gchop', 'gnoren', 'garch'] : ['gchop', 'gblind', 'grope', 'gnoren', 'garch', 'groof'],
+          slide: d === 0 ? ['gchop', 'gnoren', 'groof'] : ['gchop', 'gblind', 'grope', 'gnoren', 'groof'],
           dodge: ['wall'],
         } : PT ? { // phones: the drawn kitchen obstacles, every kind from the start
           jump: ['chop', 'puddle', 'bowl'],
@@ -961,6 +970,14 @@
             // gates sway gently in the breeze (the tops move, the feet stay put)
             if (gate) skew = Math.sin(T * 1.9 + o.ph) * 0.035 + Math.sin(T * 3.3 + o.ph * 2) * 0.012;
             ctx.translate(jx, 0); ctx.transform(sx, 0, skew, sy, 0, 0);
+            if (k === 'groof') { // the roof gate stands taller: only its plain posts are lengthened, so the roof and feet keep their shape
+              const k2 = u / im.naturalWidth, POST = 1.9, h1 = 225 * k2, h2 = 120 * k2 * POST, h3 = (im.naturalHeight - 345) * k2, ht = h1 + h2 + h3;
+              ctx.drawImage(im, 0, 0, im.naturalWidth, 225, -u / 2, -ht, u, h1 + 0.5);
+              ctx.drawImage(im, 0, 225, im.naturalWidth, 120, -u / 2, -ht + h1, u, h2 + 0.5);
+              ctx.drawImage(im, 0, 345, im.naturalWidth, im.naturalHeight - 345, -u / 2, -h3, u, h3);
+              ctx.restore();
+              return -ht * sy;
+            }
             ctx.drawImage(im, -u / 2, -h, u, h);
             // blossom petals drifting down from the cherry arch
             if (k === 'garch') {
@@ -1052,6 +1069,7 @@
           ctx.fillStyle = 'rgba(90,50,20,0.22)'; ctx.beginPath(); ctx.ellipse(px, yp + 4, 46 * (1 - jh / 400), 10 * (1 - jh / 400), 0, 0, TAU); ctx.fill();
           if (!(g.inv > 0 && Math.sin(T * 30) > 0.3)) {
             DG.draw.dumpling(ctx, petOpts({ back: true, x: px, y: yp, size: 104, hop: jh, squash: sl ? 0.4 : 0, shadow: false,
+              run: jh > 0 || sl ? null : T * 15, // little feet pattering as it runs
               mood: g.stumble > 0 ? 'dizzy' : jh > 0 || sl ? 'joy' : 'happy', rot: (g.lane - g.lx) * -0.25 + Math.sin(T * 14) * 0.05 }));
           }
           if (sl) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(px - 44 - i * 14, yp - 8 + i * 3, 5 - i, 0, TAU); ctx.fill(); } }
@@ -1172,92 +1190,253 @@
       },
     },
 
-    /* ---------- 3. Rice sack push: strength ---------- */
-    ricesack: {
-      name: 'Rice Sack Push', stat: 'strength', icon: '🍙', duration: 35, mash: true,
-      desc: 'Tap as fast as you can to shove a heavy rice sack up the hill before it slides back down!',
-      how: '<b>Tap rapidly</b> anywhere (or press <b>Space</b> over and over) to push the sack up the hill. Stop and it slides back down! Each sack you deliver is a little heavier. When the bar glows <b style="color:#d68a00">HEAVE!</b>, every tap counts double.',
-      keys: { Space: 'push', KeyJ: 'push', Enter: 'push', ArrowUp: 'push', KeyW: 'push' },
-      gestures: { tap: 'push', up: 'push', right: 'push' },
+    /* ---------- 3. Tug o' Dumpling: strength (tug of war in the arena) ---------- */
+    ricesack: { // (the id stays 'ricesack' so saved progress, the strength stat and the music carry over)
+      name: "Tug o' Dumpling", stat: 'strength', icon: '🪢', duration: 35, strokes: true, ownCount: true,
+      desc: 'A tug of war in the arena! Pull with long, steady swipes, yank when you have the momentum, and dig your heels in when they do.',
+      how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Pull the ribbon all the way past the <b>second line</b> on your side to win a round. On a keyboard: <b>←</b> pull, <b>Space</b> yank, <b>↓</b> dig in.',
+      keys: { ArrowLeft: 'pull', KeyA: 'pull', Space: 'yank', ArrowUp: 'yank', KeyW: 'yank', ArrowDown: 'dig', KeyS: 'dig' },
+      gestures: {},
       create(d) {
-        const P = [4.2, 3.7, 3.3][d], SLIDE = [9, 12, 15][d];
-        const g = { prog: 0, shown: 0, sacks: 0, taps: 0, heaveTaps: 0, score: 0, push: 0, t: 0, rate: 0, recent: [],
-          heave: null, heaveT: 4, slips: 0, best: 0 };
-        const weight = () => 1 + g.sacks * 0.12; // later sacks are heavier
+        tugLoad();
+        const AW = 2000, AH = 667, PX0 = 832, OX0 = 1168, RX0 = 1000, FEET = 528, SIZE = 98, WIN = 635; // win: the ribbon reaches the second dashed line on your side (x≈365)
+        const K = [0.13, 0.115, 0.1][d], OPP = [24, 31, 38][d], YANK = [42, 38, 34][d];
+        const kinds = ['bao', 'gyoza', 'soup'], mine = DG.pet().type, rival = pick(kinds.filter((k) => k !== mine)) || 'gyoza';
+        const g = { t: 0, off: 0, offS: 0, mom: 0, kind: 'neutral', phaseT: 2.4, next: Math.random() < 0.6 ? 'yours' : 'theirs', warn: null,
+          wins: 0, losses: 0, yanks: 0, digs: 0, slips: 0, score: 0, digT: 0, slipT: 0, yankT: 0, cheerT: 0, effort: 0, oppEffort: 0,
+          step: 0, strokeLen: 0, roundT: 0, roundWon: null, camX: null, rivalType: rival };
+        // the crowd behind the fence, in the gaps between the lamp posts, banners and pavilion
+        g.crowd = [];
+        [[250, 3], [500, 3], [700, 2], [1265, 3], [1515, 3], [1735, 2]].forEach(([x, n], gi) => {
+          for (let i = 0; i < n; i++) g.crowd.push({ x: x - ((n - 1) * 54) / 2 + i * 54 + (Math.random() - 0.5) * 6, y: 306 + (Math.random() - 0.5) * 4,
+            size: 56 * (0.92 + Math.random() * 0.12), type: pick(kinds), ph: Math.random() * 6, dur: 0.7 + Math.random() * 0.35, hop: 3 + Math.random() * 3, gi, hype: 0 });
+        });
+        const hype = (secs, gi) => g.crowd.forEach((c) => { if (gi == null || c.gi === gi) c.hype = Math.max(c.hype, secs); });
+        const sp = (x, y) => { const c = cam(); return { x: (x - c.cx) * c.s + W / 2, y: (y - c.cy) * c.s + H / 2 }; };
+        const pullBy = (n) => { g.off -= n; g.effort = 1; };
+        /** Pulling while they have the momentum: your feet slide and you lose ground (with a reminder, now and then). */
+        function slipPull(px) {
+          if (g.roundT > 0) return;
+          g.off += px * K * 0.55; g.slipT = Math.max(g.slipT, 0.25);
+          if (!g.hintT || g.t - g.hintT > 1.6) { g.hintT = g.t; const at = sp(PX0 + g.offS, FEET - SIZE * 1.3); pop('Losing ground! Dig in ⬇', '#2f7be0', at.x, at.y); sfx('bad'); }
+        }
+        function yank() {
+          if (g.roundT > 0) return;
+          const m = g.mom, at = sp(PX0 + g.offS, FEET - SIZE * 1.3);
+          if (g.yankT > 0) return; g.yankT = 0.28;
+          if (m > 0.3) {
+            pullBy(YANK * (0.6 + 0.4 * m)); g.yanks++; g.score += 10; g.cheerT = 0.5; sfx('pop');
+            pop(pick(['YANK! 💪', 'Heave!', 'Big pull!']), '#e0453a', at.x, at.y); hype(1, pick([0, 1, 2]));
+          } else if (m < -0.3) {
+            g.off += 20; g.slipT = 0.55; g.slips++; sfx('bad'); pop('Slipped! Dig in instead ⬇', '#2f7be0', at.x, at.y);
+          } else { pullBy(YANK * 0.3); sfx('click'); }
+        }
+        function dig() {
+          if (g.roundT > 0) return;
+          const at = sp(PX0 + g.offS, FEET - SIZE * 1.3);
+          g.digT = 1.1; sfx('whoosh');
+          if (g.mom < -0.3) { g.digs++; g.score += 10; g.phaseT = Math.max(0.3, g.phaseT - 0.45); pop('Dug in! 🦶', '#2a9d6f', at.x, at.y); }
+          for (let i = 0; i < 6; i++) { const f = sp(PX0 + g.offS + (Math.random() - 0.3) * 40, FEET); parts.push({ kind: 'dot', color: '#c99a63', x: f.x, y: f.y, vx: -40 - Math.random() * 80, vy: -60 - Math.random() * 60, g: 260, size: 3 + Math.random() * 3, life: 0.6, max: 0.6 }); }
+        }
         g.press = (id) => {
-          if (id !== 'push') return;
-          g.taps++; g.recent.push(g.t);
-          const hv = g.heave && g.heave.t < g.heave.len;
-          g.prog += (P * (hv ? 2 : 1)) / weight(); g.push = 1;
-          g.score += hv ? 2 : 1; if (hv) g.heaveTaps++;
-          sfx(hv ? 'pop' : 'click');
-          if (g.prog >= 100) {
-            g.sacks++; g.score += 50; g.prog = 0; g.shown = 0;
-            pop('Sack delivered! +50', '#d68a00', W / 2, H * 0.32); sfx('fanfare');
-            DG.draw.confetti(parts, W - 120, H * 0.35, 24);
-          }
+          if (phase !== 'play') return;
+          if (id === 'pull') { if (g.mom < -0.3) slipPull(150); else { pullBy(150 * K * (g.mom > 0.3 ? 1.2 : 1)); g.step += 4; } }
+          if (id === 'yank') yank();
+          if (id === 'dig') dig();
+        };
+        /** Finger moving: slow leftward movement pulls the rope hand over hand; the first bit of each stroke counts less, so long strokes win. */
+        g.drag = (sdx, sdy, v, dx) => {
+          if (g.roundT > 0 || sdx >= 0 || v > 1100) return;
+          g.strokeLen = Math.max(0, -dx);
+          if (g.mom < -0.3) { slipPull(-sdx); return; } // pulling against their momentum only drags you forward
+          const ramp = Math.min(1, 0.3 + g.strokeLen / 110), mm = g.mom > 0.3 ? 1.2 : 1;
+          pullBy(-sdx * K * ramp * mm); g.step += -sdx * 0.03;
+        };
+        /** Finger lifted: a quick flick left is a yank, a swipe down digs in. */
+        g.stroke = (dx, dy, ms, vmax) => {
+          g.strokeLen = 0;
+          if (dy > 45 && dy > Math.abs(dx) * 1.1) dig();
+          else if (dx < -50 && (ms < 230 || (-dx / Math.max(1, ms)) * 1000 > 1000 || vmax > 1500)) yank();
         };
         g.update = (dt) => {
           g.t += dt;
-          g.recent = g.recent.filter((x) => g.t - x < 1); g.rate = g.recent.length; g.best = Math.max(g.best, g.rate);
-          // the sack slides back whenever you ease off
-          const before = g.prog;
-          g.prog = Math.max(0, g.prog - SLIDE * weight() * dt * (g.rate < 2 ? 1.6 : 1));
-          if (before > 8 && g.prog === 0) { g.slips++; pop('Slid back down!', '#e8607a'); }
-          g.shown += (g.prog - g.shown) * Math.min(1, dt * 12);
-          g.push *= Math.max(0, 1 - dt * 6);
-          if (g.heave) { g.heave.t += dt; if (g.heave.t > g.heave.len) { g.heave = null; g.heaveT = 4 + Math.random() * 3; } }
-          else if ((g.heaveT -= dt) <= 0) { g.heave = { t: 0, len: [1.8, 1.5, 1.2][d] }; pop('HEAVE! ×2', '#d68a00', W / 2, H * 0.45); sfx('special'); }
-        };
-        g.perf = () => clamp((g.sacks + g.prog / 100) / [4.4, 3.5, 2.8][d], 0, 1);
-        g.hud = () => `Sacks <b>${g.sacks}</b> · <b>${g.rate}</b>/s`;
-        g.summary = () => `${g.sacks} sacks delivered · ${g.taps} pushes · best ${g.best} taps/second`;
-        g.draw = () => {
-          sky('#ffe9c9', '#fff7ea');
-          const x0 = PT ? 130 : 60, y0 = PT ? H - Math.max(70, H * 0.12) : H - 35, x1 = W - (PT ? 100 : 60), y1 = PT ? y0 - (x1 - x0) * 1.05 : 205, ang = Math.atan2(y1 - y0, x1 - x0);
-          const by = PT ? Math.max(40, y1 - 300) : 26;
-          if (PT) { // mountains + a terraced rice field fill the tall sky
-            ctx.fillStyle = '#d9e6f5'; ctx.beginPath(); ctx.moveTo(0, y1 - 40); ctx.lineTo(W * 0.25, by + 140); ctx.lineTo(W * 0.5, y1 - 70); ctx.lineTo(W * 0.75, by + 110); ctx.lineTo(W, y1 - 60); ctx.lineTo(W, y1 + 40); ctx.lineTo(0, y1 + 40); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(W * 0.75, by + 110); ctx.lineTo(W * 0.7, by + 150); ctx.lineTo(W * 0.8, by + 150); ctx.fill();
+          ['digT', 'slipT', 'yankT', 'cheerT'].forEach((k) => { if (g[k] > 0) g[k] -= dt; });
+          g.crowd.forEach((c) => { if (c.hype > 0) c.hype -= dt; });
+          g.effort *= Math.max(0, 1 - dt * 3);
+          if (g.roundT > 0) { // a round just ended: everyone celebrates, then back to the middle
+            g.roundT -= dt;
+            if (g.roundT <= 0) { g.off = 0; g.kind = 'neutral'; g.phaseT = 1.6; g.roundWon = null; }
+          } else {
+            // momentum swings back and forth, with a moment's warning before each swing
+            g.phaseT -= dt;
+            if (g.phaseT <= 0) {
+              if (g.kind === 'neutral') {
+                g.kind = g.next; g.warn = null;
+                g.phaseT = g.kind === 'yours' ? 3 + Math.random() * 1.5 : (2.6 + Math.random() * 1.2) * [0.9, 1, 1.1][d];
+                const at = sp(PX0 + g.offS, FEET - SIZE * 1.9);
+                pop(g.kind === 'yours' ? 'Your momentum! Flick ⬅' : 'Their momentum! Swipe ⬇', g.kind === 'yours' ? '#e0453a' : '#2f7be0', W / 2, Math.max(at.y, H * 0.3));
+                sfx(g.kind === 'yours' ? 'special' : 'click');
+              } else {
+                g.next = g.kind === 'yours' ? (Math.random() < 0.75 ? 'theirs' : 'yours') : (Math.random() < 0.8 ? 'yours' : 'theirs');
+                g.kind = 'neutral'; g.phaseT = 0.9 + Math.random() * 0.5;
+              }
+            }
+            g.warn = g.kind === 'neutral' && g.phaseT < 0.8 ? g.next : null;
+            // the rival pulls all the time: hard on their momentum, hardly at all on yours, barely when you dig in
+            let f = OPP * Math.max(0.35, 1 - g.mom * 1.3);
+            if (g.digT > 0 && g.mom < -0.3) f *= 0.2;
+            g.off += f * dt; g.oppEffort = Math.max(0, -g.mom);
+            if (g.off <= -WIN || g.off >= WIN) {
+              const won = g.off <= -WIN; g.roundWon = won; g.roundT = 1.8;
+              g.off = Math.max(-WIN, Math.min(WIN, g.off));
+              if (won) { g.wins++; g.score += 100; sfx('fanfare'); pop('You win the round! 🎉', '#e0453a', W / 2, H * 0.32); hype(2.4); for (let i = 0; i < 4; i++) DG.draw.confetti(parts, W * (0.2 + i * 0.2), H * 0.35, 18); }
+              else { g.losses++; sfx('bad'); pop('They win this round!', '#2f7be0', W / 2, H * 0.32); }
+            }
           }
-          ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(W - 110, by + (PT ? 120 : 70), 40, 0, TAU); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'; cloud(((T * 9) % (W + 140)) - 70, by + (PT ? 170 : 90), 0.9);
-          ctx.fillStyle = '#c5e6ad'; ctx.beginPath(); ctx.moveTo(0, y1 + 30); ctx.quadraticCurveTo(W * 0.3, y1 - 60, W * 0.6, y1 + 10); ctx.quadraticCurveTo(W * 0.85, y1 - 40, W, y1 - 20); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-          ctx.fillStyle = '#9fd38a'; ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, y0 + 10); ctx.lineTo(x1 + 60, y1 - 8); ctx.lineTo(W, y1 - 10); ctx.lineTo(W, H); ctx.fill();
-          ctx.strokeStyle = '#7dba6a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, y0 + 10); ctx.lineTo(x1 + 60, y1 - 8); ctx.stroke();
-          for (let i = 0; i < 5; i++) bush(80 + i * (W / 5), y0 + 40 + i * 10 + (PT ? 40 : 0), 0.8, '#86c672');
-          ctx.fillStyle = '#c4553e'; ctx.fillRect(x1 + 20, y1 - 90, 5, 80);
-          ctx.fillStyle = '#ff7a7a'; ctx.beginPath(); ctx.moveTo(x1 + 25, y1 - 90); ctx.lineTo(x1 + 70, y1 - 75); ctx.lineTo(x1 + 25, y1 - 60); ctx.fill();
-          for (let i = 0; i < Math.min(g.sacks, 4); i++) { ctx.fillStyle = '#f0e2c4'; DG.roundRect(ctx, x1 - 10 + i * 12, y1 - 40 - i * 8, 40, 32, 10); ctx.fill(); }
-          const k = 0.12 + (g.shown / 100) * 0.78;
-          const sx = x0 + (x1 - x0) * k, sy = y0 + (y1 - y0) * k;
-          ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
-          ctx.fillStyle = '#f3e6c9'; DG.roundRect(ctx, -45, -80, 90, 80, 22); ctx.fill();
-          ctx.strokeStyle = '#d6c39b'; ctx.lineWidth = 3; ctx.stroke();
-          ctx.fillStyle = '#c4553e'; ctx.fillRect(-10, -92, 20, 14);
-          ctx.fillStyle = '#c4553e'; ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('RICE', 0, -36);
-          ctx.restore();
-          const back = 78 + g.push * 10;
-          const px = sx - Math.cos(ang) * back, py = sy - Math.sin(ang) * back;
-          DG.draw.dumpling(ctx, petOpts({ x: px, y: py, size: 88, rot: ang + 0.25, squash: g.push > 0.3 ? -0.1 : 0.04,
-            mood: g.push < -0.3 ? 'surprised' : g.push > 0.3 ? 'joy' : 'grumpy', shadow: false }));
-          if (Math.sin(T * 6) > 0.7) parts.push({ kind: 'dot', color: '#8fd0ff', x: px - 30, y: py - 80, vx: -40, vy: -60, g: 300, size: 4, life: 0.5, max: 0.5 });
-          // effort meter: how fast you're tapping (gold during HEAVE!)
-          const bw = Math.min(500, W - 60), bx = W / 2 - bw / 2, hv = g.heave && g.heave.t < g.heave.len;
-          ctx.fillStyle = hv ? 'rgba(255,236,160,0.95)' : 'rgba(255,255,255,0.9)'; DG.roundRect(ctx, bx - 8, by - 8, bw + 16, 42, 14); ctx.fill();
-          if (hv) { ctx.strokeStyle = `rgba(230,160,20,${0.5 + 0.5 * Math.abs(Math.sin(T * 14))})`; ctx.lineWidth = 4; DG.roundRect(ctx, bx - 8, by - 8, bw + 16, 42, 14); ctx.stroke(); }
-          const eff = Math.min(1, g.rate / 9);
-          const eg = ctx.createLinearGradient(bx, 0, bx + bw, 0); eg.addColorStop(0, '#9fe08a'); eg.addColorStop(0.6, '#ffd24a'); eg.addColorStop(1, '#ff7a4a');
-          ctx.fillStyle = 'rgba(214,184,154,0.35)'; DG.roundRect(ctx, bx, by, bw, 26, 10); ctx.fill();
-          ctx.fillStyle = eg; DG.roundRect(ctx, bx, by, Math.max(20, bw * eff), 26, 10); ctx.fill();
-          ctx.font = '800 16px Fredoka, sans-serif'; ctx.fillStyle = '#5a3a22'; ctx.textAlign = 'center';
-          ctx.fillText(hv ? '💪 HEAVE! Taps count double!' : g.rate >= 7 ? '🔥 Super strong!' : g.rate >= 4 ? 'Keep it up!' : 'TAP TAP TAP!', W / 2, by + 19);
-          ctx.font = '600 14px Fredoka, sans-serif'; ctx.fillStyle = '#7a6250';
-          ctx.fillText(`Sack ${g.sacks + 1}${g.sacks ? ` · ${Math.round((weight() - 1) * 100)}% heavier` : ''}`, W / 2, by + 52);
-          // progress up the hill
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'; DG.roundRect(ctx, bx, by + 64, bw, 14, 7); ctx.fill();
-          ctx.fillStyle = '#ffb04a'; DG.roundRect(ctx, bx, by + 64, Math.max(14, bw * g.shown / 100), 14, 7); ctx.fill();
+          const target = g.kind === 'yours' ? 1 : g.kind === 'theirs' ? -1 : 0;
+          g.mom += (target - g.mom) * Math.min(1, dt * 3.5);
+          g.offS += (g.off - g.offS) * Math.min(1, dt * (g.roundT > 0 && g.roundT < 0.6 ? 4 : 10));
         };
+        g.perf = () => clamp((g.wins + Math.max(0, -g.off) / WIN * 0.6 - g.losses * 0.3) / [1.3, 1.6, 1.9][d], 0, 1);
+        g.hud = () => `Rounds <b>${g.wins}</b>–<b>${g.losses}</b>`;
+        g.summary = () => `${g.wins} rounds won · ${g.losses} lost · ${g.yanks} big yanks · ${g.digs} times you dug in`;
+
+        /* ---- the camera: a wide shot of the whole arena, then during 3-2-1 it zooms in on your dumpling and follows it ---- */
+        function cam() {
+          const sW = W / AW, sZ = Math.max(H / AH, (W / AW) * 1.6);
+          const z = phase === 'intro' ? 0 : phase === 'count' ? clamp((3 - countT - 0.7) / 2.1, 0, 1) : 1, e = z * z * (3 - 2 * z);
+          const s = sW + (sZ - sW) * e;
+          const px = PX0 + g.offS, want = px + (0.5 - (PT ? 0.27 : 0.32)) * (W / s);
+          if (g.camX == null || phase !== 'play') g.camX = want; else g.camX += (want - g.camX) * Math.min(1, 0.06);
+          let cx = 1000 + (g.camX - 1000) * e;
+          const half = W / (2 * s); cx = Math.max(half, Math.min(AW - half, cx));
+          return { s, cx, cy: AH / 2 };
+        }
+        function drawWaterfall() {
+          ctx.save();
+          ctx.beginPath(); [[1510, 152], [1540, 147], [1570, 150], [1567, 175], [1562, 200], [1560, 222], [1553, 236], [1520, 238], [1500, 232], [1501, 205], [1504, 180], [1508, 162]]
+            .forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+          ctx.lineCap = 'round';
+          for (let j = 0; j < 16; j++) for (let k = 0; k < 2; k++) {
+            const u = (j + 0.5) / 16, y = 150 + ((T * 70 + k * 45 + j * 13.7) % 90), x = 1506 + u * 58 - (y - 150) * 0.06 * (1 - u);
+            ctx.strokeStyle = j % 3 === 0 ? 'rgba(210,240,255,0.55)' : 'rgba(255,255,255,0.6)'; ctx.lineWidth = j % 2 ? 1.6 : 1.1;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 0.5, y + 12); ctx.stroke();
+          }
+          ctx.restore();
+          for (let i = 0; i < 6; i++) { const k = (T * 0.5 + i / 6) % 1; ctx.fillStyle = `rgba(240,250,255,${0.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(1512 + i * 8 + Math.sin(T + i) * 3, 238 - k * 10, 7 + k * 6, 3.5 + k * 3, 0, 0, TAU); ctx.fill(); }
+        }
+        function drawCrowd() {
+          g.crowd.forEach((c) => {
+            const hy = c.hype > 0, dur = hy ? 0.45 : c.dur, k = ((T + c.ph) % dur) / dur, h = Math.max(0, Math.sin(k * Math.PI)) * (hy ? 11 : c.hop);
+            DG.draw.dumpling(ctx, { type: c.type, x: c.x, y: c.y, size: c.size, hop: h, shadow: false, t: T + c.ph, mood: hy ? 'cheer' : 'joy', squash: k > 0.85 ? 0.06 : 0 });
+          });
+        }
+        /** Where a dumpling's hand is, given its lean (rotation about the middle of its body). */
+        function hand(x, side, rot) {
+          const u = SIZE / 2, mid = -0.64 * u, hx = side * 0.95 * u, hy = -0.45 * u - mid, c = Math.cos(rot), s = Math.sin(rot);
+          return { x: x + hx * c - hy * s, y: FEET + mid + hx * s + hy * c };
+        }
+        function rope(a, b, sag) {
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 + sag;
+          const at = (t) => ({ x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mx + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * my + t * t * b.y });
+          ctx.lineCap = 'round';
+          [['#7a5130', 11], ['#c99b5e', 8]].forEach(([c, w]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.stroke(); });
+          ctx.strokeStyle = 'rgba(255,236,190,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y - 2); ctx.quadraticCurveTo(mx, my - 2, b.x, b.y - 2); ctx.stroke();
+          // the braid: little diagonal twists all along it
+          const len = Math.hypot(b.x - a.x, b.y - a.y), n = Math.floor(len / 9);
+          ctx.strokeStyle = 'rgba(110,70,35,0.6)'; ctx.lineWidth = 1.6;
+          for (let i = 1; i < n; i++) { const p = at(i / n); ctx.beginPath(); ctx.moveTo(p.x - 2.5, p.y + 3.5); ctx.lineTo(p.x + 2.5, p.y - 3.5); ctx.stroke(); }
+          return at(0.5);
+        }
+        function ribbon(p) {
+          const sw = Math.sin(T * 5) * 0.12;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sw);
+          ctx.fillStyle = '#e0313a'; ctx.strokeStyle = '#8f1d17'; ctx.lineWidth = 1.5;
+          [[-1], [1]].forEach(([s]) => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * 15, -9); ctx.lineTo(s * 15, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+          [[-5, 1], [5, -1]].forEach(([x, k]) => { ctx.beginPath(); ctx.moveTo(x * 0.4, 3); ctx.lineTo(x, 24); ctx.lineTo(x + k * 5, 20); ctx.lineTo(x * 0.4 + k * 3, 3); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+          ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        function drawTug() {
+          const px = PX0 + g.offS, ox = OX0 + g.offS, dg = g.digT > 0;
+          const lean = -(0.3 + 0.16 * g.effort + (dg ? 0.14 : 0) - (g.slipT > 0 ? 0.35 : 0)), oLean = 0.3 + 0.2 * g.oppEffort - (g.roundWon === true ? 0.4 : 0);
+          const h1 = hand(px, 1, lean), h2 = hand(ox, -1, oLean);
+          // the loose end of the rope trailing behind you on the ground
+          ctx.strokeStyle = '#7a5130'; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(h1.x, h1.y); ctx.quadraticCurveTo(h1.x - 40, FEET - 4, h1.x - 95, FEET + 4); ctx.stroke();
+          ctx.strokeStyle = '#c99b5e'; ctx.lineWidth = 8; ctx.stroke();
+          const won = g.roundWon === true, lost = g.roundWon === false;
+          DG.draw.dumpling(ctx, petOpts({ x: px, y: FEET, size: SIZE, rot: lean, squash: dg ? 0.1 : 0, run: dg ? null : g.step,
+            mood: won ? 'joy' : lost ? 'sad' : g.slipT > 0 ? 'surprised' : g.cheerT > 0 ? 'cheer' : 'grumpy' }));
+          DG.draw.dumpling(ctx, { type: g.rivalType, x: ox, y: FEET, size: SIZE, rot: oLean, t: T, flip: true,
+            mood: lost ? 'joy' : won ? 'surprised' : g.mom < -0.3 ? 'cheer' : 'grumpy' });
+          const mid = rope(h1, h2, 14 - 8 * Math.max(g.effort, g.oppEffort));
+          ribbon(mid);
+          if (dg) for (let i = 0; i < 2; i++) { ctx.fillStyle = 'rgba(201,154,99,0.5)'; ctx.beginPath(); ctx.ellipse(px - 30 + i * 50, FEET + 2, 14, 5, 0, 0, TAU); ctx.fill(); }
+        }
+        g.draw = () => {
+          const c = cam();
+          // around the wide shot: the sky carries on above the arena and the grass below it
+          const top = H / 2 - (AH / 2) * c.s, bot = H / 2 + (AH / 2) * c.s;
+          if (top > 0) { const sg = ctx.createLinearGradient(0, 0, 0, top + 2); sg.addColorStop(0, '#2a5fd0'); sg.addColorStop(1, '#4776e1'); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, top + 2); }
+          if (bot < H) { const gg = ctx.createLinearGradient(0, bot - 2, 0, H); gg.addColorStop(0, '#25690a'); gg.addColorStop(1, '#173f06'); ctx.fillStyle = gg; ctx.fillRect(0, bot - 2, W, H - bot + 2); }
+          ctx.save();
+          ctx.translate(W / 2, H / 2); ctx.scale(c.s, c.s); ctx.translate(-c.cx, -c.cy);
+          if (TUG.arena.complete && TUG.arena.naturalWidth) ctx.drawImage(TUG.arena, 0, 0, AW, AH);
+          drawWaterfall();
+          drawCrowd();
+          if (TUG.fence.complete && TUG.fence.naturalWidth) ctx.drawImage(TUG.fence, 0, 262, AW, 94);
+          drawTug();
+          ctx.restore();
+          drawMeter();
+          if (phase === 'count') { // the countdown, without hiding the zoom
+            ctx.font = '800 96px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = '#fff';
+            const y = H * 0.5; ctx.strokeText(Math.ceil(countT), W / 2, y); ctx.fillStyle = '#ff8f3f'; ctx.fillText(Math.ceil(countT), W / 2, y);
+          }
+        };
+        /** The momentum meter at the top, its needle sliding to whoever has the momentum, and how close the ribbon is to each line. */
+        function drawMeter() {
+          if (!(TUG.meter.complete && TUG.meter.naturalWidth)) return;
+          const SX = 45, SY = 59, SWd = 1910, SH = 478, w = Math.min(W - 16, 560), k = w / SWd, h = SH * k, x = W / 2 - w / 2, y = 8;
+          // a pulsing glow round whichever end has the momentum: yours (left, red) or theirs (right, blue)
+          if (Math.abs(g.mom) > 0.3) {
+            const yours = g.mom > 0, ex = x + ((yours ? 235 : 1765) - SX) * k, ey = y + (375 - SY) * k, r = 150 * k * (1 + 0.08 * Math.sin(T * 8));
+            const gl = ctx.createRadialGradient(ex, ey, r * 0.2, ex, ey, r);
+            gl.addColorStop(0, yours ? 'rgba(255,120,80,0.85)' : 'rgba(90,170,255,0.85)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.globalAlpha = Math.min(1, (Math.abs(g.mom) - 0.3) / 0.4); ctx.fillStyle = gl; ctx.fillRect(ex - r, ey - r, r * 2, r * 2); ctx.globalAlpha = 1;
+          }
+          ctx.drawImage(TUG.meter, SX, SY, SWd, SH, x, y, w, h);
+          if (Math.abs(g.mom) > 0.3) { // and a bright ring on that end's dumpling
+            const yours = g.mom > 0, ex = x + ((yours ? 235 : 1765) - SX) * k, ey = y + (375 - SY) * k;
+            ctx.strokeStyle = yours ? `rgba(255,236,120,${0.6 + 0.4 * Math.sin(T * 8)})` : `rgba(200,235,255,${0.6 + 0.4 * Math.sin(T * 8)})`;
+            ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(ex, ey, 95 * k, 70 * k, 0, 0, TAU); ctx.stroke();
+          }
+          if (TUG.needle.complete && TUG.needle.naturalWidth) { // your momentum swings it to your red end (left)
+            const nx = x + (1000 - g.mom * 640 - SX) * k, nw = 157 * k, nh = 231 * k;
+            ctx.drawImage(TUG.needle, nx - nw / 2, y + (229 - SY) * k, nw, nh);
+          }
+          // a short line under the meter: what to do now
+          let msg = 'Long slow swipes ⬅ to pull', col = '#5a3a22';
+          if (g.roundT > 0) msg = '';
+          else if (g.warn) { msg = g.warn === 'yours' ? '⚡ Momentum coming your way…' : '⚠️ Their momentum is coming!'; col = g.warn === 'yours' ? '#e0453a' : '#2f7be0'; }
+          else if (g.kind === 'yours') { msg = '💪 Your momentum! Flick ⬅ fast to YANK'; col = '#e0453a'; }
+          else if (g.kind === 'theirs') { msg = '🦶 Their momentum! Swipe ⬇ to dig in'; col = '#2f7be0'; }
+          const ty = y + h + 18;
+          if (msg && phase === 'play') {
+            ctx.font = '800 17px Fredoka, sans-serif'; ctx.textAlign = 'center';
+            const tw = ctx.measureText(msg).width + 26; ctx.fillStyle = 'rgba(255,250,240,0.92)'; DG.roundRect(ctx, W / 2 - tw / 2, ty - 17, tw, 26, 13); ctx.fill();
+            ctx.fillStyle = col; ctx.fillText(msg, W / 2, ty + 1);
+          }
+          // the ribbon between the two lines: your line on the left, theirs on the right
+          const bw = Math.min(W - 60, 360), bx = W / 2 - bw / 2, by = ty + 18;
+          if (phase === 'play') {
+            ctx.fillStyle = 'rgba(255,250,240,0.9)'; DG.roundRect(ctx, bx - 6, by - 5, bw + 12, 18, 9); ctx.fill();
+            ctx.fillStyle = '#e0453a'; ctx.fillRect(bx, by, 4, 8); ctx.fillStyle = '#2f7be0'; ctx.fillRect(bx + bw - 4, by, 4, 8);
+            ctx.fillStyle = 'rgba(120,90,60,0.35)'; ctx.fillRect(bx + bw / 2 - 1, by, 2, 8);
+            [-1, 1].forEach((sd) => ctx.fillRect(bx + bw / 2 + sd * (340 / WIN) * (bw / 2) - 1, by + 2, 2, 4)); // the first dashed lines
+            const rx = bx + bw / 2 + (g.offS / WIN) * (bw / 2);
+            ctx.fillStyle = '#e0313a'; ctx.beginPath(); ctx.arc(rx, by + 4, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = '#8f1d17'; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+        }
         return g;
       },
     },
@@ -1769,7 +1948,7 @@
       DG.audio.unlock();
       if (phase === 'intro') { begin(); return; }
       if (def && def.mash) { e.preventDefault(); gesture('tap'); return; } // rapid tapping: every finger-down counts right away
-      down = { x: e.clientX, y: e.clientY, t: performance.now(), fired: false, id: e.pointerId };
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), fired: false, id: e.pointerId, lx: e.clientX, ly: e.clientY, lt: performance.now(), vmax: 0 };
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       e.preventDefault();
     });
@@ -1777,6 +1956,13 @@
       if (!down || e.pointerId !== down.id) return;
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (def && def.drag && g) { g.steer = clamp(dx / 50, -1, 1); return; }
+      if (def && def.strokes && g) { // long swipes: the game hears every bit of movement, and how fast it is
+        const now = performance.now(), sdx = e.clientX - down.lx, sdy = e.clientY - down.ly, sdt = Math.max(4, now - down.lt);
+        down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
+        const v = (Math.hypot(sdx, sdy) / sdt) * 1000; down.vmax = Math.max(down.vmax, v);
+        if (phase === 'play' && g.drag) g.drag(sdx, sdy, v, dx, dy);
+        return;
+      }
       if (down.fired || Math.hypot(dx, dy) < 22) return;
       down.fired = true;
       const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -1784,6 +1970,10 @@
     });
     const end = (e) => {
       if (!down || e.pointerId !== down.id) return;
+      if (def && def.strokes && g) { // a finished swipe: was it a quick flick, a downward dig, or a slow pull?
+        if (phase === 'play' && g.stroke) g.stroke(e.clientX - down.x, e.clientY - down.y, performance.now() - down.t, down.vmax);
+        down = null; return;
+      }
       const quick = performance.now() - down.t < 350, far = Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 22;
       if (!down.fired && quick && !far) gesture('tap');
       if (def && def.drag && g) g.steer = 0;
@@ -1924,7 +2114,7 @@
       g.draw();
       DG.draw.updateParticles(parts, dt);
       parts.forEach((pp) => DG.draw.particle(ctx, pp));
-      if (phase === 'count') {
+      if (phase === 'count' && !def.ownCount) {
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(0, 0, W, H);
         ctx.font = '700 90px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8f3f';
         ctx.fillText(Math.ceil(countT), W / 2, H / 2 + 30);

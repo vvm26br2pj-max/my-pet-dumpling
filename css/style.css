@@ -2336,3 +2336,15 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .dc-tab { font-size: 0.85em; padding: 6px 1px 7px; min-width: 0; white-space: nowrap; }
 @media (max-width: 600px) { .dc-tab { font-size: 0.72em; } .dc-tab span { font-size: 1.55em; } }
 .dc-cur { background-color: #fff8ef; background-size: 88% auto; background-repeat: no-repeat; }
+
+/* ---------- Toy basket: the painted menu with tap areas over each card ---------- */
+.modal.tb-modal { padding: 0; background: transparent; box-shadow: none; max-width: none; width: auto; overflow: visible; }
+.tb-modal .modal-x { display: none; }
+.tb-modal .modal-body { padding: 0; }
+.tb { position: relative; width: min(94vw, calc((100dvh - 24px) * 960 / 1639), 560px); }
+.tb-art { display: block; width: 100%; height: auto; border-radius: 22px; filter: drop-shadow(0 8px 18px rgba(80, 40, 10, 0.35)); user-select: none; -webkit-user-drag: none; }
+.tb-spot { position: absolute; border: none; padding: 0; background: transparent; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.12s, background 0.12s; }
+.tb-spot:not(.locked):active { transform: scale(0.97); background: rgba(255, 255, 255, 0.22); }
+.tb-spot.locked { background: rgba(245, 235, 222, 0.62); display: flex; align-items: flex-start; justify-content: center; padding-top: 24%; cursor: default; }
+.tb-spot.locked span { padding: 4px 12px; border-radius: 999px; background: #fff8ec; color: #6b3f1c; font-weight: 800; font-size: clamp(0.72em, 3.2vw, 0.95em); box-shadow: 0 2px 0 #e3c194; }
+.tb-x { position: absolute; border: none; padding: 0; background: transparent; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }

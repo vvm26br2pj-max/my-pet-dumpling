@@ -88,7 +88,7 @@
     }
     const isBao = type === 'bao';
     const ol = isBao ? mix(col.line, '#6a3c14', 0.5) : col.line;
-    if (isBao) baoFeet(ctx, u, col, ol);
+    if (isBao) baoFeet(ctx, u, col, ol, o.run);
     // body
     bodyPath(ctx, type, u);
     const grad = ctx.createRadialGradient(-0.35 * u, (g.mid - 0.3) * u, 0.1 * u, 0, g.mid * u, 1.35 * u);
@@ -231,8 +231,14 @@
     ctx.lineWidth = Math.max(1.3, 0.045 * u); ctx.strokeStyle = ol; ctx.stroke();
     ctx.restore();
   }
-  function baoFeet(ctx, u, col, ol) {
-    [-1, 1].forEach((s) => limb(ctx, s * 0.4 * u, -0.01 * u, 0.17 * u, 0.12 * u, s * 0.15, col, ol, u));
+  /** The two little feet; with `run` (a phase that keeps increasing) they take turns lifting and swinging, same size as ever. */
+  function baoFeet(ctx, u, col, ol, run) {
+    [-1, 1].forEach((s) => {
+      if (run == null) { limb(ctx, s * 0.4 * u, -0.01 * u, 0.17 * u, 0.12 * u, s * 0.15, col, ol, u); return; }
+      // seen from behind, a stepping foot kicks back toward you: it peeks out below the body, then tucks back in
+      const ph = run + (s > 0 ? Math.PI : 0), kick = Math.max(0, Math.sin(ph)), plant = Math.max(0, -Math.sin(ph));
+      limb(ctx, s * (0.4 - kick * 0.06) * u, (-0.01 + kick * 0.15 - plant * 0.04) * u, 0.17 * u, 0.12 * u, s * (0.15 + kick * 0.35), col, ol, u);
+    });
   }
   function baoArms(ctx, u, col, ol, mood, t) {
     const up = mood === 'joy' || mood === 'love' || mood === 'cheer' || mood === 'squeak';
