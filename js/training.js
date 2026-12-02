@@ -17,7 +17,7 @@
   let g = null, def = null, gameId = null, diff = 0, phase = 'menu', countT = 0, timeLeft = 0, held = {}, parts = [], hudAcc = 0;
 
   function pop(text, color, x, y) {
-    parts.push({ kind: 'text', text, x: x == null ? W / 2 : x, y: y == null ? H * 0.25 : y, vy: -45, size: 28, life: 1.1, max: 1.1, color: color || '#e8a33a', bold: true });
+    parts.push({ kind: 'text', text, x: x == null ? W / 2 : x, y: y == null ? H * 0.25 : y, vy: -45, size: window.DG_TABLET ? 19 : 28, life: 1.1, max: 1.1, color: color || '#e8a33a', bold: true });
   }
   function petOpts(extra) {
     const p = DG.pet();
@@ -527,7 +527,9 @@
             squash: g.land > 0 ? 0.15 : g.stumble > 0 ? 0.12 : 0, rot: g.stumble > 0 ? Math.sin(T * 20) * 0.1 : 0 }));
           if (front) { rope(); hands(); }
           ctx.save(); ctx.translate(0, -96); jrPetals(g.garden, dt); ctx.restore();
-          // the timing bar, where the picture has it
+          // the timing bar, where the picture has it; if the top of the picture is cropped off (wider screens: iPads, some phones),
+          // it drops down so it always sits just inside the top of the screen
+          const lift = Math.max(0, (12 - m.y(64)) / m.s); ctx.translate(0, lift);
           const bx = 92, bw = 672, by = 78, bh = 34, air = airFor(), okStart = Tc - air / g.period, ideal = Tc - air / 2 / g.period, pw = (air * 0.2) / g.period;
           ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.strokeStyle = 'rgba(210,180,160,0.9)'; ctx.lineWidth = 4; DG.roundRect(ctx, 76, 64, 704, 60, 22); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#fffaf3'; ctx.fillRect(bx, by, bw, bh);

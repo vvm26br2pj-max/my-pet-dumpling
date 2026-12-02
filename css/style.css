@@ -2418,3 +2418,8 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 html.tablet #screen-home .hud .needs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px; margin-top: 8px; }
 html.tablet #screen-home .hud .need { padding: 6px 8px 7px; }
 html.tablet #screen-home .hud .need-lbl { display: none; }
+/* upright iPad: the closet is shorter for its width than on a phone, so outfits sit 5 across (two rows) under a slightly shorter room */
+html.tablet .cl-view { aspect-ratio: 826 / 400; }
+html.tablet .cl-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+html.tablet .cl-it small { font-size: 0.66em; }
+html.tablet .cl-lock { font-size: 1.4em; }

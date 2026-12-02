@@ -165,8 +165,8 @@
       // a little past the room's width if need be (the edges then fade into soft shadow)
       const tab = !!window.DG_TABLET;
       CAM.zoomMax = tab ? R.W * 1.3 : R.W; CAM.zoomMin = 300;
-      const tabDefault = Math.max(R.W, Math.min(CAM.zoomMax, cssW / ((cssH - dockPx) / (70 + R.H + 24))));
-      const zoom = Math.max(CAM.zoomMin, Math.min(CAM.zoomMax, (DG.state.settings && DG.state.settings[tab ? 'roomZoomAtticTab3' : 'roomZoomAttic']) || (tab ? tabDefault : 470)));
+      const tabDefault = Math.max(R.W, Math.min(CAM.zoomMax, cssW / ((cssH - dockPx) / (35 + R.H + 24))));
+      const zoom = Math.max(CAM.zoomMin, Math.min(CAM.zoomMax, (DG.state.settings && DG.state.settings[tab ? 'roomZoomAtticTab4' : 'roomZoomAttic']) || (tab ? tabDefault : 470)));
       const s = cssW / zoom, vw = tab ? cssW / s : Math.min(R.W, cssW / s), vh = cssH / s, dockL = dockPx / s;
       const E = Math.min(DG.ROOM.atticTop - 4, vh - R.H - (dockL + 24)), F = vh - R.H - E;
       Object.assign(CAM, { on: true, s, vw, cssW, cssH, E, F, measured: true, walkMax: Math.min(560, R.H + F - dockL - 30) });
@@ -195,7 +195,7 @@
   }
   function setRoomZoom(z) {
     const st = DG.state.settings || (DG.state.settings = {});
-    st[R.attic ? (window.DG_TABLET ? 'roomZoomAtticTab3' : 'roomZoomAttic') : 'roomZoomTall'] = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
+    st[R.attic ? (window.DG_TABLET ? 'roomZoomAtticTab4' : 'roomZoomAttic') : 'roomZoomTall'] = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
     layoutRoom();
   }
   function toRoom(e) {
@@ -1053,23 +1053,9 @@
     }
     drawPlay();
     parts.forEach((pp) => DG.draw.particle(ctx, pp));
-    if (CAM.on && CAM.vw > R.W + 1) { // zoomed out past the room's sides (iPad): the room sits between two wooden posts, like its beams
-      const dpr = Math.min(2, window.devicePixelRatio || 1), sc = dpr * CAM.s, gw = Math.ceil(-CAM.x * sc), H = canvas.height, Wc = canvas.width;
-      if (gw > 0) {
-        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-        [[0, 1], [Wc - gw, -1]].forEach(([x, dir]) => {
-          const g = ctx.createLinearGradient(x, 0, x + gw, 0);
-          const c = ['#8a5228', '#b8763e', '#c98a4c', '#a86630', '#7c4720'];
-          (dir > 0 ? c : c.slice().reverse()).forEach((col, i) => g.addColorStop(i / 4, col));
-          ctx.fillStyle = g; ctx.fillRect(x, 0, gw, H);
-          ctx.fillStyle = 'rgba(255,225,180,0.18)'; // wood grain
-          for (let y = 0; y < H; y += 7 * dpr) ctx.fillRect(x + gw * (0.25 + 0.5 * ((y * 0.37) % 1)), y, Math.max(1, dpr), 4 * dpr);
-          const sh = ctx.createLinearGradient(dir > 0 ? x + gw : x, 0, dir > 0 ? x + gw + 14 * dpr : x - 14 * dpr, 0); // soft shadow cast onto the room
-          sh.addColorStop(0, 'rgba(60,30,10,0.35)'); sh.addColorStop(1, 'rgba(60,30,10,0)');
-          ctx.fillStyle = sh; ctx.fillRect(dir > 0 ? x + gw : x - 14 * dpr, 0, 14 * dpr, H);
-        });
-        ctx.restore();
-      }
+    if (CAM.on && CAM.vw > R.W + 1) { // zoomed out past the room's sides (iPad): plain black strips either side
+      const dpr = Math.min(2, window.devicePixelRatio || 1), gw = Math.ceil(-CAM.x * dpr * CAM.s);
+      if (gw > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, gw, canvas.height); ctx.fillRect(canvas.width - gw, 0, gw, canvas.height); ctx.restore(); }
     }
     if (P.speechT > 0 && P.speech) {
       const bx = p.asleep ? DG.bedPoint(860, 0).x - 40 : P.x, by = (p.asleep ? DG.bedPoint(0, 440).y - 110 : P.y - s * 1.3 - P.hop) - 10;
