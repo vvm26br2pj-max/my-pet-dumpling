@@ -66,3 +66,12 @@
     boot();
   });
 })(window.DG);
+
+/* the dumpling on the "turn me upright" screen */
+(function () {
+  const cv = document.getElementById('rotate-pet'); if (!cv || !window.DG || !DG.draw) return;
+  const draw = () => { const c = cv.getContext('2d'), p = DG.pet && DG.pet(); c.clearRect(0, 0, cv.width, cv.height);
+    DG.draw.dumpling(c, { type: (p && p.type) || 'bao', look: p && p.look, x: 120, y: 200, size: 160, mood: 'joy', t: 0, shadow: false }); };
+  try { draw(); } catch (e) { /* not ready */ }
+  window.addEventListener('orientationchange', () => setTimeout(() => { try { draw(); } catch (e) {} }, 100));
+})();

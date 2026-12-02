@@ -162,7 +162,8 @@
     if (R.attic) { // the painted attic: whole width; as much of the beams as fits above, the button bar over the floor below
       const dock = root.querySelector('.dock'), dockPx = (dock ? dock.offsetHeight : 50) + 14;
       CAM.zoomMax = R.W; CAM.zoomMin = 300;
-      const zoom = Math.max(CAM.zoomMin, Math.min(CAM.zoomMax, (DG.state.settings && DG.state.settings.roomZoomAttic) || 470));
+      // phones start zoomed in; upright iPads (wider for their height) show the whole room
+      const zoom = Math.max(CAM.zoomMin, Math.min(CAM.zoomMax, (DG.state.settings && DG.state.settings[window.DG_TABLET ? 'roomZoomAtticTab' : 'roomZoomAttic']) || (window.DG_TABLET ? R.W : 470)));
       const s = cssW / zoom, vw = Math.min(R.W, cssW / s), vh = cssH / s, dockL = dockPx / s;
       const E = Math.min(DG.ROOM.atticTop - 4, vh - R.H - (dockL + 24)), F = vh - R.H - E;
       Object.assign(CAM, { on: true, s, vw, cssW, cssH, E, F, measured: true, walkMax: Math.min(560, R.H + F - dockL - 30) });
@@ -191,7 +192,7 @@
   }
   function setRoomZoom(z) {
     const st = DG.state.settings || (DG.state.settings = {});
-    st[R.attic ? 'roomZoomAttic' : 'roomZoomTall'] = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
+    st[R.attic ? (window.DG_TABLET ? 'roomZoomAtticTab' : 'roomZoomAttic') : 'roomZoomTall'] = Math.max(CAM.zoomMin || 260, Math.min(CAM.zoomMax || 900, z));
     layoutRoom();
   }
   function toRoom(e) {

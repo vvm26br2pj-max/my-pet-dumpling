@@ -3,6 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* Upright iPads show the phone layout, laid out at 480px wide and enlarged by the iPad to fill the screen.
+   Phones and iPads held sideways get a "turn upright" screen (the App Store app will lock to portrait instead:
+   it sets window.DG_NATIVE, which switches that screen off). */
+(function () {
+  var m = document.querySelector('meta[name=viewport]'), base = m.getAttribute('content'), root = document.documentElement;
+  var touch = (navigator.maxTouchPoints || 0) > 1 || 'ontouchstart' in window;
+  var short = Math.min(screen.width, screen.height), tablet = touch && short >= 600 && short <= 1100;
+  if (touch) root.classList.add('touch');
+  if (window.DG_NATIVE) root.classList.add('native');
+  function apply() {
+    var portrait = window.matchMedia('(orientation: portrait)').matches;
+    var want = tablet && portrait ? 'width=480,user-scalable=no,viewport-fit=cover' : base;
+    window.DG_TABLET = tablet && portrait;
+    root.classList.toggle('tablet', window.DG_TABLET);
+    if (m.getAttribute('content') !== want) m.setAttribute('content', want);
+  }
+  apply();
+  window.addEventListener('orientationchange', function () { setTimeout(apply, 60); });
+  window.addEventListener('resize', apply);
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -11,9 +33,10 @@
 <title>My Pet Dumpling</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=322">
+<link rel="stylesheet" href="css/style.css?v=323">
 </head>
 <body>
+<div class="rotate-ov" aria-live="polite"><div class="rotate-card"><canvas id="rotate-pet" width="240" height="220" aria-hidden="true"></canvas><b>Turn me upright!</b><span>My Pet Dumpling plays best held upright 🔄</span></div></div>
 <div id="app">
   <section id="screen-adopt" class="screen" hidden></section>
   <section id="screen-home" class="screen" hidden></section>
@@ -31,13 +54,13 @@
 <script src="js/audio.js?v=292"></script>
 <script src="js/draw.js?v=320"></script>
 <script src="js/ui.js?v=282"></script>
-<script src="js/home.js?v=316"></script>
+<script src="js/home.js?v=317"></script>
 <script src="js/menus.js?v=297"></script>
 <script src="js/townmap.js?v=6"></script>
 <script src="js/yard.js?v=18"></script>
 <script src="js/training.js?v=320"></script>
 <script src="js/arena.js?v=282"></script>
-<script src="js/main.js?v=282"></script>
+<script src="js/main.js?v=283"></script>
 <!-- DEVELOPER CODES: testing only. Delete this line and js/dev.js before release. -->
 <script src="js/dev.js?v=282"></script>
 </body>
