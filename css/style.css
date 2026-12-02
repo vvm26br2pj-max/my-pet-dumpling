@@ -2423,3 +2423,36 @@ html.tablet .cl-view { aspect-ratio: 826 / 400; }
 html.tablet .cl-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 html.tablet .cl-it small { font-size: 0.66em; }
 html.tablet .cl-lock { font-size: 1.4em; }
+
+/* Dumpling Adoption chat (Dumpling Town) */
+.tn-adopt { max-width: 380px; }
+.tn-chat { display: flex; align-items: center; gap: 10px; }
+.tn-face { width: 110px; height: 92px; flex: none; }
+.tn-say { position: relative; background: #fff7ea; border: 2px solid #f0d2a8; border-radius: 16px; padding: 10px 12px; color: #5a3a22; }
+.tn-say::before { content: ''; position: absolute; left: -9px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-right-color: #f0d2a8; border-left: 0; }
+.tn-say > b { display: block; font-size: 0.82em; color: #c0663a; margin-bottom: 2px; }
+.tn-say p { margin: 0; line-height: 1.35; }
+.tn-btns { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.ts-back { display: block; margin: 10px auto 0; }
+.yd-stock { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: -2px 0 10px; font-weight: 800; color: #5a3a22; }
+.yd-stock span { background: #fff3df; border: 2px solid #ecd3ad; border-radius: 12px; padding: 2px 9px; }
+.tn-shop { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.tn-item { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 2px solid #ecd3ad; border-radius: 14px; background: #fffaf2; }
+.tn-ico { font-size: 1.6em; width: 1.4em; text-align: center; }
+.tn-it { flex: 1; display: flex; flex-direction: column; line-height: 1.2; color: #4a2c1a; }
+.tn-it small { color: #7a5a40; }
+.tn-recipes { margin-top: 10px; font-size: 0.85em; color: #5a3a22; display: flex; flex-direction: column; gap: 2px; }
+.tn-recipes b { color: #c0663a; }
+.tn-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1s ease; z-index: 50; }
+.tn-fade.on { opacity: 1; pointer-events: auto; }
+
+/* › beside the dumpling's name: select your next dumpling */
+.hud .pet-name { position: relative; }
+.hud .pet-name:has(.name-arrow:not([hidden])) { padding-right: 40px; }
+.hud .pet-name .name-arrow { position: absolute; right: 0; top: 50%; margin-top: -15px; width: 30px; height: 30px; padding: 0 0 3px 2px; border: 2.5px solid #8d5426; border-radius: 50%;
+  background: linear-gradient(180deg, #fff6e6, #f6d9a8); color: #8d5426; font: 700 24px/1 Fredoka, sans-serif; cursor: pointer; text-shadow: none;
+  box-shadow: 0 2px 0 #8d5426; display: inline-flex; align-items: center; justify-content: center; }
+.hud .pet-name .name-arrow:active { margin-top: -13px; box-shadow: none; }
+.hud .pet-name .name-arrow.locked { opacity: 0.45; filter: grayscale(0.6); }
+.hud .pet-name .name-arrow[hidden] { display: none; }
+

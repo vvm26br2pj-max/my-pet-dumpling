@@ -211,7 +211,7 @@
       <header class="hud">
         <button class="hud-pic" id="h-pic-btn" aria-label="See your dumpling's stats and growth"><canvas id="h-pic" width="260" height="240"></canvas><i class="hud-pop"></i></button>
         <div class="hud-id">
-          <div class="pet-name"><span id="h-name"></span><span class="hud-heart" aria-hidden="true">💕</span></div>
+          <div class="pet-name"><span id="h-name"></span><button class="name-arrow" id="h-next" hidden aria-label="Select your next dumpling" title="Next dumpling">›</button></div>
           <div class="pet-sub"><span class="badge" id="h-stage"></span> <span id="h-age"></span><span class="pers-sep"> · </span><span class="pers-line"><span id="h-pers"></span></span></div>
         </div>
         <div class="top-right">
@@ -248,6 +248,7 @@
     const tb = root.querySelector('#h-trophy'); if (tb) tb.onclick = () => { DG.audio.play('click'); DG.Menus.trophies(); };
     root.querySelector('#h-pic-btn').onclick = () => { DG.audio.play('click'); DG.Menus.stats(); };
     root.querySelector('#h-walk').onclick = () => askWalk();
+    root.querySelector('#h-next').onclick = (e) => { e.stopPropagation(); switchDumpling(1); };
     askWalk = () => { DG.audio.play('click'); DG.TownMap.open(); }; // the door (and the door icon) opens the Dumpling Town map
     root.querySelectorAll('#h-needs .need').forEach((el) => {
       const show = () => { DG.audio.play('pop'); DG.ui.toast(NEED_TIPS[el.dataset.k](pname())); };
@@ -331,6 +332,104 @@
     else if (a === 'trophies') DG.Menus.trophies();
   }
 
+  /* ---------- More than one dumpling ----------
+     By day all your dumplings are in the room. The one you've selected (DG.pet(), driven by P) is the one you
+     care for and move around; the others potter about on their own. The › beside the name (or tapping another
+     dumpling) selects the next one. At night the others are asleep in their rooms, off screen. */
+  const listNames = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const OTH = new Map(); // adoptedAt -> where each other dumpling is in the room
+  const others = () => (DG.isNight() ? [] : DG.household().filter((d) => !d.asleep));
+  function oState(d) {
+    let o = OTH.get(d.adoptedAt);
+    if (!o) {
+      o = { x: 0, y: 0, flip: false, hop: 0, hopV: 0, tx: 0, ty: 0, walking: false, wait: rand(3, 8), blinkT: rand(1, 4), mood: null, moodT: 0 };
+      OTH.set(d.adoptedAt, o);
+      const sp = pickSpot(o); o.x = sp.x; o.y = sp.y; o.flip = P.x < o.x;
+    }
+    return o;
+  }
+  /** Somewhere on open floor, clear of the furniture and not on top of another dumpling. */
+  function pickSpot(me) {
+    const y0 = (R.walkMin || 410) + 10, y1 = CAM.on ? CAM.walkMax : 495, pad = 30;
+    const blocked = (x, y) => ['bed', 'tub', 'bowl', 'basket'].some((k) => R[k] && x > R[k].x - pad && x < R[k].x + R[k].w + pad && y > R[k].y - pad && y < R[k].y + R[k].h + pad);
+    const near = [{ x: P.x, y: P.y }, ...[...OTH.values()].filter((o) => o !== me)];
+    let best = null, bs = -1;
+    for (let i = 0; i < 24; i++) {
+      const x = rand(70, R.W - 70), y = rand(y0, Math.max(y0, y1));
+      if (blocked(x, y)) continue;
+      const sc = Math.min(...near.map((n) => Math.hypot((n.x - x) * 0.8, (n.y - y) * 1.6)), 160);
+      if (sc > bs) { bs = sc; best = { x, y }; }
+    }
+    return best || { x: R.spots.home.x, y: R.spots.home.y };
+  }
+  const otherSize = (d) => 150 * DG.STAGES[DG.stageForAge(d.growMs || 0)].scale;
+  function otherMood(d) {
+    const n = d.needs;
+    if (n.energy < 22) return 'sleepy';
+    if (n.fullness < 22) return 'grumpy';
+    if (n.happiness < 25) return 'sad';
+    return (n.fullness + n.happiness + n.energy + n.cleanliness) / 4 > 78 ? 'joy' : 'happy';
+  }
+  function updateOthers(dt) {
+    others().forEach((d) => {
+      const o = oState(d);
+      if (o.walking) {
+        const dx = o.tx - o.x, dy = o.ty - o.y, dd = Math.hypot(dx, dy), sp = 110 * dt;
+        if (dd < 4) { o.walking = false; o.wait = rand(4, 10); o.flip = P.x < o.x; }
+        else { o.x += (dx / dd) * Math.min(dd, sp); o.y += (dy / dd) * Math.min(dd, sp); if (Math.abs(dx) > 2) o.flip = dx < 0; if (o.hop <= 0 && o.hopV === 0) o.hopV = 150; }
+      } else if ((o.wait -= dt) <= 0) {
+        if (Math.random() < 0.25) { o.hopV = 300; o.mood = 'joy'; o.moodT = 1; o.wait = rand(3, 7); }
+        else { const sp = pickSpot(o); o.tx = sp.x; o.ty = sp.y; o.walking = true; }
+      }
+      if (o.hop > 0 || o.hopV !== 0) { o.hopV -= 1500 * dt; o.hop += o.hopV * dt; if (o.hop <= 0) { o.hop = 0; o.hopV = 0; } }
+      if (o.moodT > 0 && (o.moodT -= dt) <= 0) o.mood = null;
+      o.blinkT -= dt; if (o.blinkT < -0.13) o.blinkT = rand(2, 5);
+    });
+  }
+  function drawOther(d) {
+    const o = oState(d), si = DG.stageForAge(d.growMs || 0), sz = otherSize(d);
+    DG.draw.dumpling(ctx, { type: d.type, look: d.look, x: o.x, y: o.y, size: sz, t: T + d.adoptedAt % 7, mood: o.mood || otherMood(d), stage: si, flip: o.flip, hop: o.hop,
+      squash: Math.sin(T * 2.5 + 1) * 0.02, accessory: d.accessory, trait: d.trait, blink: o.blinkT < 0, gaze: o.flip ? -1 : 1 });
+  }
+  function hitOther(pt) {
+    return others().find((d) => { const o = oState(d), sz = otherSize(d); return Math.hypot(pt.x - o.x, pt.y - (o.y - sz * 0.5 - o.hop)) < sz * 0.62; });
+  }
+  function updateArrows() {
+    const b = root.querySelector('#h-next'), show = DG.roster().length > 1;
+    b.hidden = !show; b.classList.toggle('locked', show && DG.isNight());
+  }
+  function switchDumpling(dir, target) {
+    const r = DG.roster(); if (r.length < 2) return;
+    if (DG.isNight()) {
+      DG.audio.play('bad');
+      const sleepers = r.filter((d) => d !== DG.mainPet()).map((d) => DG.ui.esc(d.name));
+      DG.ui.toast(`🌙 It's night. ${listNames(sleepers)} ${sleepers.length > 1 ? 'are' : 'is'} asleep in ${sleepers.length > 1 ? 'their rooms' : 'their room'}. Only ${DG.ui.esc(DG.mainPet().name)} stays up until 7 AM.`, 'night');
+      return;
+    }
+    if (busy || play || P.action || P.inTub || (P.walking && P.onArrive)) { DG.audio.play('bad'); DG.ui.toast(`${pname()} is busy right now. Try again in a moment! 🥟`); return; }
+    const old = DG.pet(), t = target || r[(r.indexOf(old) + dir + r.length) % r.length];
+    const at = OTH.get(t.adoptedAt);
+    if (!DG.switchPet(t)) return;
+    DG.audio.play('pop');
+    // the two swap roles where they stand: the old one starts pottering about from its spot
+    OTH.delete(t.adoptedAt);
+    if (!old.asleep) OTH.set(old.adoptedAt, { x: P.x, y: P.y, flip: P.flip, hop: 0, hopV: 0, tx: 0, ty: 0, walking: false, wait: rand(3, 7), blinkT: 2, mood: null, moodT: 0 });
+    arrive(at);
+  }
+  /** A different dumpling is now DG.pet(): it takes over from where it was standing (or is tucked up in bed). */
+  function arrive(at) {
+    const p = DG.pet();
+    P.mood = null; P.moodT = 0; P.rot = 0; P.squash = 0; P.action = null; P.onArrive = null; P.walking = false; partyT = 0; lateShown = '';
+    if (p.asleep) { P.x = R.spots.home.x; P.y = R.spots.home.y; say('Zzz...', 1.5); }
+    else {
+      if (at) { P.x = at.x; P.y = at.y; P.flip = at.flip; } else { P.x = R.spots.home.x; P.y = R.spots.home.y; }
+      P.hopV = 320; P.mood = 'joy'; P.moodT = 1.5; DG.audio.play('babysqueak');
+      say(`It's me, ${p.name}!`, 1.8);
+    }
+    CAM.userT = -99;
+    renderHud();
+  }
+
   /* ---------- HUD ---------- */
   function renderHud() {
     const p = DG.pet(); if (!p || !root) return;
@@ -360,6 +459,7 @@
       f.style.background = v < 25 ? 'linear-gradient(180deg,#ff9f96,#f06a5e)' : v < 50 ? 'linear-gradient(180deg,#ffd77a,#f5b23c)' : 'linear-gradient(180deg,#7fe08f,#3fbf5a)';
     });
     drawNeedIcon(); drawHudPic(); tintHud(p); tintDock();
+    updateArrows();
     const arBtn = root.querySelector('[data-a="arena"]'); if (arBtn) arBtn.classList.toggle('is-locked', DG.stageIndex() < 1);
     CAM.measured = false;
     const bonus = root.querySelector('#h-bonus');
@@ -401,7 +501,7 @@
   let askWalk = () => {};
   function onHover(e) {
     const pt = toRoom(e);
-    const over = hitPet(pt) || ['bowl', 'tub', 'bed', 'basket', 'door'].some((k) => inRect(pt, R[k])) || !!play;
+    const over = hitPet(pt) || !!hitOther(pt) || ['bowl', 'tub', 'bed', 'basket', 'door'].some((k) => inRect(pt, R[k])) || !!play;
     canvas.style.cursor = over ? 'pointer' : 'default';
   }
   function onPointer(e) {
@@ -409,6 +509,7 @@
     const pt = toRoom(e);
     if (play) { playClick(pt); return; }
     if (hitPet(pt)) return petPet();
+    const od = hitOther(pt); if (od) return switchDumpling(0, od);
     if (inRect(pt, R.bowl)) return DG.Menus.feed();
     if (inRect(pt, R.tub)) return openBath();
     if (inRect(pt, R.bed)) return goSleep();
@@ -442,7 +543,8 @@
       if (DG.state.counters.pets >= 25) DG.unlock('bestBuds');
       renderHud();
     }
-    if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Again!', 'Squee!', 'Purr~']), 1.2);
+    if (DG.hasCoffee()) say('Mm. Yummy coffee ☕', 1.6);
+    else if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Again!', 'Squee!', 'Purr~']), 1.2);
   }
 
   function feed(id) {
@@ -1006,6 +1108,7 @@
     if (P.blinkOn > 0) P.blinkOn -= dt;
     if (partyT > 0) { partyT -= dt; if (Math.random() < 0.3) DG.draw.confetti(parts, rand(100, 800), 0, 1); if (P.hop <= 0) P.hopV = 300; P.rot = Math.sin(T * 8) * 0.15; if (partyT <= 0) P.rot = 0; }
     updatePlay(dt);
+    updateOthers(dt);
     DG.draw.updateParticles(parts, dt);
   }
 
@@ -1029,6 +1132,7 @@
     // your dumpling and the ball are depth-sorted with the furniture, so they can go behind the bath, bed and so on
     const sprites = [];
     if (!p.asleep && !P.inTub) sprites.push({ y: P.y, draw: () => drawPet(p, si, s) });
+    others().forEach((d) => { const o = oState(d); sprites.push({ y: o.y, draw: () => drawOther(d) }); });
     if (play && play.toy === 'ball') { const b = play.ball; sprites.push({ y: b.state === 'held' ? P.y + 1 : b.state === 'bounce' ? b.gy : b.state === 'fly' ? b.sy + (b.ey - b.sy) * Math.min(1, b.t) + 20 : b.y, draw: drawBall }); }
     DG.draw.room(ctx, { t: T, doorOpen, decor: st.equipped.decor, bowlFood, toys: st.inventory.toys, labels: false, home: st.home, top: CAM.E, bottom: CAM.F, sprites });
     if (p.asleep) {
@@ -1077,7 +1181,7 @@
     const wobble = si === 0 ? Math.sin(T * 3.3) * 0.05 : 0;
     DG.draw.dumpling(ctx, {
       type: p.type, look: p.look, x: P.x, y: P.y, size: s, t: T, mood, stage: si, flip: P.flip, hop: P.hop,
-      squash: P.squash + breathe, rot: P.rot + wobble, accessory: partyT > 0 ? 'party' : p.accessory, trait: p.trait,
+      coffee: DG.hasCoffee() && !p.asleep, squash: P.squash + breathe, rot: P.rot + wobble, accessory: partyT > 0 ? 'party' : p.accessory, trait: p.trait,
       blink: P.blinkOn > 0, gaze: P.flip ? -1 : 1,
       dirt: n.cleanliness < 45 ? dirtSpots(n.cleanliness) : null,
       drum: play && play.toy === 'drum' && !P.walking ? { hit: play.drum.hit, side: play.drum.side } : null,
@@ -1149,6 +1253,8 @@
     },
     exit() { cancelAnimationFrame(raf); endPlay(); busy = false; P.action = null; },
     feed, startPlay, openBath, renderHud, say, bedtime,
+    /** The other dumplings were sent to their rooms for the night: the main one comes back in. */
+    nightSwap(prev) { endPlay(); busy = false; const at = OTH.get(DG.pet().adoptedAt); OTH.delete(DG.pet().adoptedAt); arrive(at); DG.ui.toast(`🌙 Bedtime! Everyone else has gone to their rooms. ${pname()} is the only one still up.`, 'night'); },
     celebrate(text) { P.hopV = 450; P.mood = 'joy'; P.moodT = 2.5; say(text, 3); DG.draw.confetti(parts, P.x, P.y - 120, 40); hearts(6); DG.audio.play('fanfare'); },
     isBusy: () => busy || !!play,
     _probe: (cx, cy) => toRoom({ clientX: cx, clientY: cy }), // test hook: screen point -> room point

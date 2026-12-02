@@ -16,6 +16,9 @@
     const info = checkAway();
     const onHome = DG.ui.current() === 'home';
     if (info && onHome && !DG.ui.anyModal()) { DG._holdMilestones = true; DG.Menus.welcomeBack(info); }
+    // at night your other dumplings go to their rooms: only the main one stays (swapped over once you're home and not busy)
+    if (DG.isNight() && DG.mainPet() !== DG.pet() && onHome && DG.Home && !DG.Home.isBusy() && DG.sendToRooms()) DG.Home.nightSwap();
+    else DG.tuckInOthers();
     // bedtime: at night the dumpling heads to bed by itself (only while you're on the home screen)
     if (onHome && DG.Home && !DG.Home.isBusy() && DG.nightCheck()) DG.Home.bedtime();
     if (onHome && !DG._holdMilestones) DG.Menus.checkMilestones();
@@ -26,6 +29,7 @@
     DG.load();
     document.body.classList.toggle('big-text', !!DG.state.settings.bigText);
     if (DG.pet()) {
+      DG.sendToRooms(true); // opening the game at night: the main dumpling is the one who's up
       const info = checkAway();
       if (!info) DG.nightCheck();
       DG.save();

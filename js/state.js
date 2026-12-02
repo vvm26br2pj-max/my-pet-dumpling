@@ -32,6 +32,7 @@
     return {
       version: 2,
       pet: null,
+      household: [], // your other dumplings (see DG.roster)
       coins: 25,
       inventory: {
         food: { veg: 2, tofu: 1, noodle: 1, peach: 1 },
@@ -88,6 +89,15 @@
       if (!DG.FOODS[p.favoriteFood]) p.favoriteFood = 'peach';
       if (p.foodBonus && !DG.FOODS[p.foodBonus.food]) p.foodBonus = null;
       DG.seedMoves();
+      // households: mark the main dumpling, and move a town companion (older saves) into the house
+      if (!Array.isArray(DG.state.household)) DG.state.household = [];
+      if (![p, ...DG.state.household].some((d) => d.main)) p.main = true;
+      const c = DG.state.companion;
+      if (c && c.type) {
+        const np = makePet(c.type, c.name, c.accessory, c.look); np.adoptedAt = c.adoptedAt || np.adoptedAt; np.moves = {};
+        DG.state.household.push(np);
+      }
+      delete DG.state.companion;
     }
     return DG.state;
   };
@@ -154,11 +164,11 @@
     DG.save(); return { ok: true };
   };
 
-  DG.adopt = function (type, name, accessory, look) {
-    const st = DG.STARTERS[type];
-    const now = DG.now();
+  /** A brand-new dumpling's save data. */
+  function makePet(type, name, accessory, look) {
+    const st = DG.STARTERS[type], now = DG.now();
     const favs = ['veg', 'tofu', 'noodle', 'broth', 'peach'];
-    DG.state.pet = {
+    return {
       type, name: (name || st.name).trim().slice(0, 14) || st.name, accessory: accessory || null,
       adoptedAt: now, lastUpdate: now, growMs: 0,
       look: Object.assign({ color: 'classic', eyes: 'round', cheeks: 'blush' }, look || {}),
@@ -169,10 +179,65 @@
       foodBonus: null, trait: null, lastStageSeen: 0, asleep: false,
       care: { pets: 0, plays: 0, meals: 0, baths: 0, trains: 0 },
     };
+  }
+  DG.adopt = function (type, name, accessory, look) {
+    DG.state.pet = makePet(type, name, accessory, look);
+    DG.state.pet.main = true;
+    DG.state.household = [];
     if (accessory && !DG.state.inventory.accessories.includes(accessory)) DG.state.inventory.accessories.push(accessory);
     DG.state.moves = {}; DG.seedMoves(); // a new dumpling starts with its own species' two specials
-    DG.state.lastSeen = now;
+    DG.state.lastSeen = DG.now();
     DG.save();
+  };
+
+  /* ---------- Household: more than one dumpling ----------
+     DG.state.pet is the dumpling you're looking after right now; the others wait in DG.state.household
+     (each keeps its own needs, growth, stats and moves). The first dumpling you adopted is the main one. */
+  DG.MAX_DUMPLINGS = 3;
+  DG.household = () => (DG.state && DG.state.household) || [];
+  /** Every dumpling you own, oldest first (the main dumpling leads). */
+  DG.roster = () => [DG.pet(), ...DG.household()].filter(Boolean).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || a.adoptedAt - b.adoptedAt);
+  DG.mainPet = () => DG.roster().find((p) => p.main) || DG.roster()[0];
+  /** A newly adopted dumpling moves in (it waits at home until you pick it with the arrows). */
+  DG.adoptExtra = function (type, name, accessory, look) {
+    const p = makePet(type, name, accessory, look);
+    p.moves = {};
+    DG.state.household = DG.household().concat(p);
+    if (accessory && !DG.state.inventory.accessories.includes(accessory)) DG.state.inventory.accessories.push(accessory);
+    DG.save();
+    return p;
+  };
+  /** Make another dumpling the one you're looking after. */
+  DG.switchPet = function (target, quiet) {
+    const st = DG.state, cur = st.pet, i = DG.household().indexOf(target);
+    if (!cur || i < 0) return false;
+    DG.updateNeeds(); delete cur._justWoke;
+    cur.moves = st.moves; // specials belong to each dumpling
+    st.household.splice(i, 1, cur);
+    st.pet = target;
+    st.moves = target.moves || {}; delete target.moves;
+    DG.seedMoves();
+    if (!quiet) DG.updateNeeds(); // catch up on the time it spent waiting (gently, like time away)
+    if (target._justWoke) { delete target._justWoke; target.asleep = false; target.autoSlept = false; }
+    DG.save();
+    return true;
+  };
+  /** At night only the main dumpling stays up: the others go to their rooms and sleep. Returns true if it swapped. */
+  DG.sendToRooms = function (quiet) {
+    if (!DG.pet() || !DG.isNight()) return false;
+    let swapped = false;
+    const main = DG.mainPet();
+    if (main && main !== DG.pet()) swapped = DG.switchPet(main, quiet);
+    DG.tuckInOthers();
+    return swapped;
+  };
+  /** The other dumplings go to their rooms and sleep at night, and come back out at 7 AM. */
+  DG.tuckInOthers = function () {
+    const night = DG.isNight();
+    DG.household().forEach((p) => {
+      if (night && !p.asleep) { p.asleep = true; p.autoSlept = true; p.nightAwake = false; }
+      else if (!night && p.asleep && p.autoSlept) { p.asleep = false; p.autoSlept = false; } // morning: back out into the house
+    });
   };
 
   /* ---------- Growth ---------- */
@@ -314,6 +379,8 @@
   };
 
   /* ---------- Coins / achievements ---------- */
+  /** A coffee from Café Dumpling: your dumpling carries the cup for 10 minutes. */
+  DG.hasCoffee = () => !!(DG.state && (DG.state.coffeeUntil || 0) > Date.now());
   DG.addCoins = function (n) { DG.state.coins += Math.max(0, Math.round(n)); };
   DG.spend = function (n) {
     if (DG.state.coins < n) return false;

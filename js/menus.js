@@ -10,6 +10,9 @@
     soup: (t) => ({ mood: (t % 6) < 2 ? 'sleeping' : 'sleepy', rot: Math.sin(t * 1.5) * 0.06, squash: Math.sin(t * 2) * 0.04 }),
   };
   let adoptStops = [];
+  let companionDone = null; // set while choosing a second dumpling from Dumpling Adoption
+  /** Opens the adoption screen to choose a second dumpling; done() runs once it's chosen (or the player backs out). */
+  DG.adoptCompanion = function (done) { companionDone = done; DG.ui.show('adopt'); };
   function adoptEnter() {
     const root = document.getElementById('screen-adopt');
     adoptStops.forEach((s) => s()); adoptStops = [];
@@ -29,7 +32,10 @@
               <div class="ts-box"><span class="ts-ico" aria-hidden="true">✨</span><span><b>${DG.MOVES[s.moves.special].name}:</b> ${DG.MOVES[s.moves.special].desc}</span></div>
             </button>`).join('')}
         </div>
+        ${companionDone ? '<button class="btn ghost ts-back" id="ts-back">← Back to town</button>' : ''}
       </div>`;
+    const back = root.querySelector('#ts-back');
+    if (back) back.onclick = () => { DG.audio.play('click'); const d = companionDone; companionDone = null; DG.ui.show('home'); if (d) d(); };
     root.querySelectorAll('.starter-canvas').forEach((cv) => {
       const type = cv.dataset.type;
       adoptStops.push(DG.ui.previewLoop(cv, (t) => Object.assign({ type, stage: 0, size: 150, shadow: false }, PREVIEW_STYLE[type](t)), 240, 170));
@@ -77,6 +83,14 @@
     const doAdopt = (close) => {
       const name = document.getElementById('ad-name').value.trim() || s.name;
       close(); if (stop) stop();
+      if (companionDone) { // a second dumpling: it comes along with you, the first stays your main pet
+        const np = DG.adoptExtra(type, name, acc, look);
+        DG.audio.play('levelup');
+        adoptStops.forEach((f) => f()); adoptStops = [];
+        const d = companionDone; companionDone = null; DG.ui.show('home'); if (d) d();
+        setTimeout(() => DG.ui.toast(`🥟 <b>${DG.ui.esc(np.name)}</b> joined your family! At home, use the ‹ › arrows to switch dumplings.`), 500);
+        return;
+      }
       DG.adopt(type, name, acc, look);
       DG.unlock('adopted');
       DG.audio.play('levelup');
@@ -92,7 +106,7 @@
       html: `<div class="ad2">
           <div class="ad2-sign"><h2>Adopt ${s.name}?</h2></div>
           <div class="ad2-stage"><canvas class="adopt-preview" id="ad-prev"></canvas></div>
-          <label class="ad2-label" for="ad-name">Name your baby dumpling</label>
+          <label class="ad2-label" for="ad-name">Name your ${companionDone ? 'new friend' : 'baby dumpling'}</label>
           <div class="ad2-name"><input id="ad-name" maxlength="14" value="${s.id === 'soup' ? 'Shu' : s.name}" autocomplete="off" enterkeyhint="done"><span aria-hidden="true">✏️</span></div>
           <div class="ad2-grid">
             <section class="ad2-card"><h4>Color</h4><div class="ad2-swatches">${swatches}</div></section>

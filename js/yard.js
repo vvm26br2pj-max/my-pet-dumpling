@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667;
-  const VER = { build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 2, yard_bg: 3, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
+  const VER = { build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 2, yard_bg: 4, occ_fountain: 2, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/yard/${f}`]) || `img/yard/${f}?v=${VER[f.replace(/\.\w+$/, '')] || 1}`;
   const MIN = 60 * 1000, HOUR = 60 * MIN;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -26,13 +26,24 @@
     apple:  { name: 'Apples',   icon: '🍎', value: 10, food: { fullness: 6, happiness: 4 } },
     cherry: { name: 'Cherries', icon: '🍒', value: 12, food: { fullness: 4, happiness: 8 } },
   };
+  /* ---------- building materials: bought at Building Supplies in Dumpling Town, delivered to the yard ---------- */
+  const MATERIALS = {
+    nails:   { name: 'Nails',          icon: '🔩', pack: 10, price: 10 },
+    planks:  { name: 'Wood Plank',     icon: '🪵', pack: 1,  price: 10 },
+    plastic: { name: 'Plastic Sheet',  icon: '🟦', pack: 1,  price: 10 },
+    stone:   { name: 'Stone Block',    icon: '🧱', pack: 1,  price: 20 },
+  };
+  /** Your stock of materials (kept with the yard in the save). */
+  function materials() { const st = DG.state; st.yard = st.yard || {}; const m = st.yard.materials = st.yard.materials || {}; for (const k in MATERIALS) m[k] = m[k] || 0; return m; }
+  const needText = (need) => Object.entries(need).map(([k, n]) => `${MATERIALS[k].icon} ${n} ${MATERIALS[k].name}${n > 1 && !MATERIALS[k].name.endsWith('s') ? 's' : ''}`).join(' + ');
+  const canBuild = (need) => { const m = materials(); return Object.entries(need).every(([k, n]) => m[k] >= n); };
   /* ---------- things you can build with the hammer ---------- */
   const BUILDS = {
-    slide:   { name: 'Slide',            price: 120, art: 'build_slide', ready: true,  note: 'Wheee! Tap it to have a go.' },
-    statue:  { name: 'Dumpling Statue',  price: 150, art: 'build_statue',  ready: true,  note: 'A stone friend for the front lawn.' },
-    sundial: { name: 'Sundial',          price: 120, art: 'build_sundial', ready: true,  note: 'Tap it to tell the time.' },
-    bridge:  { name: 'Pond Bridge',      price: 200, art: 'build_bridge',  ready: true,  note: 'Stroll out over the pond.' },
-    trellis: { name: 'Flowering Trellis', price: 140, art: 'build_trellis', ready: true, note: 'An archway of flowers over the path.' },
+    slide:   { name: 'Slide',            need: { planks: 3, plastic: 1, nails: 10 }, art: 'build_slide', ready: true,  note: 'Wheee! Tap it to have a go.' },
+    statue:  { name: 'Dumpling Statue',  need: { stone: 2 }, art: 'build_statue',  ready: true,  note: 'A stone friend for the front lawn.' },
+    sundial: { name: 'Sundial',          need: { stone: 1 }, art: 'build_sundial', ready: true,  note: 'Tap it to tell the time.' },
+    bridge:  { name: 'Pond Bridge',      need: { planks: 5, nails: 10 }, art: 'build_bridge',  ready: true,  note: 'Stroll out over the pond.' },
+    trellis: { name: 'Flowering Trellis', need: { planks: 2, nails: 5 }, art: 'build_trellis', ready: true, note: 'An archway of flowers over the path.' },
   };
   // where the slide stands, left of the cottage: its picture is 700 × 577, shown 220 wide with its bottom at y 507
   const SLIDE = { x: 6, y: 326, w: 220, k: 220 / 700 };
@@ -78,6 +89,7 @@
     { kind: 'ell', x: 965, y: 282, rx: 92, ry: 52 },      // the fountain
     { kind: 'ell', x: 1430, y: 470, rx: 262, ry: 104 },   // the pond
     { kind: 'ell', x: 1640, y: 278, rx: 70, ry: 30 },     // the sunflowers
+    { kind: 'rect', x0: 674, y0: 255, x1: 815, y1: 350 }, // the bench swing and its posts
   ];
   const SLIDE_BLOCK = { kind: 'rect', x0: 14, y0: 425, x1: 180, y1: 505 };
   let built = {};
@@ -87,7 +99,7 @@
   const FLOWERS = [ // flower beds you can sniff: centre and size
     [345, 412, 45], [598, 352, 40], [720, 455, 45], [178, 318, 40], [870, 236, 40], [1058, 196, 40], [1300, 188, 45],
     [1640, 270, 55], [1718, 316, 40], [1160, 505, 40], [1500, 495, 40], [1418, 392, 35], [810, 600, 30], [1630, 610, 30]];
-  const POND_BOX = [1180, 380, 1670, 575], JET_BOX = [945, 196, 995, 250];
+  const POND_BOX = [1180, 380, 1670, 575];
   const inPoly = (pts, x, y) => { let k = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k; } return k; };
   function free(x, y) {
     if (x < 30 || x > AW - 30 || y > AH - 28 || y < fenceY(x)) return false;
@@ -101,13 +113,61 @@
     return true;
   }
 
+  /* ---------- route finding: a grid of where the dumpling can stand, a shortest-path search, then the route
+     straightened into as few runs as possible (so it walks round things smoothly instead of bumping along them) ---------- */
+  const GS = 8, GW = Math.ceil(AW / GS), GH = Math.ceil(AH / GS);
+  let grid = null, gridKey = '';
+  function buildGrid() {
+    const key = JSON.stringify(built);
+    if (grid && gridKey === key) return;
+    grid = new Uint8Array(GW * GH); gridKey = key;
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) grid[y * GW + x] = free(x * GS + GS / 2, y * GS + GS / 2) ? 1 : 0;
+  }
+  function lineFree(a, b) {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
+    for (let i = 1; i <= n; i++) { const t = i / n; if (!free(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false; }
+    return true;
+  }
+  function findPath(from, to) {
+    if (lineFree(from, to)) return [to];
+    buildGrid();
+    const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
+    const sx = cl(Math.floor(from.x / GS), GW), sy = cl(Math.floor(from.y / GS), GH), tx = cl(Math.floor(to.x / GS), GW), ty = cl(Math.floor(to.y / GS), GH);
+    const S = sy * GW + sx, G = ty * GW + tx, ok = (i) => grid[i] || i === S || i === G;
+    const g = new Float32Array(GW * GH).fill(Infinity), came = new Int32Array(GW * GH).fill(-1), shut = new Uint8Array(GW * GH);
+    const heap = [], push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const popMin = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const h = (i) => { const x = i % GW, y = (i / GW) | 0, dx = Math.abs(x - tx), dy = Math.abs(y - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+    g[S] = 0; push(S, h(S));
+    let found = false, steps = 0;
+    while (heap.length && steps++ < 40000) {
+      const [, i] = popMin(); if (shut[i]) continue; shut[i] = 1;
+      if (i === G) { found = true; break; }
+      const x = i % GW, y = (i / GW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+        const j = ny * GW + nx; if (!ok(j) || shut[j]) continue;
+        if (dx && dy && (!ok(y * GW + nx) || !ok(ny * GW + x))) continue; // no cutting corners
+        const ng = g[i] + (dx && dy ? 1.414 : 1);
+        if (ng < g[j]) { g[j] = ng; came[j] = i; push(j, ng + h(j)); }
+      }
+    }
+    if (!found) return null;
+    const cells = []; for (let i = G; i !== -1; i = came[i]) cells.push({ x: (i % GW) * GS + GS / 2, y: ((i / GW) | 0) * GS + GS / 2 });
+    cells.reverse(); cells[cells.length - 1] = to;
+    const out = []; let at = from, k = 0; // straighten: from where we are, jump to the furthest point we can walk to in a straight line
+    while (k < cells.length) { let best = k; for (let j = cells.length - 1; j > k; j--) if (lineFree(at, cells[j])) { best = j; break; } out.push(cells[best]); at = cells[best]; k = best + 1; }
+    return out;
+  }
+
   /* ---------- pictures ---------- */
   const IMG = {};
   const png = (n) => { let im = IMG[n]; if (!im) { im = IMG[n] = new Image(); im.src = ASSET(n + '.png'); } return im.complete && im.naturalWidth ? im : null; };
   const img = (n) => { let im = IMG[n]; if (!im) { im = IMG[n] = new Image(); im.decoding = 'async'; im.src = ASSET(n + '.webp'); } return im.complete && im.naturalWidth ? im : null; };
   function preload() {
-    ['yard_bg', 'yard_clouds', 'leaf_l', 'leaf_c', 'leaf_bl', 'leaf_br', 'build_slide', 'build_statue', 'build_sundial', 'build_bridge', 'build_trellis', 'tree_mound', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6', 'icon_hammer', 'icon_produce'].forEach(img);
-    ['pond_mask', 'jet_mask', 'swing_mask'].forEach(png);
+    ['yard_bg', 'yard_clouds', 'leaf_l', 'leaf_c', 'leaf_bl', 'leaf_br', 'build_slide', 'build_statue', 'build_sundial', 'build_bridge', 'build_bridge_front', 'occ_fountain', 'occ_mailbox', 'build_trellis', 'tree_mound', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6', 'icon_hammer', 'icon_produce'].forEach(img);
+    ['pond_mask', 'swing_mask'].forEach(png);
     Object.keys(CROPS).forEach((k) => { for (let i = 1; i <= 5; i++) img(k + i); img(k + '_sign'); });
     Object.keys(TREES).forEach((k) => { for (let i = 1; i <= 5; i++) img(k + i); });
   }
@@ -166,7 +226,6 @@
   }
 
   /* ---------- the fountain's water, traced from the picture ---------- */
-  const F_JET = { x: 968, base: 241, top: 207, left: [953, 236], right: [983, 236] };
   const F_SPILL1 = [[951, 247, 258], [968, 249, 261], [994, 245, 257]];                                        // top bowl into the middle bowl
   const F_SPILL2 = [[924, 277, 292], [940, 280, 296], [968, 281, 300], [981, 280, 298], [1000, 279, 296], [1014, 276, 294]]; // middle bowl into the basin
   const F_POOLS = [{ x: 970, y: 240, rx: 16, ry: 4.2 }, { x: 969, y: 262, rx: 33, ry: 8 }, { x: 969, y: 303, rx: 57, ry: 15.5 }];
@@ -222,7 +281,9 @@
       if (pet.ride) return;
       if (pet.sit) { pet.sit = false; pet.x = SWING.stand.x; pet.y = SWING.stand.y; } // hop off the swing first
       if (!free(x, y)) { const s = standFor(x, y, pet); x = s.x; y = s.y; }
-      pet.tx = x; pet.ty = y; pet.walking = true; pet.onArrive = cb || null; panX = 0; pet.stuck = 0; pet.turn = 1;
+      const route = findPath({ x: pet.x, y: pet.y }, { x, y });
+      if (!route) { pet.walking = false; pet.onArrive = null; return; } // nowhere to get through
+      pet.path = route; pet.tx = route[0].x; pet.ty = route[0].y; pet.walking = true; pet.onArrive = cb || null; panX = 0;
     }
 
     /* ---------- planting and picking ---------- */
@@ -300,20 +361,23 @@
 
     /* ---------- building ---------- */
     function buildMenu() {
+      const m = materials();
       const rows = Object.entries(BUILDS).map(([k, d]) => {
-        const have = !!built[k], can = d.ready && !have && DG.state.coins >= d.price;
+        const have = !!built[k], can = d.ready && !have && canBuild(d.need);
         const art = d.art ? `<img src="${ASSET(d.art + '.webp')}" alt="">` : '<span class="yd-soon">🚧</span>';
         return `<button class="yd-pick tree" data-b="${k}" ${can ? '' : 'disabled'}>${art}
-          <span class="yd-pick-t"><b>${d.name}</b><small>${have ? 'Built ✓' : d.note}</small></span>
-          <span class="yd-price">${have ? '✓' : d.ready ? `🪙${d.price}` : ''}</span></button>`;
+          <span class="yd-pick-t"><b>${d.name}</b><small>${have ? 'Built ✓' : needText(d.need)}</small></span>
+          <span class="yd-price">${have ? '✓' : can ? 'Build' : ''}</span></button>`;
       }).join('');
+      const stock = Object.entries(MATERIALS).map(([k, x]) => `<span>${x.icon} ${m[k]}</span>`).join('');
       DG.ui.modal({
         title: '🔨 Build something',
-        html: `<div class="yd-picks">${rows}</div><p class="fine">You have 🪙${DG.state.coins}.</p>`,
+        html: `<div class="yd-stock">${stock}</div><div class="yd-picks">${rows}</div><p class="fine">Buy materials at Building Supplies in Dumpling Town. They deliver!</p>`,
         onOpen(el, close) {
           el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => {
             const k = b.dataset.b, d = BUILDS[k];
-            if (!DG.spend(d.price)) { DG.ui.toast('Not enough coins!'); return; }
+            if (!canBuild(d.need)) { DG.ui.toast('Not enough materials!'); return; }
+            for (const [mk, n] of Object.entries(d.need)) m[mk] -= n;
             DG.save(); refresh(); close(); DG.audio.play('click');
             startBuild(k);
           }));
@@ -388,6 +452,8 @@
       });
     }
 
+    /** Off home: walk up to the cottage door, then go inside. */
+    function goHome() { if (pet.ride || pet.building) return; walkTo(432, 478, () => { pet.flip = false; say('Home time!', 1); setTimeout(close, 450); }); }
     /* ---------- little things to do: pet, swing, mail, flowers ---------- */
     function heartBurst(x, y, n) { for (let i = 0; i < n; i++) hearts.push({ x: x + rand(-14, 14), y, vx: rand(-20, 20), vy: rand(-70, -45), t: 0 }); }
     function petPet() { // the same as tapping your dumpling at home
@@ -398,7 +464,8 @@
         lastPet = now; DG.addNeeds({ happiness: 3 }); p.care.pets = (p.care.pets || 0) + 1; DG.state.counters.pets = (DG.state.counters.pets || 0) + 1;
         if (DG.state.counters.pets >= 25 && DG.unlock) DG.unlock('bestBuds'); DG.save(); refresh();
       }
-      if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Again!', 'Squee!', 'Purr~']), 1.2);
+      if (DG.hasCoffee() && !pet.building) say('Mm. Yummy coffee ☕', 1.6);
+      else if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Again!', 'Squee!', 'Purr~']), 1.2);
     }
     function sitOnSwing() {
       walkTo(SWING.stand.x, SWING.stand.y, () => {
@@ -432,6 +499,7 @@
       const r = cv.getBoundingClientRect(), q = toYard(e.clientX - r.left, e.clientY - r.top);
       if (Math.abs(q.x - pet.x) < PET_SIZE * 0.6 && q.y < pet.y + 8 && q.y > pet.y - PET_SIZE * 1.3) return petPet();
       if (q.x > SWING.box[0] + 8 && q.x < SWING.box[2] - 8 && q.y > 262 && q.y < SWING.box[3] + 30) return pet.sit ? petPet() : sitOnSwing();
+      if (q.x > 390 && q.x < 484 && q.y > 255 && q.y < 390) return goHome(); // the cottage's front door
       if (q.x > MAILBOX.x0 && q.x < MAILBOX.x1 && q.y > MAILBOX.y0 && q.y < MAILBOX.y1) return checkMail();
       const pi = PLOTS.findIndex((pl) => inPoly(pl.c, q.x, q.y));
       if (pi >= 0) { const c = plotCentre(PLOTS[pi]), s = standFor(c.x, c.y, pet); return walkTo(s.x, s.y, () => { pet.flip = c.x < pet.x; tend('plot', pi); }); }
@@ -446,7 +514,7 @@
       if (fl) return sniff(fl);
       walkTo(q.x, q.y);
     });
-    wrap.querySelector('[data-a=home]').onclick = () => { DG.audio.play('click'); close(); };
+    wrap.querySelector('[data-a=home]').onclick = () => { DG.audio.play('click'); goHome(); };
     wrap.querySelector('[data-a=map]').onclick = () => { DG.audio.play('click'); close(); if (DG.TownMap) DG.TownMap.open(); };
     wrap.querySelector('[data-a=produce]').onclick = () => { DG.audio.play('click'); produceMenu(); };
     wrap.querySelector('[data-a=build]').onclick = () => { DG.audio.play('click'); buildMenu(); };
@@ -500,8 +568,8 @@
       });
     }
     /** Leaves and blossom swaying: each cut-out of foliage is redrawn in strips, the tops moving a little more than the bottoms. */
-    function drawLeaves() {
-      [['leaf_l', 0, 0, 560, 300, 0.0, 1.3], ['leaf_c', 500, 0, 860, 190, 1.7, 1.0], ['leaf_bl', 0, 470, 320, 197, 3.1, 1.1], ['leaf_br', 1750, 440, 250, 227, 4.4, 1.1]].forEach(([n, x, y, w, h, ph, amp]) => {
+    function drawLeaves(front) {
+      (front ? [['leaf_bl', 0, 470, 320, 197, 3.1, 1.1], ['leaf_br', 1750, 440, 250, 227, 4.4, 1.1]] : [['leaf_l', 0, 0, 560, 300, 0.0, 1.3], ['leaf_c', 500, 0, 860, 190, 1.7, 1.0]]).forEach(([n, x, y, w, h, ph, amp]) => {
         const im = img(n); if (!im) return;
         const iw = im.naturalWidth, ih = im.naturalHeight, N = 14;
         for (let i = 0; i < N; i++) {
@@ -520,37 +588,30 @@
       });
     }
     const drops = [];
+    const newDrop = (age) => { const vy = -rand(100, 128), vx = rand(-1, 1) * rand(3, 19), d = { x: 968 + rand(-1, 1), y: 237, vx, vy, t: 0, w: rand(0.6, 1.2), c: Math.random() < 0.35 };
+      if (age) { d.x += vx * age; d.y += vy * age + 117 * age * age; d.vy += 235 * age; } return d; };
     function drawFountain(dt) {
-      const bg = img('yard_bg');
-      // the painted splash at the top: its pixels flow upward and sway, so the jet no longer looks frozen
-      if (bg) masked('jet_mask', JET_BOX, (c) => {
-        const [x0, y0, x1, y1] = JET_BOX;
-        for (let y = y0; y < y1; y += 1) {
-          const k = (y - y0) / (y1 - y0), off = (Math.sin(y * 0.55 + T * 6) * 0.45 + Math.sin(y * 1.3 + T * 9.5) * 0.2) * (1 - k * 0.4);
-          c.drawImage(bg, x0 * 2, y * 2, (x1 - x0) * 2, 2, x0 + off, y, x1 - x0, 1.05);
-        }
-        for (let i = 0; i < 6; i++) { // highlights rising up the jet with the water, fading in and out so nothing ever jumps
-          const ph = (T * 0.9 + i / 6) % 1, yy = y1 - 6 - ph * (y1 - y0 - 10), xx = 968 + Math.sin(T * 3 + i * 2) * 3 * (1 - ph);
-          c.fillStyle = `rgba(255,255,255,${(0.45 * Math.sin(Math.PI * ph)).toFixed(3)})`; c.beginPath(); c.ellipse(xx, yy, 1.2, 2.6, 0, 0, TAU); c.fill();
-        }
-      });
-      // droplets thrown off the top, arcing out and falling into the top bowl
-      if (drops.length < 26 && Math.random() < dt * 40) { const side = Math.random() < 0.5 ? -1 : 1; drops.push({ x: F_JET.x + rand(-2, 2), y: F_JET.top + rand(-2, 3), vx: side * rand(8, 22), vy: rand(-24, -8), t: 0 }); }
-      ctx.fillStyle = 'rgba(240,252,255,0.95)';
-      for (let i = drops.length - 1; i >= 0; i--) {
-        const d = drops[i]; d.t += dt; d.vy += 90 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-        if (d.y > F_JET.base || d.t > 1.2) { drops.splice(i, 1); continue; }
-        ctx.beginPath(); ctx.arc(d.x, d.y, 0.85, 0, TAU); ctx.fill();
-      }
+      // the jet: a stream of water shooting up from the top bowl, spraying out and falling back in (every drop moves)
+      const NZ = { x: 968, y: 237 };
+      if (!drops.warm) { drops.warm = true; for (let i = 0; i < 70; i++) drops.push(newDrop(rand(0, 0.55))); }
+      for (let n = Math.round(dt * 130 + Math.random()); n > 0; n--) drops.push(newDrop(0));
       ctx.save(); ctx.lineCap = 'round';
-      // the jet: water shooting up from the top, then falling either side
-      const j = F_JET;
-      const jetPath = (side) => { ctx.beginPath(); ctx.moveTo(j.x, j.base); ctx.lineTo(j.x, j.top + 2); ctx.quadraticCurveTo(j.x + side * 7, j.top - 4, side < 0 ? j.left[0] : j.right[0], side < 0 ? j.left[1] : j.right[1]); };
-      [-1, 1].forEach((side) => {
-        jetPath(side); ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(200,238,255,0.35)'; ctx.stroke();
-        jetPath(side); ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.setLineDash([3, 4]); ctx.lineDashOffset = side * 0.3 - T * 34; ctx.stroke(); ctx.setLineDash([]);
-      });
-      ctx.fillStyle = `rgba(255,255,255,${0.6 + 0.3 * Math.sin(T * 9)})`; ctx.beginPath(); ctx.arc(j.x + Math.sin(T * 7) * 0.6, j.top + 1, 1.8, 0, TAU); ctx.fill();
+      // the rising column: a soft, slightly wobbling tapered stream
+      const wob = Math.sin(T * 9) * 0.6, top = NZ.y - 30 - Math.sin(T * 3.1) * 1.5;
+      const cg = ctx.createLinearGradient(0, NZ.y, 0, top); cg.addColorStop(0, 'rgba(200,238,255,0.75)'); cg.addColorStop(1, 'rgba(255,255,255,0.15)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.moveTo(NZ.x - 2.6, NZ.y); ctx.quadraticCurveTo(NZ.x - 1.6 + wob, (NZ.y + top) / 2, NZ.x - 0.6 + wob, top); ctx.lineTo(NZ.x + 0.6 + wob, top); ctx.quadraticCurveTo(NZ.x + 1.6 + wob, (NZ.y + top) / 2, NZ.x + 2.6, NZ.y); ctx.closePath(); ctx.fill();
+      // every drop is a short streak along the way it's moving
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i]; d.t += dt; d.vy += 235 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+        if ((d.vy > 0 && d.y > NZ.y + 1) || d.t > 1.6) { if (d.vy > 0 && Math.random() < 0.15) ripples.push({ x: d.x, y: NZ.y + 2, pool: 0, t: 0 }); drops.splice(i, 1); continue; }
+        const sp = Math.hypot(d.vx, d.vy), L = Math.min(4, 0.6 + sp * 0.025), a = d.vy < 0 ? 0.75 : 0.9;
+        ctx.strokeStyle = d.c ? `rgba(210,240,255,${a})` : `rgba(255,255,255,${a})`; ctx.lineWidth = d.w;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - (d.vx / sp) * L, d.y - (d.vy / sp) * L); ctx.stroke();
+      }
+      const gl = ctx.createRadialGradient(NZ.x, top + 2, 0, NZ.x, top + 2, 7); gl.addColorStop(0, `rgba(255,255,255,${(0.55 + 0.2 * Math.sin(T * 7)).toFixed(3)})`); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl; ctx.fillRect(NZ.x - 8, top - 6, 16, 16); // a little sparkle of spray at the top
+      ctx.restore();
+      ctx.save(); ctx.lineCap = 'round';
       // spilling over the bowls' rims
       [F_SPILL1, F_SPILL2].forEach((list, li) => list.forEach(([x, y0, y1], i) => {
         ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + (li ? (x - 969) * 0.04 : 0), y1);
@@ -663,22 +724,16 @@
         }
         else { const a = R.pts[i], b = R.pts[i + 1], u = k / R.durs[i]; pet.x = a.x + (b.x - a.x) * u; pet.y = a.y + (b.y - a.y) * u; pet.flip = b.x < a.x; if (R.bridge && i === 4 && !R.said) { R.said = true; say(pick(['Hello, fishies! 🐟', 'What a view!', 'Pretty lily pads~']), 1.8); }
           if (!R.bridge && i === 3 && !R.said) { R.said = true; say('Wheee!', 1.2); DG.audio.play('whoosh'); } }
-      } else if (pet.walking) {
-        const dx = pet.tx - pet.x, dy = pet.ty - pet.y, d = Math.hypot(dx, dy), sp = 150 * dt;
-        if (d <= sp) { pet.x = pet.tx; pet.y = pet.ty; pet.walking = false; const cb = pet.onArrive; pet.onArrive = null; if (cb) cb(); }
-        else {
-          const nx = pet.x + (dx / d) * sp, ny = pet.y + (dy / d) * sp;
-          if (Math.abs(dx) > 2) pet.flip = dx < 0;
-          if (free(nx, ny)) { pet.x = nx; pet.y = ny; pet.stuck = 0; }
-          else { // something's in the way: steer around it, trying directions a little either side of the target first
-            const base = Math.atan2(dy, dx); let moved = false;
-            for (const off of [0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2]) {
-              const a = base + off * (pet.turn || 1), tx = pet.x + Math.cos(a) * sp, ty = pet.y + Math.sin(a) * sp;
-              if (free(tx, ty)) { pet.x = tx; pet.y = ty; moved = true; if (Math.abs(off) >= 1) pet.turn = Math.sign(off) * (pet.turn || 1); break; }
-            }
-            pet.stuck = moved ? (pet.stuck || 0) + dt : 99;
-            if (pet.stuck > 6) { pet.walking = false; pet.onArrive = null; pet.stuck = 0; pet.turn = 1; } // truly can't get there
-          }
+      } else if (pet.walking) { // follow the route, one straight run at a time
+        let left = 150 * dt;
+        while (left > 0 && pet.walking) {
+          const dx = pet.tx - pet.x, dy = pet.ty - pet.y, d = Math.hypot(dx, dy);
+          if (d > 3) pet.flip = dx < -0.5 * Math.abs(dy) ? true : dx > 0.5 * Math.abs(dy) ? false : pet.flip; // only turn round for a clear sideways run
+          if (d <= left) {
+            pet.x = pet.tx; pet.y = pet.ty; left -= d; pet.path.shift();
+            if (pet.path.length) { pet.tx = pet.path[0].x; pet.ty = pet.path[0].y; }
+            else { pet.walking = false; const cb = pet.onArrive; pet.onArrive = null; if (cb) cb(); }
+          } else { pet.x += (dx / d) * left; pet.y += (dy / d) * left; left = 0; }
         }
       }
       if (pet.moodT > 0) pet.moodT -= dt; if (pet.sayT > 0) pet.sayT -= dt; if (pet.hop > 0) pet.hop = Math.max(0, pet.hop - dt * 2.5);
@@ -691,7 +746,7 @@
       ctx.translate(-camLeft() * S, oy); ctx.scale(S, S);
       ctx.imageSmoothingQuality = 'medium';
       const bg = img('yard_bg'); if (bg) ctx.drawImage(bg, 0, 0, AW, AH);
-      drawClouds(); drawBirds(dt); drawLeaves(); drawFountain(dt); drawPond(dt); drawSwing();
+      drawClouds(); drawBirds(dt); drawLeaves(false); drawLeaves(true); drawFountain(dt); drawPond(dt); drawSwing();
       // an empty mound of soil waiting for a fruit tree (the seedling mound, without the seedling)
       TREE_SPOTS.forEach((t, i) => { if (!yd.trees[i]) drawSprite('tree_mound', t.x, t.y + 14, TREE_SCALE * 0.75); });
       // everything that stands up, nearest the bottom drawn last
@@ -708,14 +763,20 @@
         things.push({ y: PLACED[k].sortY, draw: () => { const im = img('build_' + k); if (!im) return; const b = placedBox(k, im); ctx.save(); if (ghost) ctx.globalAlpha = Math.min(0.85, pet.building.t / 3.2); const d = PLACED[k].draw; if (d) ctx.drawImage(im, d[0], d[1], d[2], d[3]); else ctx.drawImage(im, b.x, b.y, b.w, b.h); ctx.restore(); if (!ghost) drawGrass(ctx, img, k, T); } });
       });
       if (built.slide) things.push({ y: SLIDE.y + 175, draw: () => { const im = img('build_slide'); if (im) ctx.drawImage(im, ...SLIDE_DRAW); drawGrass(ctx, img, 'slide', T); } });
-      if (!pet.sit) things.push({ y: pet.ride ? 1e6 : pet.y, pet: true });
+      // parts of the painting that stand up: when the dumpling is behind them they're drawn again, over it
+      [['occ_fountain', 872, 188, 1062, 338, 330], ['occ_mailbox', 612, 380, 700, 496, 492]].forEach(([n, x0, y0, x1, y1, base]) => {
+        things.push({ y: base, draw: () => { const im = img(n); if (im) ctx.drawImage(im, x0, y0, x1 - x0, y1 - y0); } });
+      });
+      const onBridge = pet.ride && pet.ride.bridge;
+      if (built.bridge) things.push({ y: PLACED.bridge.sortY + 1, draw: () => { const im = img('build_bridge_front'), b = placedBox('bridge', img('build_bridge')); if (im) ctx.drawImage(im, b.x, b.y, b.w, b.h); } });
+      if (!pet.sit) things.push({ y: onBridge ? PLACED.bridge.sortY + 0.5 : pet.ride ? 1e6 : pet.y, pet: true });
       things.sort((a, b) => a.y - b.y);
       for (const th of things) {
         if (!th.pet) { th.draw(); continue; }
         if (pet.building) drawHammer();
         const step = pet.walking ? Math.abs(Math.sin(T * 10)) * 5 : 0, hop = pet.hop > 0 ? Math.sin(pet.hop * Math.PI) * 18 : 0;
         if (!pet.ride) { ctx.fillStyle = 'rgba(40,70,20,0.22)'; ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, PET_SIZE * 0.46, PET_SIZE * 0.1, 0, 0, TAU); ctx.fill(); }
-        DG.draw.dumpling(ctx, { type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, t: T, x: pet.x, y: pet.y, size: PET_SIZE,
+        DG.draw.dumpling(ctx, { coffee: DG.hasCoffee() && !pet.building, type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, t: T, x: pet.x, y: pet.y, size: PET_SIZE,
           hop: step + hop, flip: pet.flip, shadow: false, mood: pet.ride ? 'joy' : pet.moodT > 0 ? pet.mood : 'happy', run: pet.walking ? T * 14 : null });
       }
       drawPetals(dt); drawHearts(dt);
@@ -746,6 +807,7 @@
       ctx.restore();
       raf = requestAnimationFrame(frame);
     }
+    DG.Yard._test = { walkTo, pet, crossBridge, toYard }; // for testing routes
     raf = requestAnimationFrame(frame);
 
     function close() {
@@ -755,5 +817,5 @@
     }
   }
 
-  DG.Yard = { open, CROPS, TREES, PRODUCE, BUILDS };
+  DG.Yard = { open, CROPS, TREES, PRODUCE, BUILDS, MATERIALS, materials, needText };
 })(window.DG);

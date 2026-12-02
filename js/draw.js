@@ -180,12 +180,48 @@
     if (OF && OF.hat) outfitHat(ctx, outfit, type, u, g);
     else if (OF && OF.acc) accessory(ctx, OF.acc, u, g, t, type);
     else if (o.accessory) accessory(ctx, o.accessory, u, g, t, type);
+    if (o.coffee) coffeeCup(ctx, u, col, ol, t, type);
     if ((o.stage || 0) >= 4) {
       for (let i = 0; i < 3; i++) {
         const a = t * 1.5 + i * 2.1;
         sparkle(ctx, Math.cos(a) * 1.25 * u, (g.mid - 0.2) * u + Math.sin(a * 1.3) * 0.6 * u, 0.08 * u * (0.6 + 0.4 * Math.sin(t * 4 + i)), '#ffd75a');
       }
     }
+    ctx.restore();
+  }
+
+  /** A little takeaway coffee with a lid, held at the dumpling's side (it turns with the dumpling). */
+  function coffeeCup(ctx, u, col, ol, t, type) {
+    const cx = (type === 'gyoza' ? 1.02 : 0.98) * u, by = (type === 'gyoza' ? -0.12 : -0.2) * u, h = 0.56 * u, wb = 0.13 * u, wt = 0.18 * u;
+    const line = '#6b4226', lw = Math.max(0.6, u * 0.045);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = line;
+    // cup
+    ctx.beginPath(); ctx.moveTo(cx - wb, by); ctx.lineTo(cx + wb, by); ctx.lineTo(cx + wt, by - h); ctx.lineTo(cx - wt, by - h); ctx.closePath();
+    const cg = ctx.createLinearGradient(cx - wt, 0, cx + wt, 0); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#e9e2d8');
+    ctx.fillStyle = cg; ctx.fill(); ctx.stroke();
+    // kraft sleeve with a little heart
+    const s0 = by - h * 0.28, s1 = by - h * 0.68, k0 = wb + (wt - wb) * 0.28, k1 = wb + (wt - wb) * 0.68;
+    ctx.beginPath(); ctx.moveTo(cx - k0, s0); ctx.lineTo(cx + k0, s0); ctx.lineTo(cx + k1, s1); ctx.lineTo(cx - k1, s1); ctx.closePath();
+    ctx.fillStyle = '#c98b52'; ctx.fill(); ctx.stroke();
+    const hy = (s0 + s1) / 2, hs = u * 0.05; ctx.fillStyle = '#fff3e0';
+    ctx.beginPath(); ctx.moveTo(cx, hy + hs); ctx.bezierCurveTo(cx - hs * 1.6, hy - hs * 0.2, cx - hs * 0.7, hy - hs * 1.4, cx, hy - hs * 0.5); ctx.bezierCurveTo(cx + hs * 0.7, hy - hs * 1.4, cx + hs * 1.6, hy - hs * 0.2, cx, hy + hs); ctx.fill();
+    // lid: a rim and a little domed top with a sip hole
+    const ly = by - h;
+    roundRect(ctx, cx - wt * 1.12, ly - u * 0.07, wt * 2.24, u * 0.09, u * 0.04); ctx.fillStyle = '#5b3a24'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - wt * 0.9, ly - u * 0.07); ctx.quadraticCurveTo(cx, ly - u * 0.2, cx + wt * 0.9, ly - u * 0.07); ctx.closePath();
+    ctx.fillStyle = '#7a5034'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2e1a0e'; ctx.beginPath(); ctx.ellipse(cx + wt * 0.35, ly - u * 0.12, u * 0.035, u * 0.018, 0, 0, TAU); ctx.fill();
+    // steam
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = lw * 1.1; ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const ph = (t * 0.7 + i * 0.5) % 1, sx = cx + (i ? 0.06 : -0.06) * u, sy = ly - u * 0.2 - ph * u * 0.25;
+      ctx.globalAlpha = Math.sin(Math.PI * ph) * 0.8;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(sx + u * 0.06, sy - u * 0.06, sx - u * 0.06, sy - u * 0.12, sx, sy - u * 0.18); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // the little paw holding it
+    ctx.lineWidth = lw; ctx.strokeStyle = ol;
+    ctx.beginPath(); ctx.ellipse(cx - wt * 0.75, by - h * 0.45, u * 0.13, u * 0.1, -0.3, 0, TAU); ctx.fillStyle = col.base; ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
@@ -935,7 +971,7 @@
     'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
   const A2F = {};
   if (typeof Image !== 'undefined') A2N.forEach((n) => {
-    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=6`; A2[n] = im;
+    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=8`; A2[n] = im;
   });
   DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
   // where each piece sits in the picture: [centre x, bottom y, width, height squash]

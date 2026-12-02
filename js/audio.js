@@ -63,6 +63,7 @@
     cheer() { noise(0.9, 0.12, 2600); noise(0.6, 0.08, 1500, 0.15); },
     fanfare() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.15, null, i * 0.11)); },
     levelup() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'triangle', 0.16, null, i * 0.12)); tone(1568, 0.6, 'sine', 0.1, null, 0.6); },
+    xylo() { [1046, 1318, 1568, 2093, 1568, 2093, 2637].forEach((f, i) => { tone(f, 0.45, 'sine', 0.2, null, i * 0.11); tone(f * 4, 0.07, 'sine', 0.05, null, i * 0.11); }); }, // happy xylophone run
     sad() { [392, 349, 311].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, null, i * 0.18)); },
     thud() { tone(120, 0.25, 'sine', 0.35, 60); noise(0.2, 0.2, 300); },
     drum() { tone(160, 0.18, 'sine', 0.4, 70); noise(0.08, 0.2, 900); },

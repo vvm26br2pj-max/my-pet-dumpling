@@ -654,6 +654,7 @@
           <g id="tm-cables" fill="none" stroke="#4b5563" stroke-width="1.6" stroke-linecap="round"></g>
           <g id="tm-cars"></g><g id="tm-smoke"></g><g id="tm-butterflies"></g>
         </svg>
+        <button class="tm-spot" data-go="town" aria-label="Go to Dumpling Town" style="left:calc(270 / 941 * 100%);top:calc(770 / 1672 * 100%);width:calc(500 / 941 * 100%);height:calc(300 / 1672 * 100%)"></button>
         <button class="tm-spot" data-go="yard" aria-label="Go to My Yard" style="left:calc(60 / 941 * 100%);top:calc(1080 / 1672 * 100%);width:calc(330 / 941 * 100%);height:calc(300 / 1672 * 100%)"></button>
         <button class="tm-x" aria-label="Close the map"></button>
       </div></div>`;
@@ -671,6 +672,7 @@
       close = null;
     };
     stage.querySelector('.tm-x').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); };
+    stage.querySelector('[data-go=town]').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); if (DG.Town) DG.Town.open(); };
     stage.querySelector('[data-go=yard]').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); if (DG.Yard) DG.Yard.open(); };
     wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
     document.addEventListener('keydown', onKey);
