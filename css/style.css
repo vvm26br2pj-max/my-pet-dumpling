@@ -2413,3 +2413,8 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .rotate-card b { font-size: 1.6em; }
 .rotate-card span { font-size: 1.05em; opacity: 0.8; }
 @keyframes rotNudge { 0%, 55%, 100% { transform: rotate(0deg); } 70%, 85% { transform: rotate(-90deg); } }
+
+/* upright iPad: a slimmer stats panel (four needs in one row) so the house gets more height */
+html.tablet #screen-home .hud .needs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px; margin-top: 8px; }
+html.tablet #screen-home .hud .need { padding: 6px 8px 7px; }
+html.tablet #screen-home .hud .need-lbl { display: none; }
