@@ -224,7 +224,7 @@
       </header>
       <div class="room-wrap">
         <canvas id="room-canvas" aria-label="Your dumpling's home. Tap your dumpling to pet it."></canvas>
-        <button class="walk-btn" id="h-walk" hidden aria-label="Go for a walk" title="Go for a walk"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/r2_walk_icon.webp']) || 'img/r2_walk_icon.webp?v=1'}" alt=""></button>
+        <button class="walk-btn" id="h-walk" hidden aria-label="Open the map" title="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/r2_walk_icon.webp']) || 'img/r2_walk_icon.webp?v=1'}" alt=""></button>
         <nav class="actions dock glass labelled" aria-label="Actions">
           <button class="act big train" data-a="train" title="Training" aria-label="Training"><span>🏋️</span><em class="act-lbl">Train</em></button>
           <button class="act big arena" data-a="arena" id="h-arena" title="Arena" aria-label="Arena"><span>🏟️</span><em class="act-lbl">Arena</em></button>
@@ -244,13 +244,7 @@
     const tb = root.querySelector('#h-trophy'); if (tb) tb.onclick = () => { DG.audio.play('click'); DG.Menus.trophies(); };
     root.querySelector('#h-pic-btn').onclick = () => { DG.audio.play('click'); DG.Menus.stats(); };
     root.querySelector('#h-walk').onclick = () => askWalk();
-    askWalk = () => {
-      DG.audio.play('click');
-      DG.ui.modal({
-        title: '🚪 Go for a walk?', html: `<p>Do you want to take <b>${pname()}</b> on a walk to the park?</p>`,
-        buttons: [{ label: 'Not now', cls: 'ghost' }, { label: '🌳 Let\'s go!', cls: 'primary', onClick: () => setTimeout(goWalk, 200) }],
-      });
-    };
+    askWalk = () => { DG.audio.play('click'); DG.TownMap.open(); }; // the door (and the door icon) opens the Dumpling Town map
     root.querySelectorAll('#h-needs .need').forEach((el) => {
       const show = () => { DG.audio.play('pop'); DG.ui.toast(NEED_TIPS[el.dataset.k](pname())); };
       el.onclick = show; el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
@@ -328,7 +322,7 @@
     else if (a === 'shop') DG.Menus.shop();
     else if (a === 'closet') DG.Menus.closet();
     else if (a === 'decorate') DG.Menus.decorate();
-    else if (a === 'walk') goWalk();
+    else if (a === 'walk') DG.TownMap.open();
     else if (a === 'stats') DG.Menus.stats();
     else if (a === 'trophies') DG.Menus.trophies();
   }
@@ -801,27 +795,6 @@
       DG.draw.toy(ctx, 'kite', 0, 50, 1.15, { t: k.t });
       ctx.restore();
     }
-  }
-
-  /* ---------- Walk ---------- */
-  function goWalk() {
-    const p = DG.pet();
-    if (busy || play) { DG.ui.toast('One thing at a time! 🥟'); return; }
-    if (p.needs.energy < 15) { wakeIfAsleep(); say('Too tired...'); DG.ui.toast(`${pname()} is too tired for a walk. Let it rest first!`); return; }
-    wakeIfAsleep();
-    busy = true; say(pick(['Walkies!', 'Adventure time!', 'Outside!!']), 1.2); P.hopV = 380; DG.audio.play('squeak');
-    if (R.attic) { setTimeout(() => { busy = false; DG.Walk.open(); }, 650); return; } // the attic has no door: straight out to the park
-    const door = R.door, dx = door.x + door.w / 2;
-    P.flip = dx < P.x;
-    // squeeze along the back wall, behind the bathtub, to the door in the corner
-    walkTo({ x: Math.max(dx, R.tub.x + R.tub.w + 40), y: 338 }, () => walkTo({ x: dx, y: 338 }, () => {
-      doorTarget = 1; DG.audio.play('whoosh');
-      setTimeout(() => {
-        busy = false; doorTarget = 0;
-        DG.Walk.open();
-        P.x = R.spots.home.x; P.y = R.spots.home.y; P.flip = false;
-      }, 550);
-    }));
   }
 
   /* ---------- Bath ---------- */

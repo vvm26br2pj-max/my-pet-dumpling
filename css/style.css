@@ -2348,3 +2348,56 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .tb-spot.locked { background: rgba(245, 235, 222, 0.62); display: flex; align-items: flex-start; justify-content: center; padding-top: 24%; cursor: default; }
 .tb-spot.locked span { padding: 4px 12px; border-radius: 999px; background: #fff8ec; color: #6b3f1c; font-weight: 800; font-size: clamp(0.72em, 3.2vw, 0.95em); box-shadow: 0 2px 0 #e3c194; }
 .tb-x { position: absolute; border: none; padding: 0; background: transparent; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* the animated waterfall laid exactly over the one in the Training Grounds painting (859 x 1832 picture px) */
+.tg2-wf { position: absolute; left: calc(708 / 859 * 100%); top: calc(270 / 1832 * 100%); width: calc(114 / 859 * 100%); height: calc(214 / 1832 * 100%); pointer-events: none; }
+
+/* ---------- Dumpling Town map: a pop-up over the game (picture 941 x 1672) ---------- */
+.tm-wrap { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(40, 30, 20, 0.28);
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); animation: tmIn 0.22s ease-out; }
+.tm-wrap.out { opacity: 0; transition: opacity 0.2s; }
+@keyframes tmIn { from { opacity: 0; } to { opacity: 1; } }
+.tm-stage { position: relative; aspect-ratio: 921 / 1123; height: min(100%, calc((100vw - 16px) * 1123 / 921)); max-width: 100%;
+  filter: drop-shadow(0 10px 24px rgba(40, 30, 20, 0.35)); animation: tmPop 0.28s cubic-bezier(0.2, 1.3, 0.4, 1); }
+/* the full picture, positioned so its card (x 10-931, y 297-1420 of 941 x 1672) fills the stage */
+.tm-inner { position: absolute; left: calc(-10 / 921 * 100%); top: calc(-297 / 1123 * 100%); width: calc(941 / 921 * 100%); height: calc(1672 / 1123 * 100%); }
+@keyframes tmPop { from { transform: scale(0.92); } to { transform: scale(1); } }
+.tm-map, .tm-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tm-map { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.tm-fx { pointer-events: none; overflow: visible; }
+.tm-x { position: absolute; left: calc(828 / 941 * 100%); top: calc(406 / 1672 * 100%); width: calc(80 / 941 * 100%); aspect-ratio: 1; border: none; padding: 0;
+  border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tm-x:active { background: rgba(0, 0, 0, 0.08); }
+
+/* ---------- My Yard: a full-screen garden you walk around ---------- */
+.yd-wrap { position: fixed; inset: 0; z-index: 280; background: #5aa83c; animation: tmIn 0.22s ease-out; touch-action: none; overflow: hidden; }
+.yd-wrap.out { opacity: 0; transition: opacity 0.2s; }
+.yd-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+.yd-top { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: max(10px, env(safe-area-inset-top)) 10px 0; pointer-events: none; }
+.yd-btn { pointer-events: auto; border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 800; font-size: 0.95em; color: #5a3a22;
+  background: rgba(255, 250, 240, 0.95); box-shadow: 0 3px 0 rgba(120, 80, 40, 0.3); cursor: pointer; }
+.yd-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120, 80, 40, 0.3); }
+.yd-coins { margin-left: auto; pointer-events: auto; border-radius: 999px; padding: 7px 14px; font-weight: 800; color: #5a3a22; background: rgba(255, 250, 240, 0.95); box-shadow: 0 3px 0 rgba(120, 80, 40, 0.3); }
+.yd-picks { display: flex; flex-direction: column; gap: 8px; }
+.yd-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 2px solid #ecd3ad; border-radius: 16px; background: #fffaf2; font: inherit; color: #4a2c1a; cursor: pointer; text-align: left; }
+.yd-pick:disabled { opacity: 0.5; cursor: default; }
+.yd-pick:not(:disabled):active { transform: scale(0.98); }
+.yd-pick img { height: 46px; width: auto; flex: none; }
+.yd-pick.tree img { height: 64px; }
+.yd-pick-t { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+.yd-pick-t small { color: #7a5a40; }
+.yd-price { flex: none; font-weight: 800; color: #b06a00; }
+/* the map's My Yard spot (in the picture's 941 x 1672 pixels) */
+.tm-spot { position: absolute; border: 0; padding: 0; background: transparent; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tm-spot:active { background: rgba(255, 255, 255, 0.2); }
+.yd-dock { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 14px; pointer-events: none; }
+.yd-ic { pointer-events: auto; position: relative; width: 66px; height: 66px; padding: 8px; border: 0; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(circle at 50% 35%, #fffaf0, #f5e3c4); box-shadow: 0 4px 0 #d6b07a, 0 6px 14px rgba(60, 40, 10, 0.25); transition: transform 0.12s; }
+.yd-ic img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.yd-ic:active { transform: translateY(3px); box-shadow: 0 1px 0 #d6b07a, 0 3px 8px rgba(60, 40, 10, 0.25); }
+.yd-badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #e8473c; color: #fff; font-weight: 800; font-size: 0.8em; line-height: 22px; box-shadow: 0 2px 0 #a8241c; }
+.yd-badge[hidden] { display: none; }
+.yd-prod { cursor: default; }
+.yd-prod img { height: 48px; }
+.yd-acts { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.yd-soon { width: 64px; text-align: center; font-size: 2em; flex: none; }

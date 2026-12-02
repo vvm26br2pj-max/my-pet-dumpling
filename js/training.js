@@ -269,8 +269,8 @@
   const TUG = {};
   function tugLoad() {
     if (TUG.arena || typeof Image === 'undefined') return;
-    [['arena', 'tug_arena.webp'], ['fence', 'tug_fence.webp'], ['meter', 'tug_meter.webp'], ['needle', 'tug_needle.webp']].forEach(([k, f]) => {
-      const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=1`; TUG[k] = im;
+    [['arena', 'tug_arena.webp?v=4'], ['fence', 'tug_fence.webp?v=3'], ['clouds', 'tug_clouds.webp?v=1'], ['meter', 'tug_meter.webp'], ['needle', 'tug_needle.webp']].forEach(([k, f]) => {
+      const im = new Image(); const [fn, q] = f.split('?'); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/${fn}`]) || `img/${fn}?${q || 'v=1'}`; TUG[k] = im;
     });
   }
 
@@ -621,9 +621,9 @@
       create(d) {
         const JUMP = 0.62, SLIDE = 0.7, DUR = 35;
         const KIND = Object.assign({ rival: 'dodge', chop: 'jump', puddle: 'jump', bowl: 'jump', spoon: 'slide', lantern: 'slide', noodles: 'slide', teapot: 'dodge', steamer: 'dodge', bottle: 'dodge', roller: 'dodge' }, HRO_KIND);
-        const POOL = PT && HR_SPRITES ? { // phones: the painted obstacles on the boardwalk
-          jump: d === 0 ? ['bar', 'bar', 'bundle'] : ['bar', 'bundle', 'xbamboo'],
-          slide: d === 0 ? ['gchop', 'gnoren', 'groof'] : ['gchop', 'gblind', 'grope', 'gnoren', 'groof'],
+        const POOL = PT && HR_SPRITES ? { // phones: the drawn kitchen hurdles to jump and slide under, and your painted brick walls to go around
+          jump: ['chop', 'puddle', 'bowl'],
+          slide: ['spoon', 'lantern', 'noodles'],
           dodge: ['wall'],
         } : PT ? { // phones: the drawn kitchen obstacles, every kind from the start
           jump: ['chop', 'puddle', 'bowl'],
@@ -655,7 +655,7 @@
             g.spawnT = base * 1.15;
           } else {
             const lane = Math.random() < 0.65 ? here : other;
-            if (Math.random() < 0.16) add('rival', lane, { hops: d === 0 ? [0.62] : [0.8, 0.52], kind: pick(['bao', 'gyoza', 'soup']), hopT: -9 }); // a rival dumpling hopping between lanes
+            if (Math.random() < 0.34) add('rival', lane, { hops: d === 0 ? [0.62] : [0.8, 0.52], kind: pick(['bao', 'gyoza', 'soup']), hopT: -9 }); // a rival dumpling hopping between lanes
             else add(pick(POOL[pick(['dodge', 'dodge', 'jump', 'slide'])]), lane);
             if (Math.random() < 0.3) fly(pick([0, 1, 2].filter((l) => l !== lane)), 1, d > 0 && Math.random() < 0.25);
           }
@@ -1192,14 +1192,14 @@
 
     /* ---------- 3. Tug o' Dumpling: strength (tug of war in the arena) ---------- */
     ricesack: { // (the id stays 'ricesack' so saved progress, the strength stat and the music carry over)
-      name: "Tug o' Dumpling", stat: 'strength', icon: '🪢', duration: 35, strokes: true, ownCount: true,
+      name: "Tug o' Dumpling", stat: 'strength', icon: '🪢', duration: 35, noTimer: true, strokes: true, ownCount: true,
       desc: 'A tug of war in the arena! Pull with long, steady swipes, yank when you have the momentum, and dig your heels in when they do.',
-      how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Pull the ribbon all the way past the <b>second line</b> on your side to win a round. On a keyboard: <b>←</b> pull, <b>Space</b> yank, <b>↓</b> dig in.',
+      how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Keep pulling until <b>you</b> are back over the red <b>finish line</b>, dragging your rival with you, to win. If they drag you all the way back over their blue finish line, they win. No time limit! On a keyboard: <b>←</b> pull, <b>Space</b> yank, <b>↓</b> dig in.',
       keys: { ArrowLeft: 'pull', KeyA: 'pull', Space: 'yank', ArrowUp: 'yank', KeyW: 'yank', ArrowDown: 'dig', KeyS: 'dig' },
       gestures: {},
       create(d) {
         tugLoad();
-        const AW = 2000, AH = 667, PX0 = 832, OX0 = 1168, RX0 = 1000, FEET = 528, SIZE = 98, WIN = 635; // win: the ribbon reaches the second dashed line on your side (x≈365)
+        const AW = 2000, AH = 667, PX0 = 832, OX0 = 1168, RX0 = 1000, FEET = 528, SIZE = 98, WIN = 777; // win: you back over the red finish line (x≈55); lose: they back over the blue one (x≈1945)
         const K = [0.13, 0.115, 0.1][d], OPP = [24, 31, 38][d], YANK = [42, 38, 34][d];
         const kinds = ['bao', 'gyoza', 'soup'], mine = DG.pet().type, rival = pick(kinds.filter((k) => k !== mine)) || 'gyoza';
         const g = { t: 0, off: 0, offS: 0, mom: 0, kind: 'neutral', phaseT: 2.4, next: Math.random() < 0.6 ? 'yours' : 'theirs', warn: null,
@@ -1263,9 +1263,9 @@
           ['digT', 'slipT', 'yankT', 'cheerT'].forEach((k) => { if (g[k] > 0) g[k] -= dt; });
           g.crowd.forEach((c) => { if (c.hype > 0) c.hype -= dt; });
           g.effort *= Math.max(0, 1 - dt * 3);
-          if (g.roundT > 0) { // a round just ended: everyone celebrates, then back to the middle
+          if (g.roundWon != null) { // someone crossed their finish line: everyone celebrates, then the results (nothing else moves)
             g.roundT -= dt;
-            if (g.roundT <= 0) { g.off = 0; g.kind = 'neutral'; g.phaseT = 1.6; g.roundWon = null; }
+            if (g.roundT <= 0) g.crossed = true;
           } else {
             // momentum swings back and forth, with a moment's warning before each swing
             g.phaseT -= dt;
@@ -1285,21 +1285,22 @@
             // the rival pulls all the time: hard on their momentum, hardly at all on yours, barely when you dig in
             let f = OPP * Math.max(0.35, 1 - g.mom * 1.3);
             if (g.digT > 0 && g.mom < -0.3) f *= 0.2;
-            g.off += f * dt; g.oppEffort = Math.max(0, -g.mom);
+            g.off += f * dt; g.oppEffort = Math.max(0, -g.mom); g.best = Math.max(g.best || 0, -g.off);
             if (g.off <= -WIN || g.off >= WIN) {
               const won = g.off <= -WIN; g.roundWon = won; g.roundT = 1.8;
               g.off = Math.max(-WIN, Math.min(WIN, g.off));
-              if (won) { g.wins++; g.score += 100; sfx('fanfare'); pop('You win the round! 🎉', '#e0453a', W / 2, H * 0.32); hype(2.4); for (let i = 0; i < 4; i++) DG.draw.confetti(parts, W * (0.2 + i * 0.2), H * 0.35, 18); }
-              else { g.losses++; sfx('bad'); pop('They win this round!', '#2f7be0', W / 2, H * 0.32); }
+              if (won) { g.wins++; g.score += 100; sfx('fanfare'); pop('You win! 🎉', '#e0453a', W / 2, H * 0.32); hype(3); for (let i = 0; i < 4; i++) DG.draw.confetti(parts, W * (0.2 + i * 0.2), H * 0.35, 18); }
+              else { g.losses++; sfx('bad'); pop('They pulled you over!', '#2f7be0', W / 2, H * 0.32); }
             }
           }
           const target = g.kind === 'yours' ? 1 : g.kind === 'theirs' ? -1 : 0;
           g.mom += (target - g.mom) * Math.min(1, dt * 3.5);
           g.offS += (g.off - g.offS) * Math.min(1, dt * (g.roundT > 0 && g.roundT < 0.6 ? 4 : 10));
         };
-        g.perf = () => clamp((g.wins + Math.max(0, -g.off) / WIN * 0.6 - g.losses * 0.3) / [1.3, 1.6, 1.9][d], 0, 1);
-        g.hud = () => `Rounds <b>${g.wins}</b>–<b>${g.losses}</b>`;
-        g.summary = () => `${g.wins} rounds won · ${g.losses} lost · ${g.yanks} big yanks · ${g.digs} times you dug in`;
+        // a win scores well, a quick win scores best; a loss still counts how far you got
+        g.perf = () => (g.wins ? clamp(0.75 + 0.25 * clamp(([50, 60, 70][d] - g.t) / 30, 0, 1), 0, 1) : clamp((0.6 * (g.best || 0)) / WIN, 0, 0.6));
+        g.hud = () => `Score <b>${g.score}</b>`;
+        g.summary = () => (g.wins ? `You pulled them all the way in ${Math.round(g.t)} seconds` : `They pulled you over. You got ${Math.round(((g.best || 0) / WIN) * 100)}% of the way`) + ` · ${g.yanks} big yanks · ${g.digs} times you dug in`;
 
         /* ---- the camera: a wide shot of the whole arena, then during 3-2-1 it zooms in on your dumpling and follows it ---- */
         function cam() {
@@ -1312,18 +1313,51 @@
           const half = W / (2 * s); cx = Math.max(half, Math.min(AW - half, cx));
           return { s, cx, cy: AH / 2 };
         }
+        /* The waterfall: its edges traced from your painting (left edge flaring out as it drops, right edge down the cliff,
+           the lip arching under the pagoda). Every streak follows the water's own curve and speeds up as it falls. */
+        const WF_L = [[1513, 157], [1508, 177], [1503, 198], [1501, 218], [1501, 229]];
+        const WF_R = [[1575, 151], [1570, 162], [1563, 178], [1558, 198], [1556, 218], [1555, 229]];
+        const edgeAt = (E, t) => { const f = t * (E.length - 1), i = Math.min(E.length - 2, Math.floor(f)), k = f - i; return [E[i][0] + (E[i + 1][0] - E[i][0]) * k, E[i][1] + (E[i + 1][1] - E[i][1]) * k]; };
+        const fallAt = (u, t) => { t = Math.max(0, Math.min(1, t || 0)); const l = edgeAt(WF_L, t), r = edgeAt(WF_R, t), bulge = 3.5 * 4 * u * (1 - u) * Math.max(0, 1 - t * 4); return [l[0] + (r[0] - l[0]) * u, l[1] + (r[1] - l[1]) * u - bulge]; };
         function drawWaterfall() {
-          ctx.save();
-          ctx.beginPath(); [[1510, 152], [1540, 147], [1570, 150], [1567, 175], [1562, 200], [1560, 222], [1553, 236], [1520, 238], [1500, 232], [1501, 205], [1504, 180], [1508, 162]]
-            .forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
-          ctx.lineCap = 'round';
-          for (let j = 0; j < 16; j++) for (let k = 0; k < 2; k++) {
-            const u = (j + 0.5) / 16, y = 150 + ((T * 70 + k * 45 + j * 13.7) % 90), x = 1506 + u * 58 - (y - 150) * 0.06 * (1 - u);
-            ctx.strokeStyle = j % 3 === 0 ? 'rgba(210,240,255,0.55)' : 'rgba(255,255,255,0.6)'; ctx.lineWidth = j % 2 ? 1.6 : 1.1;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 0.5, y + 12); ctx.stroke();
+          ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          const N = 26;
+          for (let i = 0; i < N; i++) {
+            const u = (i + 0.5) / N + Math.sin(i * 12.9) * 0.012, sp = 0.95 + ((i * 7) % 5) * 0.08;
+            ctx.lineWidth = 0.55 + ((i * 5) % 3) * 0.4;
+            const col = i % 4 === 1 ? '200,236,255' : '255,255,255';
+            for (let k = 0; k < 2; k++) {
+              const ph = (((T * sp + i * 0.37 + k * 0.5) % 1) + 1) % 1, t0 = Math.pow(ph, 1.35), t1 = Math.min(1, t0 + 0.1 + 0.12 * t0);
+              const a = 0.75 * Math.min(1, t0 / 0.06) * Math.min(1, (1 - t0) / 0.1);
+              if (a <= 0) continue;
+              ctx.strokeStyle = `rgba(${col},${a.toFixed(3)})`; ctx.beginPath();
+              for (let j = 0; j <= 5; j++) { const p = fallAt(u, t0 + ((t1 - t0) * j) / 5); if (j) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+              ctx.stroke();
+            }
+          }
+          // bright foam rolling over the lip
+          ctx.lineWidth = 1.2;
+          for (let j = 0; j < 7; j++) {
+            const u0 = j / 7 + 0.02, u1 = Math.min(0.98, u0 + 0.11), a = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(T * 3.3 + j * 1.9));
+            ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`; ctx.beginPath();
+            for (let m = 0; m <= 4; m++) { const p = fallAt(u0 + ((u1 - u0) * m) / 4, 0.015 + 0.01 * Math.sin(T * 2 + j + m)); if (m) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+            ctx.stroke();
           }
           ctx.restore();
-          for (let i = 0; i < 6; i++) { const k = (T * 0.5 + i / 6) % 1; ctx.fillStyle = `rgba(240,250,255,${0.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(1512 + i * 8 + Math.sin(T + i) * 3, 238 - k * 10, 7 + k * 6, 3.5 + k * 3, 0, 0, TAU); ctx.fill(); }
+          // mist puffing up where the water lands
+          for (let i = 0; i < 7; i++) {
+            const k = (T * 0.45 + i / 7) % 1, x = 1504 + i * 8 + Math.sin(T * 0.8 + i) * 3, y = 232 - k * 9, r = 5 + k * 7;
+            const mg = ctx.createRadialGradient(x, y, 0, x, y, r); mg.addColorStop(0, `rgba(255,255,255,${(0.55 * (1 - k)).toFixed(3)})`); mg.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = mg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+          }
+        }
+        /** The clouds drift very slowly, each group on its own (they were lifted off the painting onto their own layer). */
+        function drawClouds() {
+          if (!(TUG.clouds && TUG.clouds.complete && TUG.clouds.naturalWidth)) return;
+          [[350, 581], [581, 963], [963, 1258], [1258, 1497]].forEach(([a, b], i) => {
+            const dx = Math.sin(T * 0.1 + i * 1.7) * 4 + Math.sin(T * 0.043 + i) * 2.5;
+            ctx.drawImage(TUG.clouds, a * 2, 0, (b - a) * 2, 246, a + dx, 0, b - a, 123);
+          });
         }
         function drawCrowd() {
           g.crowd.forEach((c) => {
@@ -1348,15 +1382,6 @@
           for (let i = 1; i < n; i++) { const p = at(i / n); ctx.beginPath(); ctx.moveTo(p.x - 2.5, p.y + 3.5); ctx.lineTo(p.x + 2.5, p.y - 3.5); ctx.stroke(); }
           return at(0.5);
         }
-        function ribbon(p) {
-          const sw = Math.sin(T * 5) * 0.12;
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sw);
-          ctx.fillStyle = '#e0313a'; ctx.strokeStyle = '#8f1d17'; ctx.lineWidth = 1.5;
-          [[-1], [1]].forEach(([s]) => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * 15, -9); ctx.lineTo(s * 15, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-          [[-5, 1], [5, -1]].forEach(([x, k]) => { ctx.beginPath(); ctx.moveTo(x * 0.4, 3); ctx.lineTo(x, 24); ctx.lineTo(x + k * 5, 20); ctx.lineTo(x * 0.4 + k * 3, 3); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-          ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
-          ctx.restore();
-        }
         function drawTug() {
           const px = PX0 + g.offS, ox = OX0 + g.offS, dg = g.digT > 0;
           const lean = -(0.3 + 0.16 * g.effort + (dg ? 0.14 : 0) - (g.slipT > 0 ? 0.35 : 0)), oLean = 0.3 + 0.2 * g.oppEffort - (g.roundWon === true ? 0.4 : 0);
@@ -1369,8 +1394,7 @@
             mood: won ? 'joy' : lost ? 'sad' : g.slipT > 0 ? 'surprised' : g.cheerT > 0 ? 'cheer' : 'grumpy' }));
           DG.draw.dumpling(ctx, { type: g.rivalType, x: ox, y: FEET, size: SIZE, rot: oLean, t: T, flip: true,
             mood: lost ? 'joy' : won ? 'surprised' : g.mom < -0.3 ? 'cheer' : 'grumpy' });
-          const mid = rope(h1, h2, 14 - 8 * Math.max(g.effort, g.oppEffort));
-          ribbon(mid);
+          rope(h1, h2, 14 - 8 * Math.max(g.effort, g.oppEffort));
           if (dg) for (let i = 0; i < 2; i++) { ctx.fillStyle = 'rgba(201,154,99,0.5)'; ctx.beginPath(); ctx.ellipse(px - 30 + i * 50, FEET + 2, 14, 5, 0, 0, TAU); ctx.fill(); }
         }
         g.draw = () => {
@@ -1381,7 +1405,13 @@
           if (bot < H) { const gg = ctx.createLinearGradient(0, bot - 2, 0, H); gg.addColorStop(0, '#25690a'); gg.addColorStop(1, '#173f06'); ctx.fillStyle = gg; ctx.fillRect(0, bot - 2, W, H - bot + 2); }
           ctx.save();
           ctx.translate(W / 2, H / 2); ctx.scale(c.s, c.s); ctx.translate(-c.cx, -c.cy);
-          if (TUG.arena.complete && TUG.arena.naturalWidth) ctx.drawImage(TUG.arena, 0, 0, AW, AH);
+          // 'medium' scaling: 'high' halved the frame rate, and the arena picture is detailed enough not to need it
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+          if (TUG.arena.complete && TUG.arena.naturalWidth) { // only the part of the picture that's on screen
+            const k = TUG.arena.naturalWidth / AW, vx0 = Math.max(0, c.cx - W / 2 / c.s - 2), vx1 = Math.min(AW, c.cx + W / 2 / c.s + 2), vy0 = Math.max(0, c.cy - H / 2 / c.s - 2), vy1 = Math.min(AH, c.cy + H / 2 / c.s + 2);
+            ctx.drawImage(TUG.arena, vx0 * k, vy0 * k, (vx1 - vx0) * k, (vy1 - vy0) * k, vx0, vy0, vx1 - vx0, vy1 - vy0);
+          }
+          drawClouds();
           drawWaterfall();
           drawCrowd();
           if (TUG.fence.complete && TUG.fence.naturalWidth) ctx.drawImage(TUG.fence, 0, 262, AW, 94);
@@ -1432,9 +1462,9 @@
             ctx.fillStyle = 'rgba(255,250,240,0.9)'; DG.roundRect(ctx, bx - 6, by - 5, bw + 12, 18, 9); ctx.fill();
             ctx.fillStyle = '#e0453a'; ctx.fillRect(bx, by, 4, 8); ctx.fillStyle = '#2f7be0'; ctx.fillRect(bx + bw - 4, by, 4, 8);
             ctx.fillStyle = 'rgba(120,90,60,0.35)'; ctx.fillRect(bx + bw / 2 - 1, by, 2, 8);
-            [-1, 1].forEach((sd) => ctx.fillRect(bx + bw / 2 + sd * (340 / WIN) * (bw / 2) - 1, by + 2, 2, 4)); // the first dashed lines
+            [340, 641].forEach((dl) => [-1, 1].forEach((sd) => ctx.fillRect(bx + bw / 2 + sd * (dl / WIN) * (bw / 2) - 1, by + 2, 2, 4))); // the dashed lines
             const rx = bx + bw / 2 + (g.offS / WIN) * (bw / 2);
-            ctx.fillStyle = '#e0313a'; ctx.beginPath(); ctx.arc(rx, by + 4, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = '#8f1d17'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#e0453a'; ctx.beginPath(); ctx.arc(rx, by + 4, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = '#8f1d17'; ctx.lineWidth = 1.5; ctx.stroke(); // where the match stands
           }
         }
         return g;
@@ -1844,9 +1874,56 @@
   const LOCK = '<svg class="lock" viewBox="0 0 16 18" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2" fill="#b49a82"/><path d="M5 8 V5.5 a3 3 0 0 1 6 0 V8" fill="none" stroke="#b49a82" stroke-width="2.2"/></svg>';
 
   let menuPick = 0; // which game card the menu shows (kept while you play)
-  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=1`;
+  const ASSET_V = { 'tg2_tile_ricesack.webp': 2, 'tg2_pic_ricesack.webp': 2 }; // bump when a picture is replaced, so phones don't show the old one
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=${ASSET_V[f] || 1}`;
   const CHEV = (d) => `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#f08a2c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const SPARK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0 Z" fill="#ffc93a" stroke="#f2a51a" stroke-width="0.8"/></svg>';
+
+  /* The waterfall in the Training Grounds painting (859 × 1832), animated on a small see-through canvas laid exactly over it.
+     Its edges are traced from the painting; the streaks follow the water and fade at the top and bottom, and the mist fades
+     well inside the canvas, so nothing ever shows a square edge. */
+  const TGWF = { x: 708, y: 270, w: 114, h: 214,
+    // the water's left and right edges, row by row (picture y, x), traced from the painting: a narrow upper fall, then a wider lower tier
+    L: [[280, 776], [292, 766], [310, 761], [330, 758], [352, 755], [370, 744], [395, 744], [415, 738], [435, 731], [455, 724], [470, 720]],
+    R: [[280, 812], [290, 807], [302, 804], [320, 802], [350, 802], [362, 804], [380, 797], [400, 795], [415, 790], [435, 790], [450, 778], [470, 775]] };
+  let tgWfRaf = 0, tgWfMask = null;
+  function tgWaterfall(cv) {
+    cancelAnimationFrame(tgWfRaf);
+    if (!cv) return;
+    if (!tgWfMask) { tgWfMask = new Image(); tgWfMask.src = ASSET('tg2_wf_mask.png'); }
+    const c = cv.getContext('2d'), Q = 4, F = TGWF, Y0 = 280, Y1 = 470;
+    const xAt = (E, y) => { let i = 0; while (i < E.length - 2 && E[i + 1][0] < y) i++; const k = Math.max(0, Math.min(1, (y - E[i][0]) / (E[i + 1][0] - E[i][0]))); return E[i][1] + (E[i + 1][1] - E[i][1]) * k; };
+    const at = (u, t) => { const y = Y0 + (Y1 - Y0) * t, l = xAt(F.L, y), r = xAt(F.R, y); return [l + (r - l) * u - F.x, y - F.y]; };
+    const frame = (now) => {
+      if (!cv.isConnected || phase !== 'menu') return;
+      const t = now / 1000;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, cv.width, cv.height);
+      c.setTransform(Q, 0, 0, Q, 0, 0); c.lineCap = 'round';
+      const N = 16;
+      for (let i = 0; i < N; i++) {
+        const u = (i + 0.5) / N + Math.sin(i * 9.7) * 0.012, sp = 0.5 + ((i * 7) % 5) * 0.05;
+        c.lineWidth = 0.7 + ((i * 5) % 3) * 0.35;
+        const col = i % 3 === 1 ? '205,238,255' : '255,255,255';
+        for (let k = 0; k < 3; k++) {
+          const ph = (t * sp + i * 0.31 + k / 3) % 1, t0 = Math.pow(ph, 1.25), t1 = Math.min(1, t0 + 0.06 + 0.07 * t0);
+          const a = 0.7 * Math.min(1, t0 / 0.06) * Math.min(1, (1 - t0) / 0.12);
+          if (a <= 0) continue;
+          c.strokeStyle = `rgba(${col},${a.toFixed(3)})`; c.beginPath();
+          for (let j = 0; j <= 5; j++) { const p = at(u, t0 + ((t1 - t0) * j) / 5); if (j) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
+          c.stroke();
+        }
+      }
+      // keep every streak inside the painted water
+      if (tgWfMask.complete && tgWfMask.naturalWidth) { c.globalCompositeOperation = 'destination-in'; c.drawImage(tgWfMask, 0, 0, F.w, F.h); c.globalCompositeOperation = 'source-over'; }
+      for (let i = 0; i < 5; i++) { // soft mist where it disappears behind the board
+        const k = (t * 0.4 + i / 5) % 1, x = 730 + i * 9 + Math.sin(t * 0.7 + i) * 2 - F.x, y = 468 - k * 8 - F.y, r = 4 + k * 5;
+        const mg = c.createRadialGradient(x, y, 0, x, y, r); mg.addColorStop(0, `rgba(255,255,255,${(0.4 * (1 - k)).toFixed(3)})`); mg.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = mg; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      tgWfRaf = requestAnimationFrame(frame);
+    };
+    tgWfRaf = requestAnimationFrame(frame);
+  }
 
   /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
@@ -1856,6 +1933,7 @@
     root.classList.remove('playing');
     root.innerHTML = `
       <div class="tg2" style="background-image:url(${ASSET('tg2_bg.webp')})">
+        <canvas class="tg2-wf" width="${TGWF.w * 4}" height="${TGWF.h * 4}" aria-hidden="true"></canvas>
         <button class="tg2-home" id="t-home" aria-label="Home"></button>
         <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
         <p class="tg2-info"><span>Play quick mini games to train your stats!<br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
@@ -1877,6 +1955,7 @@
           </section>`;
         }).join('')}</div>
       </div>`;
+    tgWaterfall(root.querySelector('.tg2-wf'));
     const tg = root.querySelector('.tg2'), track = tg.querySelector('.tg2-cards'), cards = [...track.children], tiles = [...tg.querySelectorAll('.tg2-tile')];
     const mark = (k) => { menuPick = k; tiles.forEach((t, i) => t.classList.toggle('on', i === k)); };
     const goTo = (k, smooth) => { k = Math.max(0, Math.min(cards.length - 1, k)); track.scrollTo({ left: cards[k].offsetLeft - cards[0].offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); mark(k); };
@@ -1894,14 +1973,19 @@
       if (DG.pet().needs.energy < df.cost) { DG.ui.toast(`😴 ${DG.ui.esc(DG.pet().name)} is too tired (needs ⚡${df.cost}). Try a nap or Warm Broth!`); DG.audio.play('bad'); return; }
       DG.audio.play('click'); start(b.dataset.g, d);
     }));
-    // the whole scene keeps the picture's shape and fills the screen's height
+    // the whole scene keeps the picture's shape and fits the part of the screen you can actually see
+    // (on iPhones: below Safari's toolbars and above the home bar), so the bottom of the signboard is never cut off
+    const vv = window.visualViewport;
+    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(probe); const safeBottom = probe.getBoundingClientRect().height || 0; probe.remove();
     const fit = () => {
-      if (!tg.isConnected) { window.removeEventListener('resize', fit); return; }
-      const top = tg.getBoundingClientRect().top + window.scrollY, availH = window.innerHeight - top - 4, availW = tg.parentElement.clientWidth;
-      tg.style.width = Math.min(availW, Math.max(280, availH * 859 / 1832)) + 'px';
+      if (!tg.isConnected) { window.removeEventListener('resize', fit); if (vv) vv.removeEventListener('resize', fit); return; }
+      const vh = vv ? vv.height : window.innerHeight;
+      const top = tg.getBoundingClientRect().top + window.scrollY, availH = vh - top - 6 - safeBottom, availW = tg.parentElement.clientWidth;
+      tg.style.width = Math.max(160, Math.min(availW, availH * 859 / 1832)) + 'px';
       goTo(menuPick, false);
     };
-    window.addEventListener('resize', fit); fit(); requestAnimationFrame(fit);
+    window.addEventListener('resize', fit); if (vv) vv.addEventListener('resize', fit); fit(); requestAnimationFrame(fit);
   }
 
   /* ======================= Playing ======================= */
@@ -1918,7 +2002,7 @@
   }
 
   function start(id, d) {
-    gameId = id; def = GAMES[id]; diff = d; held = {}; parts = []; T = 0; timeLeft = def.duration;
+    gameId = id; def = GAMES[id]; diff = d; held = {}; parts = []; T = 0; timeLeft = def.noTimer ? 0 : def.duration;
     DG.audio.setTrack(id);
     root.classList.add('playing');
     root.innerHTML = `
@@ -1926,7 +2010,7 @@
         <div class="t-top">
           <button class="btn small ghost" id="t-quit">✕ Quit</button>
           <b class="t-name">${def.icon} ${def.name}</b><span class="diff-tag">${DIFFS[d].name}</span>
-          <span class="t-time">⏱ <b id="t-time">${def.duration}</b>s</span>
+          <span class="t-time">⏱ <b id="t-time">${def.noTimer ? 0 : def.duration}</b>s</span>
           <span class="t-score" id="t-score"></span>
         </div>
         <div class="t-stage"><canvas id="t-cv"></canvas><div class="t-overlay" id="t-ov"></div></div>
@@ -1994,7 +2078,7 @@
     ov.innerHTML = `<div class="ov-card"><h2>${def.icon} ${def.name}</h2><p class="stat-chip" style="background:${st.color}">${st.icon} Trains ${st.name}</p>
       <p>${def.how}</p>
       ${def.tilt && tiltSupported() ? `<button class="btn small tilt-btn ${tiltOn() ? 'on' : ''}" id="t-tilt">📱 Phone tilt: <b>${tiltOn() ? 'On' : 'Off'}</b></button>` : ''}
-      <p class="fine">Uses ⚡${DIFFS[diff].cost} energy · ${def.duration} seconds</p>
+      <p class="fine">Uses ⚡${DIFFS[diff].cost} energy · ${def.noTimer ? 'no time limit' : `${def.duration} seconds`}</p>
       <button class="btn primary big" id="t-go">Start! <small>(Space)</small></button></div>`;
     ov.querySelector('#t-go').onclick = begin;
     const tb = ov.querySelector('#t-tilt');
@@ -2010,7 +2094,7 @@
     if (p.needs.energy < DIFFS[diff].cost) { DG.ui.toast('Too tired to train right now!'); return menu(); }
     DG.addNeeds({ energy: -DIFFS[diff].cost });
     DG.save();
-    phase = 'count'; countT = 3; timeLeft = def.duration;
+    phase = 'count'; countT = 3; timeLeft = def.noTimer ? 0 : def.duration;
     root.querySelector('#t-ov').hidden = true;
     tiltZero = tiltRaw || 0; // however the phone is held right now counts as level
     DG.audio.play('click');
@@ -2027,7 +2111,7 @@
     ov.querySelector('#t-retry').onclick = () => {
       DG.audio.play('click');
       g = def.create(diff); parts = []; held = {};
-      ov.hidden = true; phase = 'count'; countT = 3; timeLeft = def.duration;
+      ov.hidden = true; phase = 'count'; countT = 3; timeLeft = def.noTimer ? 0 : def.duration;
     };
     ov.querySelector('#t-giveup').onclick = () => { DG.audio.play('click'); menu(); };
   }
@@ -2102,10 +2186,10 @@
         g.update(dt, held);
         if (g.dead) crashed();
         else {
-          timeLeft -= dt;
+          timeLeft += def.noTimer ? dt : -dt;
           if (g.crossed && !g.crossedT) g.crossedT = 0.9; // a moment to enjoy crossing the line, then the results
-          if (g.crossedT) { g.crossedT -= dt; if (g.crossedT <= 0) { timeLeft = 0; finish(); } }
-          else if (timeLeft <= 0 && !g.finishZ) { timeLeft = 0; finish(); }
+          if (g.crossedT) { g.crossedT -= dt; if (g.crossedT <= 0) { if (!def.noTimer) timeLeft = 0; finish(); } }
+          else if (!def.noTimer && timeLeft <= 0 && !g.finishZ) { timeLeft = 0; finish(); }
           if (timeLeft < 0) timeLeft = 0;
         }
       }
@@ -2123,7 +2207,7 @@
       if (hudAcc > 0.1) {
         hudAcc = 0;
         const te = root.querySelector('#t-time'), se = root.querySelector('#t-score');
-        if (te) te.textContent = Math.ceil(timeLeft);
+        if (te) te.textContent = def.noTimer ? Math.floor(timeLeft) : Math.ceil(timeLeft);
         if (se) se.innerHTML = g.hud();
       }
     } catch (e) { console.error(e); }

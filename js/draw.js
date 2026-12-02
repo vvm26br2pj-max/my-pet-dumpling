@@ -976,7 +976,19 @@
     c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0, cv.width, cv.height);
     ACACHE[kind] = { key, cv }; return cv;
   }
-  const FART = {};
+  const FART = {}, CARPC = {};
+  /** The fluffy carpet dyed to the wall's colour: the wall's hue, the carpet's own fuzz and shading (a little deeper than the wall). */
+  function dyedCarpet(im, wall) {
+    if (typeof document === 'undefined') return im;
+    const key = wall.a + '|' + (wall.b || '') + '|' + (wall.dark ? 1 : 0);
+    if (CARPC.key === key) return CARPC.cv;
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const c = cv.getContext('2d');
+    c.drawImage(im, 0, 0);
+    c.globalCompositeOperation = 'color'; c.fillStyle = wall.dark ? mix(wall.a, '#ffffff', 0.2) : wall.a; c.fillRect(0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'destination-in'; c.drawImage(im, 0, 0);
+    CARPC.key = key; CARPC.cv = cv;
+    return cv;
+  }
   /** Floor art (your checkers and fluffy carpet), loaded the first time it is needed; null until it is ready. */
   function floorArt(id) {
     let im = FART[id];
@@ -1011,10 +1023,12 @@
       });
       ctx.drawImage(cv, 0, top, W, PH);
     }
-    const fart = flo.art && floorArt(home.floor);
+    let fart = flo.art && floorArt(home.floor);
+    if (fart && home.floor === 'carpet') fart = dyedCarpet(fart, wall); // the fluffy carpet takes the wall's colour
     if (fart) { // a painted floor of its own (checkers, fluffy carpet), cut to the room's floor; its bottom row repeats below
-      ctx.drawImage(fart, 0, top + 851 * AK, W, fart.naturalHeight * AK);
-      for (let y = bot; y < Hf; y += 60) ctx.drawImage(fart, 0, fart.naturalHeight - 120, fart.naturalWidth, 120, 0, y - 1, W, 62);
+      const fw = fart.naturalWidth || fart.width, fh = fart.naturalHeight || fart.height;
+      ctx.drawImage(fart, 0, top + 851 * AK, W, fh * AK);
+      for (let y = bot; y < Hf; y += 60) ctx.drawImage(fart, 0, fh - 120, fw, 120, 0, y - 1, W, 62);
     } else if (home.floor && home.floor !== 'wood') {
       const cv = atticSurface('floor', home.floor, (c) => floorPaintOn(c, W, floorY, bot + 4, bot - H, flo));
       ctx.drawImage(cv, 0, top, W, PH);
