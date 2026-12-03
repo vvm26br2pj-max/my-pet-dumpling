@@ -971,14 +971,14 @@
     'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
   const A2F = {};
   if (typeof Image !== 'undefined') A2N.forEach((n) => {
-    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=8`; A2[n] = im;
+    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=9`; A2[n] = im;
   });
   DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
   // where each piece sits in the picture: [centre x, bottom y, width, height squash]
   const APX = { lights: [540, 500, 650], window: [545, 771, 330], painting: [775, 588, 110], poster: [770, 737, 92],
     clock: [927, 575, 109], shelf: [930, 772, 207], lantern: [330, 632, 83], plant: [322, 872, 130], fish: [708, 885, 105],
     floorlamp: [825, 885, 75], beanbag: [452, 892, 148], rug: [540, 1198, 556, 0.87], bed: [931, 1045, 312], teddy: [885, 911, 62],
-    bath: [140, 1161, 280], basket: [950, 1186, 170], bowl: [545, 1222, 160] };
+    bath: [140, 1161, 280], basket: [950, 1186, 170], bowl: [545, 1248, 200] };
   /** A piece's box in room units. */
   function abox(n) {
     const p = APX[n] || APX[n.split('_')[0]], im = A2[n], w = p[2], h = w * (im.naturalHeight || 1) / (im.naturalWidth || 1) * (p[3] || 1);
@@ -995,7 +995,7 @@
     const box = (x0, y0, x1, y1) => ({ x: x0 * AK, y: y0 * AK - AOY, w: (x1 - x0) * AK, h: (y1 - y0) * AK });
     return {
       W: 560, attic: true,
-      tub: box(0, 950, 280, 1161), bowl: box(465, 1125, 625, 1222), basket: box(865, 1028, 1035, 1186), bed: box(775, 735, 1087, 1045),
+      tub: box(0, 950, 280, 1161), bowl: box(445, 1120, 645, 1248), basket: box(865, 1028, 1035, 1186), bed: box(775, 735, 1087, 1045),
       door: { x: -9999, y: -9999, w: 0, h: 0 }, // no door in the attic: the walk starts from its own button
       spots: { home: PU(545, 1058), bowl: PU(545, 1134), bed: PU(930, 1085), tub: PU(305, 1120) },
       bedO: [365.8, 293.5], bedK: 0.1656, pos: {}, deco: {}, walkMin: 345,
@@ -1111,7 +1111,7 @@
       { y: tb.y + tb.h - 6, draw: () => { floorShadow(ctx, tb.x + tb.w / 2, tb.y + tb.h - 4, tb.w * 0.48, 10, 0.3); atticBath(ctx, tb, t); } },
       { y: ob.y + ob.h - 4, draw: () => {
         if (o.noBowl) return;
-        floorShadow(ctx, ob.x + ob.w / 2, ob.y + ob.h - 3, ob.w * 0.5, 7, 0.32); aput(ctx, 'bowl');
+        aput(ctx, 'bowl');
         if (o.bowlFood) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, ob.x + ob.w / 2, ob.y + ob.h * 0.42 + Math.sin(t * 10) * 1.5); }
       } },
       { y: kb.y + kb.h - 4, draw: () => { floorShadow(ctx, kb.x + kb.w / 2, kb.y + kb.h - 3, kb.w * 0.5, 8, 0.3); aput(ctx, 'basket'); } },

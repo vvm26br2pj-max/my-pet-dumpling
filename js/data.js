@@ -288,7 +288,7 @@ window.DG = window.DG || {};
     { id: 'pierogi',  name: 'Big Pierogi',       shape: 'gyoza', color: '#f2d7a6', hex: 0xf2d7a6, style: 'charger', tier: 3, minStage: 2, acc: 'beret' },
     { id: 'momo',     name: 'Momo the Wall',     shape: 'soup',  color: '#d4ecc4', hex: 0xd4ecc4, style: 'blocker', tier: 4, minStage: 3, acc: 'chef' },
     { id: 'mandu',    name: 'Mandu Flash',       shape: 'gyoza', color: '#c9dbf5', hex: 0xc9dbf5, style: 'dodger',  tier: 5, minStage: 4, acc: 'glasses' },
-    { id: 'champion', name: 'Grand Bao Champion',shape: 'bao',   color: '#ffd76a', hex: 0xffd76a, style: 'mixed',   tier: 6, minStage: 4, acc: 'crown' },
+    { id: 'champion', name: 'Grand Bao Champion',shape: 'bao',   color: '#ffd76a', hex: 0xffd76a, style: 'mixed',   tier: 6, minStage: 4, acc: 'crown', hpBonus: 100 },
   ];
 
   DG.ACHIEVEMENTS = {

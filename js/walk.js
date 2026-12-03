@@ -204,7 +204,7 @@
       // pet
       const size = petSize(), walking = pet.stopT <= 0 && !done;
       DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: PX, y: GROUND + 22, size, t, stage: DG.stageIndex(), hop: pet.y + (walking && pet.y <= 0 ? Math.abs(Math.sin(t * 9)) * 7 : 0),
-        squash: pet.squash, mood: done ? 'joy' : pet.mood, accessory: p.accessory, trait: p.trait, blink: (t % 3.3) < 0.12, rot: walking ? Math.sin(t * 9) * 0.05 : 0 });
+        squash: pet.squash, mood: done ? 'joy' : pet.mood, accessory: p.accessory, trait: DG.traitShown(p), blink: (t % 3.3) < 0.12, rot: walking ? Math.sin(t * 9) * 0.05 : 0 });
       parts.forEach((pp) => DG.draw.particle(ctx, pp));
       if (pet.speechT > 0 && pet.speech) {
         ctx.font = '600 16px Fredoka, sans-serif'; ctx.textAlign = 'center';

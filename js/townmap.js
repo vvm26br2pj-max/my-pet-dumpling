@@ -638,6 +638,61 @@
     return () => { stopped = true; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); };
   }
 
+  /* ---------- Footprints: plodding from your front door to where you're going, along the paths ---------- */
+  const DOOR = [197, 1232];
+  const ROUTES = {
+    // down the stepping stones, along the winding path, round the bottom of the square and up to the fountain
+    town: [DOOR, [204, 1256], [222, 1276], [255, 1283], [290, 1282], [318, 1268], [345, 1244], [362, 1205], [353, 1165], [351, 1130], [365, 1106], [398, 1086], [425, 1070], [395, 1058], [350, 1054], [318, 1036], [308, 1004], [340, 976], [420, 966], [470, 972]],
+    // out of the door and round into the garden
+    yard: [DOOR, [204, 1256], [196, 1276], [168, 1284], [134, 1276]],
+  };
+  /** A smooth curve through the route's points, sampled every few pixels. */
+  function smoothPath(pts) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let k = 0; k < 10; k++) {
+        const t = k / 10, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  /** Lays footprints along the route one by one, then calls done. */
+  function footprints(svg, route, done) {
+    const NS = 'http://www.w3.org/2000/svg', path = smoothPath(route), GAP = 28, SIDE = 8;
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'tm-steps'); svg.appendChild(g);
+    const prints = [];
+    let acc = GAP * 0.5, n = 0;
+    for (let i = 1; i < path.length; i++) {
+      const [ax, ay] = path[i - 1], [bx, by] = path[i], seg = Math.hypot(bx - ax, by - ay);
+      while (acc <= seg) {
+        const t = acc / seg, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, ang = Math.atan2(by - ay, bx - ax);
+        const side = n % 2 ? 1 : -1, px = x - Math.sin(ang) * SIDE * side, py = y + Math.cos(ang) * SIDE * side;
+        prints.push({ x: px, y: py, deg: ang * 180 / Math.PI + 90 });
+        n++; acc += GAP;
+      }
+      acc -= seg;
+    }
+    const make = (p) => {
+      const f = document.createElementNS(NS, 'g');
+      f.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.deg.toFixed(1)})`);
+      f.innerHTML = '<ellipse cx="0" cy="2.5" rx="6.5" ry="8.5"/><circle cx="-5.4" cy="-8.6" r="2.7"/><circle cx="0" cy="-10.8" r="2.9"/><circle cx="5.4" cy="-8.6" r="2.7"/>';
+      g.appendChild(f); requestAnimationFrame(() => f.classList.add('on'));
+    };
+    const STEP = Math.max(45, Math.min(85, 1700 / prints.length)); // a short trip plods slower
+    let i = 0, timer = 0;
+    const next = () => {
+      if (!g.isConnected) return;
+      if (i >= prints.length) { timer = setTimeout(done, 350); return; }
+      make(prints[i]); if (i % 2 === 0 && DG.audio) DG.audio.play('plod');
+      i++; timer = setTimeout(next, STEP);
+    };
+    next();
+    return () => clearTimeout(timer);
+  }
+
   let close = null;
   /** Shows the map. Tap the red ✕, tap outside the map, or press Escape to close it. */
   function open() {
@@ -666,14 +721,22 @@
     if (img.complete && img.naturalWidth) requestAnimationFrame(go); else img.addEventListener('load', go, { once: true });
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     close = () => {
-      if (stop) stop(); stop = null;
+      if (stop) stop(); stop = null; if (walking) walking();
       document.removeEventListener('keydown', onKey);
       wrap.classList.add('out'); setTimeout(() => wrap.remove(), 220);
       close = null;
     };
     stage.querySelector('.tm-x').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); };
-    stage.querySelector('[data-go=town]').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); if (DG.Town) DG.Town.open(); };
-    stage.querySelector('[data-go=yard]').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); if (DG.Yard) DG.Yard.open(); };
+    // choosing a place: footprints plod there from your front door, then off you go
+    let walking = null;
+    const goTo = (where, then) => {
+      if (walking) return;
+      if (DG.audio) DG.audio.play('click');
+      stage.classList.add('tm-walking');
+      walking = footprints(stage.querySelector('svg.tm-fx'), ROUTES[where], () => { if (!close) return; close(); then(); });
+    };
+    stage.querySelector('[data-go=town]').onclick = () => goTo('town', () => { if (DG.Town) DG.Town.open(); });
+    stage.querySelector('[data-go=yard]').onclick = () => goTo('yard', () => { if (DG.Yard) DG.Yard.open(); });
     wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
     document.addEventListener('keydown', onKey);
     if (DG.audio) DG.audio.play('whoosh');

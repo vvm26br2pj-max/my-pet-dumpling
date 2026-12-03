@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667;
-  const VER = { build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 2, yard_bg: 4, occ_fountain: 2, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
+  const VER = { build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 3, yard_bg: 4, occ_fountain: 2, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/yard/${f}`]) || `img/yard/${f}?v=${VER[f.replace(/\.\w+$/, '')] || 1}`;
   const MIN = 60 * 1000, HOUR = 60 * MIN;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -30,7 +30,7 @@
   const MATERIALS = {
     nails:   { name: 'Nails',          icon: '🔩', pack: 10, price: 10 },
     planks:  { name: 'Wood Plank',     icon: '🪵', pack: 1,  price: 10 },
-    plastic: { name: 'Plastic Sheet',  icon: '🟦', pack: 1,  price: 10 },
+    plastic: { name: 'Plastic Sheet',  icon: '<i class="mat-sheet" aria-hidden="true"></i>', pack: 1,  price: 10 },
     stone:   { name: 'Stone Block',    icon: '🧱', pack: 1,  price: 20 },
   };
   /** Your stock of materials (kept with the yard in the save). */
@@ -80,7 +80,9 @@
     { c: [[1017, 370], [1205, 317], [1282, 365], [1094, 419]], cols: 4, rows: 2 },
   ];
   const TREE_SPOTS = [{ x: 1452, y: 262 }, { x: 1858, y: 482 }]; // where each fruit tree stands (the base of its trunk)
-  const VEG_SCALE = 0.19, TREE_SCALE = 0.5, PET_SIZE = 56;
+  const VEG_SCALE = 0.19, TREE_SCALE = 0.5, PET_BASE = 56;
+  /** Your dumpling's size in the yard grows with its stage (56 is a Medium one; a Giant is about 1.65× that). */
+  let PET_SIZE = PET_BASE;
   // where the dumpling can walk: the lawn below the fence, minus the house, fountain, pond and the plots themselves
   const fenceY = (x) => (x < 180 ? 305 : x < 860 ? 262 : x < 1450 ? 222 : 222 + ((x - 1450) / 550) * 130);
   const BLOCK = [
@@ -234,6 +236,7 @@
 
   let open_ = false;
   function open() {
+    PET_SIZE = PET_BASE * DG.stageScale() / 0.8;
     if (open_) return;
     open_ = true; preload();
     const p = DG.pet(), yd = garden();
@@ -245,11 +248,12 @@
     const wrap = document.createElement('div');
     wrap.className = 'yd-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="My Yard. Tap to walk; tap a plot or tree spot to grow something."></canvas>
-      <div class="yd-top"><button class="yd-btn" data-a="map">🗺️ Map</button><span class="yd-coins">🪙 <b>0</b></span></div>
+      <div class="yd-top"><span class="yd-coins">🪙 <b>0</b></span></div>
       <div class="yd-dock">
-        <button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""></button>
-        <button class="yd-ic" data-a="produce" aria-label="Produce basket"><img src="${ASSET('icon_produce.webp')}" alt=""><span class="yd-badge" hidden></span></button>
-        <button class="yd-ic" data-a="build" aria-label="Build"><img src="${ASSET('icon_hammer.webp')}" alt=""></button>
+        <button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button>
+        <button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button>
+        <button class="yd-ic" data-a="produce" aria-label="Produce basket"><img src="${ASSET('icon_produce.webp')}" alt=""><span class="yd-badge" hidden></span><em class="yd-lbl">Produce</em></button>
+        <button class="yd-ic" data-a="build" aria-label="Build"><img src="${ASSET('icon_hammer.webp')}" alt=""><em class="yd-lbl">Build</em></button>
       </div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
@@ -684,20 +688,16 @@
       }
       ctx.restore();
     }
-    /** The bench swing: while you sit on it, the seat (cut from the picture) rocks gently from its ropes with you on it. */
+    /** The bench swing: your dumpling sits on it (the swing doesn't move). */
     function drawSwing() {
       const bg = img('yard_bg');
       if (!pet.sit || !bg) return;
       pet.sitT += 1 / 60;
-      const ang = Math.sin(pet.sitT * 1.6) * 0.022, P = SWING.pivot, [x0, y0, x1, y1] = SWING.box;
-      // the seat (cut from the picture) swings a little from its ropes; the swing is small, so the painted one underneath stays hidden
-      ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(ang); ctx.translate(-P.x, -P.y);
-      masked('swing_mask', SWING.box, (c) => c.drawImage(bg, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2, x0, y0, x1 - x0, y1 - y0));
-      DG.draw.dumpling(ctx, { type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, t: T, x: SWING.seat.x, y: SWING.seat.y, size: PET_SIZE * 0.9,
+      ctx.save(); // the swing itself stays still (it's part of the picture): your dumpling just sits on it
+      DG.draw.dumpling(ctx, { type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: DG.traitShown(p), t: T, x: SWING.seat.x, y: SWING.seat.y, size: PET_SIZE * 0.9,
         hop: 0, shadow: false, mood: pet.moodT > 0 ? pet.mood : 'happy' });
       ctx.restore();
-      const sx = SWING.seat.x + Math.sin(ang) * (SWING.seat.y - P.y);
-      if (pet.sayT > 0) { pet.x = sx; pet.y = SWING.seat.y; }
+      if (pet.sayT > 0) { pet.x = SWING.seat.x; pet.y = SWING.seat.y; }
     }
     function drawHearts(dt) {
       for (let i = hearts.length - 1; i >= 0; i--) {
@@ -776,7 +776,7 @@
         if (pet.building) drawHammer();
         const step = pet.walking ? Math.abs(Math.sin(T * 10)) * 5 : 0, hop = pet.hop > 0 ? Math.sin(pet.hop * Math.PI) * 18 : 0;
         if (!pet.ride) { ctx.fillStyle = 'rgba(40,70,20,0.22)'; ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, PET_SIZE * 0.46, PET_SIZE * 0.1, 0, 0, TAU); ctx.fill(); }
-        DG.draw.dumpling(ctx, { coffee: DG.hasCoffee() && !pet.building, type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, t: T, x: pet.x, y: pet.y, size: PET_SIZE,
+        DG.draw.dumpling(ctx, { coffee: DG.hasCoffee() && !pet.building, type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: DG.traitShown(p), t: T, x: pet.x, y: pet.y, size: PET_SIZE,
           hop: step + hop, flip: pet.flip, shadow: false, mood: pet.ride ? 'joy' : pet.moodT > 0 ? pet.mood : 'happy', run: pet.walking ? T * 14 : null });
       }
       drawPetals(dt); drawHearts(dt);

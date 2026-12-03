@@ -85,6 +85,7 @@
       close(); if (stop) stop();
       if (companionDone) { // a second dumpling: it comes along with you, the first stays your main pet
         const np = DG.adoptExtra(type, name, acc, look);
+        DG._townFriend = np.adoptedAt; // it follows you round town until you go home
         DG.audio.play('levelup');
         adoptStops.forEach((f) => f()); adoptStops = [];
         const d = companionDone; companionDone = null; DG.ui.show('home'); if (d) d();
@@ -254,7 +255,7 @@
     const table = { food: DG.FOODS, outfits: DG.OUTFITS, accessories: DG.ACCESSORIES, toys: DG.TOYS, decor: DG.DECOR, arenas: DG.ARENAS }[cat];
     const item = table[id];
     if (cat !== 'food' && inv[cat].includes(id)) return false;
-    if (!DG.spend(item.price)) { DG.ui.toast('Not enough Dumpling Coins yet — train or battle to earn more!'); DG.audio.play('bad'); return false; }
+    if (!DG.spend(item.price)) { DG.ui.toast('Not enough Dumpling Coins yet — battle or earn trophies to get more!'); DG.audio.play('bad'); return false; }
     if (cat === 'food') inv.food[id] = (inv.food[id] || 0) + 1;
     else inv[cat].push(id);
     if (cat === 'decor') st.equipped.decor.push(id);
@@ -321,7 +322,7 @@
         const it = all[+b.dataset.k];
         if (it.cat === 'abilities') {
           const r = DG.buyMove(it.id);
-          if (!r.ok) { DG.ui.toast(r.why.startsWith('Needs') ? 'Not enough Dumpling Coins yet — train or battle to earn more!' : r.why); DG.audio.play('bad'); return; }
+          if (!r.ok) { DG.ui.toast(r.why.startsWith('Needs') ? 'Not enough Dumpling Coins yet — battle or earn trophies to get more!' : r.why); DG.audio.play('bad'); return; }
           DG.audio.play('coin'); DG.ui.toast(`Learned ${DG.TAP_MOVES[it.id].icon} ${DG.MOVES[it.id].name}!`); if (DG.Home) DG.Home.renderHud();
         } else if (!buy(it.cat, it.id)) return;
         render(el);
@@ -381,10 +382,14 @@
         const own = inv.outfits.includes(id);
         return { id, name: own ? x.name : `🪙${x.price}`, full: x.name, on: p.outfit === id, locked: !own, look: { outfit: id } };
       }));
-      if (tab === 'accessories') return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(Object.entries(DG.ACCESSORIES).map(([id, x]) => {
-        const own = inv.accessories.includes(id);
-        return { id, name: own ? x.name : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
-      }));
+      if (tab === 'accessories') {
+        // the look earned from training at the Large stage: tap it to take it off or put it back on (worn alongside any accessory)
+        const earned = p.trait && DG.TRAITS[p.trait] ? [{ id: '__trait', name: DG.TRAITS[p.trait].name, on: !p.traitOff, trait: true, look: { trait: p.trait, accessory: null, outfit: null } }] : [];
+        return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(earned, Object.entries(DG.ACCESSORIES).map(([id, x]) => {
+          const own = inv.accessories.includes(id);
+          return { id, name: own ? x.name : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
+        }));
+      }
       const key = { face: 'eyes', cheeks: 'cheeks', color: 'color' }[tab], table = { eyes: DG.EYES, cheeks: DG.CHEEKS, color: DG.LOOK_COLORS }[key];
       return Object.entries(table).map(([id, x]) => ({ id, name: x.name, on: p.look[key] === id, look: { lookPatch: { [key]: id } } }));
     };
@@ -407,7 +412,8 @@
         const it = all[+b.dataset.k], cv = b.querySelector('canvas'), c = cv.getContext('2d');
         const look = it.look.lookPatch ? Object.assign({}, p.look, it.look.lookPatch) : p.look;
         const o = { type: p.type, look, x: 75, y: 117, size: p.type === 'gyoza' ? 136 : 116, stage: Math.min(2, DG.stageIndex()), mood: 'happy', shadow: false, t: 0,
-          accessory: 'accessory' in it.look ? it.look.accessory : p.accessory, outfit: 'outfit' in it.look ? it.look.outfit : (p.outfit || null) };
+          accessory: 'accessory' in it.look ? it.look.accessory : p.accessory, outfit: 'outfit' in it.look ? it.look.outfit : (p.outfit || null),
+          trait: it.trait ? it.look.trait : null };
         c.clearRect(0, 0, cv.width, cv.height); DG.draw.dumpling(c, o);
       });
     };
@@ -444,7 +450,7 @@
           }
           const t = (now - t0) / 1000, poked = t - pokeT < 0.7;
           DG.draw.dumpling(c, { type: p.type, look: p.look, x: ox + 408 * k, y: oy + 346 * k, size: (p.type === 'gyoza' ? 300 : 260) * k * (0.8 + 0.2 * DG.stage().scale), stage: DG.stageIndex(),
-            accessory: p.accessory, outfit: p.outfit || null, trait: p.trait, mood: poked ? 'joy' : 'happy', blink: (t % 3.2) < 0.12,
+            accessory: p.accessory, outfit: p.outfit || null, trait: DG.traitShown(p), mood: poked ? 'joy' : 'happy', blink: (t % 3.2) < 0.12,
             hop: (poked ? Math.sin((t - pokeT) / 0.7 * Math.PI) * 16 : Math.max(0, Math.sin(t * 3)) * 5) * k * 2, t });
           raf = requestAnimationFrame(frame);
         };
@@ -460,6 +466,7 @@
               const x = tab === 'outfits' ? DG.OUTFITS[it.id] : DG.ACCESSORIES[it.id];
               DG.ui.toast(`🔒 ${x.icon} ${x.name} is in the Shop for 🪙${x.price}`); DG.audio.play('bad'); return;
             }
+            if (it.trait) { p.traitOff = !p.traitOff; DG.audio.play('pop'); poke(); DG.save(); draw(); return; }
             if (tab === 'outfits') p.outfit = it.id || null;
             else if (tab === 'accessories') { p.accessory = it.id || null; if (it.id && p.outfit && (DG.OUTFITS[p.outfit].hat || DG.OUTFITS[p.outfit].acc)) p.outfit = null; }
             else Object.assign(p.look, it.look.lookPatch);
@@ -601,7 +608,7 @@
           DG.draw.room(c, { t, decor: st.equipped.decor, toys: st.inventory.toys, home: h, bottom: F });
           const p = DG.pet();
           if (p) DG.draw.dumpling(c, { type: p.type, look: p.look, x: R.spots.home.x, y: R.spots.home.y, size: 150 * DG.stage().scale, t, stage: DG.stageIndex(),
-            accessory: p.accessory, trait: p.trait, mood: 'happy', hop: Math.max(0, Math.sin(t * 3)) * 6, blink: (t % 3.4) < 0.12 });
+            accessory: p.accessory, trait: DG.traitShown(p), mood: 'happy', hop: Math.max(0, Math.sin(t * 3)) * 6, blink: (t % 3.4) < 0.12 });
           raf = requestAnimationFrame(frame);
         };
         raf = requestAnimationFrame(frame);
@@ -676,7 +683,7 @@
         </div>`,
       onClose() { if (stop) stop(); },
       onOpen(el, close) {
-        stop = DG.ui.previewLoop(el.querySelector('#st-pet'), (t) => ({ type: p.type, look: p.look, stage: si, size: 150, accessory: p.accessory, trait: p.trait, shadow: false,
+        stop = DG.ui.previewLoop(el.querySelector('#st-pet'), (t) => ({ type: p.type, look: p.look, stage: si, size: 150, accessory: p.accessory, trait: DG.traitShown(p), shadow: false,
           mood: (t % 5) < 1.4 ? 'joy' : 'happy', blink: (t % 3.3) < 0.12, hop: Math.max(0, Math.sin(t * 2.5)) * 5, y: 176 }), 240, 200);
         el.querySelector('#st-close').onclick = () => { DG.audio.play('click'); close(); };
         // long names: shrink the text until the whole name fits (never cut it off)
@@ -720,7 +727,7 @@
             <li><b>Battle (keyboard):</b> WASD/arrows move, J attack (tap 3 times for a combo, hold for a charged Smash), K block (hold), Space dodge, L special, I second move, O ultimate. Esc pauses.</li>
             <li><b>Battle tricks:</b> block just before a hit to <b>Parry</b>, or dodge at the last moment for a <b>Perfect Dodge</b>. Both slow time and make your next hit critical. A fully charged Smash breaks through blocks.</li>
             <li><b>Battle (phone):</b> drag anywhere on the left to move; tap the big buttons on the right. Turn your phone sideways for a bigger arena.</li>
-            <li><b>Rewards:</b> earn Dumpling Coins from training, battles and care challenges; spend them in the Shop.</li>
+            <li><b>Rewards:</b> earn Dumpling Coins from battles, trophies and care challenges; spend them in the Shop. Each training game raises its skill once a day: Easy +1, Medium +1.5, Hard +2.</li>
             <li><b>Start over:</b> the 🐣 button at the bottom of Settings lets you adopt a brand new baby dumpling.</li>
           </ul></details>
         <p class="save-note">💾 Your save lives in <b>this browser</b> on this device and is saved automatically. Clearing browser data or using a different browser starts fresh.</p>
@@ -796,7 +803,7 @@
           const k = Math.min(1, t / 1.2), e = 1 - Math.pow(1 - k, 3);
           const pulse = k < 1 ? Math.sin(t * 25) * 0.04 * (1 - k) : 0;
           return {
-            type: p.type, look: p.look, stage: idx, accessory: p.accessory, trait: p.trait, mood: 'joy',
+            type: p.type, look: p.look, stage: idx, accessory: p.accessory, trait: DG.traitShown(p), mood: 'joy',
             size: 120 * (fromScale + (toScale - fromScale) * e) / 1.0 + 20, squash: pulse,
             hop: k >= 1 ? Math.max(0, Math.sin(t * 4)) * 14 : 0,
             after(ctx, tt) {

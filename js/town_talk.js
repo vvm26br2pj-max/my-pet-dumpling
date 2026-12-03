@@ -127,7 +127,6 @@
     'Oh! A friend-shaped friend!',
     'Seeing you made my day a little warmer.',
     'I hope something lovely happens to you today.',
-    'You look like someone who gives excellent hugs.',
     'Can we be best dumplings?',
     'The world needs more dumplings like you.',
     'I saved you a smile!',

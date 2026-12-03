@@ -43,7 +43,7 @@
         arenas: ['classic'],
       },
       equipped: { decor: [], arena: 'classic' },
-      home: { wall: 'peach', pattern: 'stripes', floor: 'wood' },
+      home: { wall: 'sand', pattern: 'plain', floor: 'wood', curtain: 'mustard' },
       achievements: {},
       counters: { perfectJumps: 0, baths: 0, pets: 0, trainings: 0, wins: 0, losses: 0, draws: 0,
                   battles: 0, practice: 0, spent: 0, meals: 0, gamesTried: {} },
@@ -116,6 +116,10 @@
   };
 
   DG.pet = () => DG.state && DG.state.pet;
+  /** The look earned from training (headband, scarf or vest), unless you've taken it off in the Closet. */
+  DG.traitShown = (p) => (p && !p.traitOff ? p.trait || null : null);
+  /** How big a dumpling looks at its stage, compared with a Large one (Baby 0.62 … Giant 1.32). */
+  DG.stageScale = (si) => DG.STAGES[si == null ? DG.stageIndex() : si].scale;
 
   /* ---------- Tap-combat specials: ownership and the two equipped moves ---------- */
   /** Fills in owned / equipped specials for saves that don't have them (or have invalid ones). Safe to call any time. */
@@ -408,21 +412,20 @@
   /* ---------- Stats & training ---------- */
   DG.statCap = (stageIdx) => DG.STAGES[stageIdx == null ? DG.stageIndex() : stageIdx].cap;
   DG.trained = (k) => DG.pet().stats[k] - DG.STARTERS[DG.pet().type].base[k];
-  /** tier: 0 participated, 1 good, 2 great. diff: 0 easy, 1 medium, 2 hard */
-  DG.applyTraining = function (stat, tier, diff) {
-    const p = DG.pet();
-    const cap = DG.statCap();
-    const before = p.stats[stat];
-    const base = [1, 2, 3.5][tier] * [1, 1.4, 1.8][diff];
-    const ratio = before / cap;
-    const factor = Math.max(0.3, 1 - ratio * ratio);
-    let after = Math.min(cap, before + base * factor);
-    after = Math.round(after * 10) / 10;
-    if (after < before) after = before;
+  /** Each training game can raise its skill once a day (per dumpling): Easy +1, Medium +1.5, Hard +2. Training gives no coins. */
+  DG.TRAIN_GAIN = [1, 1.5, 2];
+  DG.trainedToday = function (gameId) {
+    const p = DG.pet(), d = p && p.trainDay;
+    return !!(d && d.date === today() && d.games.includes(gameId));
+  };
+  DG.applyTraining = function (stat, gameId, diff) {
+    const p = DG.pet(), cap = DG.statCap(), before = p.stats[stat];
+    if (!p.trainDay || p.trainDay.date !== today()) p.trainDay = { date: today(), games: [] };
+    const already = p.trainDay.games.includes(gameId);
+    let after = before;
+    if (!already && before < cap) { after = Math.min(cap, Math.round((before + (DG.TRAIN_GAIN[diff] || 1)) * 10) / 10); p.trainDay.games.push(gameId); }
     p.stats[stat] = after;
-    const coins = Math.round([3, 5, 8][tier] * [1, 1.3, 1.6][diff]);
-    DG.addCoins(coins);
-    return { before, after, gain: Math.round((after - before) * 10) / 10, coins, capped: after >= cap, cap };
+    return { before, after, gain: Math.round((after - before) * 10) / 10, coins: 0, already, capped: after >= cap, cap };
   };
 
   /* ---------- Battle numbers (shared by player & opponents) ---------- */

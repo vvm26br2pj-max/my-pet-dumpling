@@ -68,19 +68,27 @@
         <div class="ar-section">
           <img class="ar-ribbon" src="img/ar_rib_opp.webp?v=1" alt="Opponents">
           ${si < 1 ? `<p class="ar-note">🌱 Arena battles unlock when ${DG.ui.esc(p.name)} reaches the <b>Small</b> stage${nx ? ` — in <b>${DG.fmtDuration(nx.msLeft)}</b>` : ''}. You can still battle a friend!</p>` : ''}
-          <div class="ar-opps">${DG.OPPONENTS.map((o, i) => {
+          <div class="ar-car">
+            <button class="ar-arrow l" data-step="-1" aria-label="Previous opponent">‹</button>
+            <div class="ar-track">${((unknownArr) => DG.OPPONENTS.map((o, i) => {
             const prev = DG.OPPONENTS[i - 1];
             const beaten = st.beaten[o.id];
             let lock = '';
             if (si < o.minStage) lock = `${DG.STAGES[o.minStage].name} stage`;
-            else if (prev && !st.beaten[prev.id]) lock = `Beat ${prev.name}`;
-            return `<div class="ar-opp ${lock ? 'locked' : ''}" style="--tint:${STYLE_TINT[o.style]}" title="${DG.ui.esc(DG.STYLES[o.style].tip)}">
-              <img class="ar-style" src="${STYLE_IMG[o.style]}" alt="${DG.STYLES[o.style].name}">
-              <img class="ar-face" src="${OPP_IMG[o.id]}" alt="">
-              <div class="ar-opp-txt"><b>${o.name}${beaten ? ' <span class="won">✓</span>' : ''}</b><small>${DG.STYLES[o.style].name} · <i>${'★'.repeat(o.tier + 1)}</i></small></div>
+            else if (prev && !st.beaten[prev.id]) lock = `Beat ${unknownArr[i - 1] ? '???' : prev.name}`; // don't give away a fighter you haven't unlocked
+            const unknown = !!lock && !beaten; // fighters you haven't unlocked yet stay a mystery
+            unknownArr[i] = unknown;
+            return `<section class="ar-card ${lock ? 'locked' : ''} ${unknown ? 'unknown' : ''}" style="--tint:${unknown ? '#e9e2da' : STYLE_TINT[o.style]}" ${unknown ? '' : `title="${DG.ui.esc(DG.STYLES[o.style].tip)}"`}>
+              <span class="ar-num">${i + 1} / ${DG.OPPONENTS.length}</span>
+              <img class="ar-big" src="${OPP_IMG[o.id]}" alt="${unknown ? 'Unknown fighter' : ''}">
+              <div class="ar-card-txt"><b>${unknown ? '???' : o.name}${beaten ? ' <span class="won">✓</span>' : ''}</b>
+                <small>${unknown ? '<span class="q">???</span>' : `<img class="ar-style" src="${STYLE_IMG[o.style]}" alt="">${DG.STYLES[o.style].name}`} · <i>${'★'.repeat(o.tier + 1)}</i></small></div>
               ${lock ? `<span class="ar-lock">🔒 ${lock}</span>` : `<button class="ar-fight" data-fight="${i}" ${hasThree ? '' : 'disabled'}>Fight!</button>`}
-            </div>`;
-          }).join('')}</div>
+            </section>`;
+          }).join(''))([])}</div>
+            <button class="ar-arrow r" data-step="1" aria-label="Next opponent">›</button>
+          </div>
+          <div class="ar-dots">${DG.OPPONENTS.map((o, i) => `<button class="ar-dot" data-k="${i}" aria-label="Opponent ${i + 1}"></button>`).join('')}</div>
           <p class="ar-fine">Win to unlock the next challenger. You earn coins even if you lose!</p>
         </div>
         <div class="ar-section">
@@ -104,12 +112,27 @@
     root.querySelector('#a-controls').onclick = () => { DG.audio.play('click'); if (tapOn) battleTutorial(); else DG.ui.modal({ title: '🕹️ Classic controls', html: controlsHtml(), buttons: [{ label: 'Got it', cls: 'primary' }] }); };
     root.querySelector('#a-specials').onclick = () => { DG.audio.play('click'); specialsMenu(); };
     const pv = root.querySelector('#a-prev');
-    root._stop = pv ? DG.ui.previewLoop(pv, (t) => ({ type: p.type, look: p.look, stage: si, size: 90, accessory: p.accessory, trait: p.trait, mood: 'joy', hop: Math.max(0, Math.sin(t * 4)) * 8 }), 140, 120) : null;
+    root._stop = pv ? DG.ui.previewLoop(pv, (t) => ({ type: p.type, look: p.look, stage: si, size: 90, accessory: p.accessory, trait: DG.traitShown(p), mood: 'joy', hop: Math.max(0, Math.sin(t * 4)) * 8 }), 140, 120) : null;
     root.querySelectorAll('[data-fight]').forEach((b) => (b.onclick = () => {
       DG.audio.unlock();
       const go = () => startMatch({ opp: +b.dataset.fight });
       if (tapOn && !st.settings.battleTutDone) battleTutorial(go); else go(); // first tap battle: learn the basics first
     }));
+    { // opponents carousel: swipe or use the arrows, like the training menu
+      const track = root.querySelector('.ar-track'), cards = [...track.children], dots = [...root.querySelectorAll('.ar-dot')];
+      let cur = 0;
+      const mark = (k) => { cur = k; dots.forEach((d, j) => d.classList.toggle('on', j === k)); cards.forEach((c, j) => c.classList.toggle('on', j === k));
+        root.querySelector('.ar-arrow.l').disabled = k === 0; root.querySelector('.ar-arrow.r').disabled = k === cards.length - 1; };
+      const goTo = (k, smooth) => { k = Math.max(0, Math.min(cards.length - 1, k)); track.scrollTo({ left: cards[k].offsetLeft - cards[0].offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); mark(k); };
+      track.addEventListener('scroll', () => { const k = Math.round(track.scrollLeft / Math.max(1, cards[0].offsetWidth)); if (k !== cur && cards[k]) mark(k); }, { passive: true });
+      root.querySelectorAll('.ar-arrow').forEach((b) => (b.onclick = () => { DG.audio.play('click'); goTo(cur + +b.dataset.step, true); }));
+      dots.forEach((d) => (d.onclick = () => { DG.audio.play('click'); goTo(+d.dataset.k, true); }));
+      // start on the next fighter to beat (the last one you can fight)
+      const open = cards.map((c, i) => (c.querySelector('[data-fight]') ? i : -1)).filter((i) => i >= 0);
+      const next = open.find((i) => !st.beaten[DG.OPPONENTS[i].id]);
+      const start = next !== undefined ? next : open.length ? open[open.length - 1] : 0;
+      requestAnimationFrame(() => goTo(start, false));
+    }
     root.querySelector('#a-host').onclick = () => { DG.audio.unlock(); hostGame(); };
     const ar = root.querySelector('.ar'); DG.ui.autoFit(ar, { top: ar.getBoundingClientRect().top + window.scrollY, pad: 10 }); // fit the phone screen without scrolling
     root.querySelector('#a-join').onclick = () => { DG.audio.unlock(); joinGame(); };
@@ -262,7 +285,7 @@
     DG.STAT_KEYS.forEach((k) => (stats[k] = practice ? Math.max(p.stats[k], 30) : p.stats[k]));
     const moves = DG.STARTERS[p.type].moves;
     return {
-      isPlayer: true, name: p.name, shape: p.type, hex: DG.lookColors(p.type, p.look).hex, accessory: p.accessory, trait: p.trait, look: p.look, colors2d: null,
+      isPlayer: true, name: p.name, shape: p.type, hex: DG.lookColors(p.type, p.look).hex, accessory: p.accessory, trait: DG.traitShown(p), look: p.look, colors2d: null,
       stats, stageIdx, bonus: practice ? null : p.foodBonus && p.foodBonus.type, cozy: DG.cozy(), moves,
       canSpecial: stageIdx >= 2, canMove2: stageIdx >= 3, canUlt: stageIdx >= 4,
     };
@@ -286,7 +309,7 @@
     DG.STAT_KEYS.forEach((k) => (stats[k] = avg * factor * (tweak[k] || 1)));
     const si = pDef.stageIdx;
     return {
-      isPlayer: false, name, shape, hex, accessory: acc, trait: null, stats, stageIdx: si, style, skill, bonus: null,
+      isPlayer: false, name, shape, hex, accessory: acc, trait: null, stats, stageIdx: si, style, skill, bonus: null, hpBonus: (!practiceStyle && opp.hpBonus) || 0,
       look: { eyes: { charger: 'lash', blocker: 'round', dodger: 'sparkle', mixed: 'wide' }[style] || 'round', cheeks: 'blush' }, colors2d: DG.draw.colorsFromHex(hex),
       moves: DG.STARTERS[shape].moves, canSpecial: si >= 2, canMove2: si >= 3, canUlt: si >= 4,
     };
@@ -721,6 +744,7 @@
   /* ===================== Combat ===================== */
   function makeFighter(def, S) {
     const bs = DG.battleStats(def.stats, def.bonus, def.cozy);
+    if (def.hpBonus) bs.maxHp += def.hpBonus; // e.g. the Grand Bao Champion is extra tough
     const mesh = buildDumpling(def);
     mesh.g.scale.setScalar(S);
     scene.add(mesh.g);
@@ -1518,7 +1542,7 @@
         ctx.drawImage(colImg('e-dodge-trail'), -D * 0.95, -D * 0.25, D * 0.7, D * 0.5); ctx.restore();
       }
       if (f === e && warn) { // a coloured aura behind the rival while it winds up
-        const kk = sw ? Math.min(1, sw.t / TAP.spWarn) : Math.min(1, e.stT / e.windup), pul = 0.75 + 0.25 * Math.sin(T * 18), cx0 = p.x, cy0 = p.y - lift - D * 0.3, rr = D * (0.5 + 0.08 * kk);
+        const kk = sw ? Math.min(1, sw.t / tapSpWarn()) : Math.min(1, e.stT / e.windup), pul = 0.75 + 0.25 * Math.sin(T * 18), cx0 = p.x, cy0 = p.y - lift - D * 0.3, rr = D * (0.5 + 0.08 * kk);
         const ag = ctx.createRadialGradient(cx0, cy0, rr * 0.25, cx0, cy0, rr);
         const c0 = a.color === 'blue' ? '70,150,255' : a.color === 'special' ? '160,80,255' : '255,60,45';
         ag.addColorStop(0, `rgba(${c0},${0.7 * pul})`); ag.addColorStop(0.55, `rgba(${c0},${0.5 * pul})`); ag.addColorStop(1, `rgba(${c0},0)`);
@@ -2008,7 +2032,7 @@
     goldenfry: { name: 'Flame', pts: [[0.5, 0.1], [0.86, 0.86], [0.14, 0.86], [0.5, 0.1]] }, // triangle
     hotpot: { name: 'Frost', pts: [[0.18, 0.18], [0.82, 0.18], [0.82, 0.82], [0.18, 0.82], [0.18, 0.18]] }, // square
   };
-  const TRACE = { time: 6, need: 0.78, prec: 0.62 }; // seconds to trace; coverage and precision needed
+  const TRACE = { time: 6, need: 0.85, prec: 0.72 }; // seconds to trace; coverage and precision needed
   function runePoints(id) {
     const r = RUNES[id] || RUNES.steampuff;
     let pts;
@@ -2047,11 +2071,11 @@
     requestAnimationFrame(traceLoop);
   }
   function traceScore(tr) {
-    const b = tr.box(), rune = runePoints(tr.id).map(([u, v]) => [b.x + u * b.s, b.y + v * b.s]), tol = b.s * 0.11;
+    const b = tr.box(), rune = runePoints(tr.id).map(([u, v]) => [b.x + u * b.s, b.y + v * b.s]), tol = b.s * 0.09; // stay close to the line
     const ink = tr.ink.flat(); if (ink.length < 4) { tr.cov = 0; tr.prec = 0; return; }
     tr.hit = rune.map(([x, y]) => ink.some(([a, c]) => (a - x) ** 2 + (c - y) ** 2 < tol * tol));
     tr.cov = tr.hit.filter(Boolean).length / rune.length;
-    const near = ink.filter(([a, c]) => rune.some(([x, y]) => (a - x) ** 2 + (c - y) ** 2 < tol * tol * 2.6)).length;
+    const near = ink.filter(([a, c]) => rune.some(([x, y]) => (a - x) ** 2 + (c - y) ** 2 < tol * tol * 2.1)).length;
     tr.prec = near / ink.length;
   }
   function traceLoop() {
@@ -2101,7 +2125,7 @@
     match.tracing = null; tapClearInputs(); last = performance.now();
     const p = F[0], o = F[1];
     if (ok) {
-      const acc = Math.min(1, (tr.cov + tr.prec) / 2), perfect = acc > 0.9;
+      const acc = Math.min(1, (tr.cov + tr.prec) / 2), perfect = acc > 0.93;
       p.perfectRune = perfect;
       tapStartSpecial(p, o, tr.i, 0.9 + 0.35 * acc);
       if (perfect) { match.stats.perfectRunes = (match.stats.perfectRunes || 0) + 1; flashScreen(); }
@@ -2117,7 +2141,9 @@
      spend the shared charge meter. Friend battles keep the classic controls. */
   /** The opponent's difficulty tier (0 = Chili Wonton … 6 = Grand Bao Champion); practice sparring counts as tier 0. */
   function tapTier() { return match && match.opp ? match.opp.tier : 0; }
-  function tapWindup(e) { const t = tapTier(); return TAP.windup * (t <= 0 ? 1.5 : t === 1 ? 1.25 : t >= 6 ? 0.92 : 1); }
+  const TIER_WINDUP = [1.5, 1.25, 1.08, 1.0, 0.94, 0.89, 0.84]; // tougher rivals give you a little less time to block / dodge
+  function tapWindup(e) { const t = Math.max(0, Math.min(6, tapTier())); return TAP.windup * TIER_WINDUP[t]; }
+  function tapSpWarn() { return TAP.spWarn * (1 - Math.max(0, tapTier()) * 0.025); } // rival specials: 0.9s down to ~0.77s
   function tapQueue(kind) {
     if (!match || match.mode !== 'tap' || match.paused || match.tracing || match.over || match.phase !== 'fight') return;
     tapQ = kind; // one input per press; a newer press replaces an older unhandled one
@@ -2416,7 +2442,7 @@
     if (e.style === 'mixed') { e.ai.mixT -= dt; if (e.ai.mixT <= 0) { e.ai.mixT = 7; e.ai.cur = pick(['charger', 'blocker', 'dodger']); } }
     if (e.spWarn) { // the rival is powering up a special
       if (e.state === 'stun' || e.state === 'ko' || match.over) { e.spWarn = null; tapCueEl(null); }
-      else if ((e.spWarn.t += dt) >= TAP.spWarn) { const i = e.spWarn.i; e.spWarn = null; tapCueEl(null); setState(e, 'idle'); tapStartSpecial(e, p, i, 1); match.stats.rivalSpecials = (match.stats.rivalSpecials || 0) + 1; }
+      else if ((e.spWarn.t += dt) >= tapSpWarn()) { const i = e.spWarn.i; e.spWarn = null; tapCueEl(null); setState(e, 'idle'); tapStartSpecial(e, p, i, 1); match.stats.rivalSpecials = (match.stats.rivalSpecials || 0) + 1; }
     }
     if (p.spGuard) { if (!e.spWarn && !(e.state === 'move' && e.mvMul)) p.spGuard = false; else p.shieldT = Math.max(p.shieldT || 0, 0.3); }
     // (tap battles: no passive special charging — your hits fill the meter; dodge energy refills by itself)

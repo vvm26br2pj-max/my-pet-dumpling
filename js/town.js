@@ -6,6 +6,8 @@
   const AW = 2000, AH = 667, SQ = { x: 400, y: 131, w: 1220, h: 407 };
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=5`;
   const PET_SIZE = 26, VIEW_H = 667; // the whole valley's height fills the screen
+  /** Your dumpling's size in town: a Large one is PET_SIZE, a Baby smaller, a Giant bigger. */
+  const petSize = () => PET_SIZE * DG.stageScale() / 0.8;
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const sq = (x, y) => ({ x: SQ.x + x, y: SQ.y + y }); // square-picture units → world
@@ -125,8 +127,8 @@
     const wrap = document.createElement('div');
     wrap.className = 'yd-wrap tn-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="Dumpling Town. Tap to walk; tap a building to visit it."></canvas>
-      <div class="yd-top"><button class="yd-btn" data-a="map">🗺️ Map</button><span class="yd-coins">🪙 <b>${DG.state.coins}</b></span></div>
-      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""></button></div>`;
+      <div class="yd-top"><span class="yd-coins">🪙 <b>${DG.state.coins}</b></span></div>
+      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
     DG.audio.setTrack('walk');
@@ -150,14 +152,27 @@
     }
     function petPet() {
       DG.audio.play(DG.stageIndex() === 0 ? 'babysqueak' : 'squeak'); pet.hop = 1; pet.mood = 'joy'; pet.moodT = 1.3;
-      for (let i = 0; i < 3; i++) hearts.push({ x: pet.x + rand(-8, 8), y: pet.y - PET_SIZE, vx: rand(-12, 12), vy: rand(-40, -26), t: 0 });
+      for (let i = 0; i < 3; i++) hearts.push({ x: pet.x + rand(-8, 8), y: pet.y - petSize(), vx: rand(-12, 12), vy: rand(-40, -26), t: 0 });
       const now = performance.now();
       if (now - lastPet > 900) { lastPet = now; DG.addNeeds({ happiness: 3 }); p.care.pets = (p.care.pets || 0) + 1; DG.state.counters.pets = (DG.state.counters.pets || 0) + 1; DG.save(); }
       if (DG.hasCoffee()) say('Mm. Yummy coffee ☕', 1.6);
       else if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Squee!']), 1.2);
     }
     function visit(pl) { walkTo(pl.door.x, pl.door.y, () => { if (pl.id === 'adoption') return offerAdoption(); if (SHOPS[pl.id]) return SHOPS[pl.id](); pet.flip = false; DG.audio.play('click'); say(pl.soon, 2.4); }); }
-    function goHome() { DG.audio.play('click'); close(); }
+    /** Walking home: the button dims, the screen fades to dark to the sound of footsteps, then you're back in your room. */
+    let leaving = false;
+    function goHome() {
+      if (leaving) return; leaving = true;
+      DG.audio.play('click');
+      const btn = wrap.querySelector('[data-a=home]'); if (btn) btn.classList.add('leaving');
+      const f = document.createElement('div'); f.className = 'tn-fade tn-fade-walk'; document.body.appendChild(f);
+      requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('on')));
+      [0, 300, 600, 900, 1200].forEach((ms) => setTimeout(() => DG.audio.play('plod'), ms));
+      setTimeout(() => {
+        close();
+        setTimeout(() => { f.classList.remove('on'); setTimeout(() => f.remove(), 1000); }, 150);
+      }, 1400);
+    }
     function sitOn(b) {
       if (npcs.some((n) => n.bench === b)) return walkTo(b.x, b.y + 18, () => say('Hi there! Room for two? 😊', 2));
       walkTo(b.x, b.y + 16, () => { pet.sit = b; pet.x = b.x; pet.y = b.y; pet.flip = false; DG.audio.play('pop'); DG.addNeeds({ happiness: 1 }); });
@@ -173,9 +188,10 @@
     /* your second dumpling (bought at Dumpling Adoption) follows along a step behind you */
     let comp = null; const trail = [];
     function makeComp() {
-      // one of your other dumplings tags along (by day: at night they're asleep in their rooms)
-      const c = DG.isNight() ? null : DG.household().find((d) => !d.asleep) || null; if (!c) { comp = null; return; }
-      comp = { type: c.type, look: c.look, accessory: c.accessory, name: c.name, x: pet.x - 20, y: pet.y + 4, flip: false, size: PET_SIZE * 0.86, walking: false, hop: 0, sayT: 0, say: '' };
+      // a dumpling you've just adopted walks round town with you; once you've taken it home it stays there
+      const c = DG.isNight() || !DG._townFriend ? null : DG.household().find((d) => d.adoptedAt === DG._townFriend) || null; if (!c) { comp = null; return; }
+      const cst = DG.stageForAge(c.growMs || 0);
+      comp = { type: c.type, look: c.look, accessory: c.accessory, stage: cst, name: c.name, x: pet.x - 20, y: pet.y + 4, flip: false, size: PET_SIZE * DG.stageScale(cst) / 0.8, walking: false, hop: 0, sayT: 0, say: '' };
       trail.length = 0;
     }
     function updateComp(dt) {
@@ -193,7 +209,7 @@
     }
     function drawComp() {
       const step = comp.walking ? Math.abs(Math.sin(T * 10 + 1)) * 3 : 0, hop = comp.hop > 0 ? Math.sin(comp.hop * Math.PI) * 11 : 0;
-      drawDumpling(comp, comp.x, comp.y, comp.size, { stage: 0, accessory: comp.accessory, hop: step + hop, flip: comp.flip, mood: comp.hop > 0 ? 'joy' : 'happy', run: comp.walking ? T * 14 : null, blink: ((T + 1.3) % 3.6) < 0.12 });
+      drawDumpling(comp, comp.x, comp.y, comp.size, { stage: comp.stage, accessory: comp.accessory, hop: step + hop, flip: comp.flip, mood: comp.hop > 0 ? 'joy' : 'happy', run: comp.walking ? T * 14 : null, blink: ((T + 1.3) % 3.6) < 0.12 });
     }
     function petComp() {
       DG.audio.play('babysqueak'); comp.hop = 1;
@@ -355,7 +371,7 @@
     cv.addEventListener('pointerup', (e) => {
       if (!down) return; const was = down; down = null; if (was.moved) return;
       const r = cv.getBoundingClientRect(), q = toWorld(e.clientX - r.left, e.clientY - r.top), u = { x: q.x - SQ.x, y: q.y - SQ.y };
-      if (Math.abs(q.x - pet.x) < PET_SIZE * 0.6 && q.y < pet.y + 5 && q.y > pet.y - PET_SIZE * 1.3) return petPet();
+      if (Math.abs(q.x - pet.x) < petSize() * 0.6 && q.y < pet.y + 5 && q.y > pet.y - petSize() * 1.3) return petPet();
       if (comp && Math.abs(q.x - comp.x) < comp.size * 0.6 && q.y < comp.y + 5 && q.y > comp.y - comp.size * 1.3) return petComp();
       const nn = npcs.find((n) => Math.abs(q.x - n.x) < n.size * 0.6 && q.y < n.y + 5 && q.y > n.y - n.size * 1.3);
       if (nn) return greet(nn);
@@ -376,7 +392,7 @@
     }
     function drawPet() {
       const step = pet.walking ? Math.abs(Math.sin(T * 10)) * 3 : 0, hop = pet.hop > 0 ? Math.sin(pet.hop * Math.PI) * 11 : 0;
-      drawDumpling(p, pet.x, pet.y, PET_SIZE, { coffee: DG.hasCoffee(), stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, hop: step + hop, flip: pet.flip, sit: !!pet.sit,
+      drawDumpling(p, pet.x, pet.y, petSize(), { coffee: DG.hasCoffee(), stage: DG.stageIndex(), accessory: p.accessory, trait: DG.traitShown(p), hop: step + hop, flip: pet.flip, sit: !!pet.sit,
         mood: pet.moodT > 0 ? pet.mood : pet.sit ? 'love' : 'happy', run: pet.walking ? T * 14 : null, squash: pet.sit ? 0.04 + Math.sin(T * 2) * 0.01 : 0 });
     }
     function drawNpc(n) {
@@ -578,10 +594,10 @@
       if (fnt) fountainStrips(fnt).forEach((st) => list.push(st));
       list.sort((a1, b1) => a1.y - b1.y).forEach((it) => it.draw());
       // anyone tucked behind the fountain still shows faintly through it, so you never lose your dumpling
-      ctx.globalAlpha = 0.45; if (behindFountain(pet.x, pet.y, PET_SIZE)) drawPet(); if (comp && behindFountain(comp.x, comp.y, comp.size)) drawComp(); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.45; if (behindFountain(pet.x, pet.y, petSize())) drawPet(); if (comp && behindFountain(comp.x, comp.y, comp.size)) drawComp(); ctx.globalAlpha = 1;
       // hearts and speech
       for (let i = hearts.length - 1; i >= 0; i--) { const h = hearts[i]; h.t += dt; if (h.t > 1.2) { hearts.splice(i, 1); continue; } h.x += h.vx * dt; h.y += h.vy * dt; ctx.globalAlpha = Math.min(1, (1.2 - h.t) * 2); ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💗', h.x, h.y); ctx.globalAlpha = 1; }
-      if (pet.sayT > 0) bubble(pet.say, pet.x, pet.y - PET_SIZE * 1.45, pet.sayT);
+      if (pet.sayT > 0) bubble(pet.say, pet.x, pet.y - petSize() * 1.45, pet.sayT);
       if (comp && comp.sayT > 0) bubble(comp.say, comp.x, comp.y - comp.size * 1.45, comp.sayT, comp.name);
       for (const n of npcs) if (n.sayT > 0) bubble(n.say, n.x, n.y - n.size * 1.4, n.sayT, n.name);
       drawSunRays();
@@ -593,6 +609,7 @@
     raf = requestAnimationFrame(frame);
 
     function close() {
+      DG._townFriend = null; // home now: your new friend lives in the house
       open_ = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
       wrap.classList.add('out'); setTimeout(() => wrap.remove(), 220);
       DG.audio.homeTrack(); if (DG.Home && DG.Home.renderHud) DG.Home.renderHud();

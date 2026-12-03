@@ -389,7 +389,7 @@
   function drawOther(d) {
     const o = oState(d), si = DG.stageForAge(d.growMs || 0), sz = otherSize(d);
     DG.draw.dumpling(ctx, { type: d.type, look: d.look, x: o.x, y: o.y, size: sz, t: T + d.adoptedAt % 7, mood: o.mood || otherMood(d), stage: si, flip: o.flip, hop: o.hop,
-      squash: Math.sin(T * 2.5 + 1) * 0.02, accessory: d.accessory, trait: d.trait, blink: o.blinkT < 0, gaze: o.flip ? -1 : 1 });
+      squash: Math.sin(T * 2.5 + 1) * 0.02, accessory: d.accessory, trait: DG.traitShown(d), blink: o.blinkT < 0, gaze: o.flip ? -1 : 1 });
   }
   function hitOther(pt) {
     return others().find((d) => { const o = oState(d), sz = otherSize(d); return Math.hypot(pt.x - o.x, pt.y - (o.y - sz * 0.5 - o.hop)) < sz * 0.62; });
@@ -463,9 +463,8 @@
     const arBtn = root.querySelector('[data-a="arena"]'); if (arBtn) arBtn.classList.toggle('is-locked', DG.stageIndex() < 1);
     CAM.measured = false;
     const bonus = root.querySelector('#h-bonus');
-    const bl = DG.butterLeft(), parts = [];
-    if (p.foodBonus) parts.push(`${DG.FOODS[p.foodBonus.food].icon} Next battle: <b>${p.foodBonus.label}</b>`);
-    if (bl > 0) parts.push(`❄️ Needs frozen: <b>${Math.ceil(bl / DG.HOUR)}h</b> left`);
+    const parts = [];
+    if (p.foodBonus && p.foodBonus.food !== 'butter') parts.push(`${DG.FOODS[p.foodBonus.food].icon} Next battle: <b>${p.foodBonus.label}</b>`); // no sign for butter
     bonus.hidden = !parts.length; bonus.innerHTML = parts.join(' · ');
     const sb = root.querySelector('#h-sleep');
     if (sb) {
@@ -996,7 +995,7 @@
           for (let x = 0; x < BW; x += 40) for (let y = 0; y < 260; y += 40) if (((x + y) / 40) % 2 === 0) c2.fillRect(x, y, 40, 40);
           c2.fillStyle = '#9fd6ff'; c2.beginPath(); c2.ellipse(cx, cy - 10, 220, 30, 0, 0, TAU); c2.fill();
           DG.draw.dumpling(c2, { type: p.type, look: p.look, x: cx, y: cy, size: U * 2, t, stage: DG.stageIndex(), shadow: false,
-            mood: phase === 'done' ? 'joy' : drag ? 'squeak' : 'happy', accessory: null, trait: p.trait, dirt: spots, squash: Math.sin(t * 3) * 0.015 });
+            mood: phase === 'done' ? 'joy' : drag ? 'squeak' : 'happy', accessory: null, trait: DG.traitShown(p), dirt: spots, squash: Math.sin(t * 3) * 0.015 });
           bubbles.forEach((b) => {
             const by = b.y + Math.sin(t * 2 + b.w) * 3;
             c2.fillStyle = 'rgba(255,255,255,0.85)'; c2.strokeStyle = 'rgba(140,190,240,0.9)'; c2.lineWidth = 2;
@@ -1137,17 +1136,17 @@
     DG.draw.room(ctx, { t: T, doorOpen, decor: st.equipped.decor, bowlFood, toys: st.inventory.toys, labels: false, home: st.home, top: CAM.E, bottom: CAM.F, sprites });
     if (p.asleep) {
       const b = R.spots.bed;
-      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: DG.bedPoint(860, 0).x, y: DG.bedPoint(0, 440).y, size: Math.min(s, 150 * DG.bedScale()), t: T, mood: 'sleeping', stage: si, accessory: p.accessory, trait: p.trait,
+      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: DG.bedPoint(860, 0).x, y: DG.bedPoint(0, 440).y, size: Math.min(s, 150 * DG.bedScale()), t: T, mood: 'sleeping', stage: si, accessory: p.accessory, trait: DG.traitShown(p),
         squash: Math.sin(T * 1.6) * 0.03, shadow: false });
       DG.draw.bedBlanket(ctx, true);
     } else if (P.inTub && R.attic) { // sitting in the bubbles: the bubbles, duck and towel are drawn back over the pet
       const tb = R.tub, ps = Math.min(s, tb.w * 0.52);
-      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: tb.x + tb.w * 0.64, y: tb.y + tb.h * 0.27 - P.hop * 0.3, size: ps, t: T, mood: 'joy', stage: si, accessory: null, trait: p.trait, shadow: false, squash: Math.sin(T * 3) * 0.03 });
+      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: tb.x + tb.w * 0.64, y: tb.y + tb.h * 0.27 - P.hop * 0.3, size: ps, t: T, mood: 'joy', stage: si, accessory: null, trait: DG.traitShown(p), shadow: false, squash: Math.sin(T * 3) * 0.03 });
       DG.atticBathOver(ctx, T);
     } else if (P.inTub) {
       const tb = R.tub;
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, R.W, tb.y + 34); ctx.clip();
-      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: tb.x + tb.w / 2, y: tb.y + 30 + s * 0.45 - P.hop * 0.3, size: s, t: T, mood: 'joy', stage: si, accessory: null, trait: p.trait, shadow: false, squash: Math.sin(T * 3) * 0.03 });
+      DG.draw.dumpling(ctx, { type: p.type, look: p.look, x: tb.x + tb.w / 2, y: tb.y + 30 + s * 0.45 - P.hop * 0.3, size: s, t: T, mood: 'joy', stage: si, accessory: null, trait: DG.traitShown(p), shadow: false, squash: Math.sin(T * 3) * 0.03 });
       ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
       for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(tb.x + 30 + i * 26, tb.y + 30 + Math.sin(T * 3 + i) * 3, 10 + (i % 3) * 2, 0, TAU); ctx.fill(); }
@@ -1181,7 +1180,7 @@
     const wobble = si === 0 ? Math.sin(T * 3.3) * 0.05 : 0;
     DG.draw.dumpling(ctx, {
       type: p.type, look: p.look, x: P.x, y: P.y, size: s, t: T, mood, stage: si, flip: P.flip, hop: P.hop,
-      coffee: DG.hasCoffee() && !p.asleep, squash: P.squash + breathe, rot: P.rot + wobble, accessory: partyT > 0 ? 'party' : p.accessory, trait: p.trait,
+      coffee: DG.hasCoffee() && !p.asleep, squash: P.squash + breathe, rot: P.rot + wobble, accessory: partyT > 0 ? 'party' : p.accessory, trait: DG.traitShown(p),
       blink: P.blinkOn > 0, gaze: P.flip ? -1 : 1,
       dirt: n.cleanliness < 45 ? dirtSpots(n.cleanliness) : null,
       drum: play && play.toy === 'drum' && !P.walking ? { hit: play.drum.hit, side: play.drum.side } : null,

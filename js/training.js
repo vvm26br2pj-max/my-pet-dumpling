@@ -21,7 +21,7 @@
   }
   function petOpts(extra) {
     const p = DG.pet();
-    return Object.assign({ type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: p.trait, t: T }, extra);
+    return Object.assign({ type: p.type, look: p.look, stage: DG.stageIndex(), accessory: p.accessory, trait: DG.traitShown(p), t: T }, extra);
   }
   function sky(top, bottom, h) {
     const gr = ctx.createLinearGradient(0, 0, 0, h || H);
@@ -1938,7 +1938,7 @@
         <canvas class="tg2-wf" width="${TGWF.w * 4}" height="${TGWF.h * 4}" aria-hidden="true"></canvas>
         <button class="tg2-home" id="t-home" aria-label="Home"></button>
         <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
-        <p class="tg2-info"><span>Play quick mini games to train your stats!<br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
+        <p class="tg2-info"><span>Once a day per game: <b>Easy +1 · Medium +1.5 · Hard +2</b><br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
         <button class="tg2-arrow l" data-step="-1" aria-label="Previous game">${CHEV(-1)}</button>
         <div class="tg2-tiles">${ids.map((id, k) => `<button class="tg2-tile" data-k="${k}" aria-label="${GAMES[id].name}"><img src="${ASSET(`tg2_tile_${id}.webp`)}" alt=""></button>`).join('')}</div>
         <button class="tg2-arrow r" data-step="1" aria-label="Next game">${CHEV(1)}</button>
@@ -1946,7 +1946,7 @@
           const gm = GAMES[id], v = Math.floor(p.stats[gm.stat]);
           return `<section class="tg2-card" style="background-image:url(${ASSET('tg2_card.webp')})">
             <h3 class="tg2-title"><span>${gm.name}</span></h3>
-            <div class="tg2-count">${v}/${cap}</div>
+            <div class="tg2-count">${v}/${cap}</div>${DG.trainedToday(id) ? '<div class="tg2-today">✓ Done today</div>' : ''}
             <div class="tg2-pic"><img src="${ASSET(`tg2_pic_${id}.webp`)}" alt=""><i class="sp a">${SPARK}</i><i class="sp b">${SPARK}</i><i class="sp c">${SPARK}</i></div>
             <div class="tg2-chip">${TG_CHIP[gm.stat]}</div>
             <div class="tg2-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%"></i></div>
@@ -2140,7 +2140,7 @@
     const p = DG.pet(), st = DG.STAT_INFO[def.stat];
     const perf = clamp(g.perf(), 0, 1);
     const tier = perf >= 0.75 ? 2 : perf >= 0.45 ? 1 : 0;
-    const res = DG.applyTraining(def.stat, tier, diff);
+    const res = DG.applyTraining(def.stat, gameId, diff);
     DG.addNeeds({ happiness: 3, fullness: -3 });
     p.care.trains++; DG.state.counters.trainings++;
     DG.state.counters.gamesTried[gameId] = true;
@@ -2159,7 +2159,8 @@
       <div class="stat-row result-row"><span class="stat-name">${st.icon} ${st.name}</span>
         <div class="bar"><div class="bar-fill" id="t-resbar" style="width:${(res.before / res.cap) * 100}%;background:${st.color}"></div></div>
         <b>${Math.floor(res.after)}<small>/${res.cap}</small></b></div>
-      <p class="gain">+${res.gain} ${st.name} · +${res.coins} 🪙${tier === 0 ? ' · Practice makes progress!' : ''}</p>
+      <p class="gain">${res.gain > 0 ? `+${res.gain} ${st.name}! 🎉 Come back tomorrow to train again.`
+        : res.already ? `You've already trained ${st.name} with this game today. Come back tomorrow! 🌙` : ''}</p>
       ${res.capped ? `<p class="note">🌱 ${st.name} has reached the cap for the ${DG.STAGES[DG.stageIndex()].name} stage. Growing bigger raises the cap!</p>` : ''}
       <div class="btn-row">
         <button class="btn primary" id="t-again">Play again <small>⚡${DIFFS[diff].cost}</small></button>
@@ -2196,6 +2197,7 @@
         }
       }
       const k = layout();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); // a fresh frame each time, so nothing from an earlier size lingers
       ctx.setTransform(k, 0, 0, k, 0, 0);
       g.draw();
       DG.draw.updateParticles(parts, dt);
