@@ -1998,7 +1998,7 @@
     PT = cssW < 640 && cssH > cssW * 1.05;
     W = PT ? 480 : 800;
     H = Math.max(300, Math.round((W * cssH) / cssW));
-    const dpr = Math.min(2, window.devicePixelRatio || 1), bw = Math.round(cssW * dpr), bh = Math.round(cssH * dpr);
+    const dpr = window.dgDpr(), bw = Math.round(cssW * dpr), bh = Math.round(cssH * dpr);
     if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
     return bw / W;
   }

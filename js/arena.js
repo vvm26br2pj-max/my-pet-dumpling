@@ -89,7 +89,7 @@
             <button class="ar-arrow r" data-step="1" aria-label="Next opponent">›</button>
           </div>
           <div class="ar-dots">${DG.OPPONENTS.map((o, i) => `<button class="ar-dot" data-k="${i}" aria-label="Opponent ${i + 1}"></button>`).join('')}</div>
-          <p class="ar-fine">Win to unlock the next challenger. You earn coins even if you lose!</p>
+          <p class="ar-fine">Win to unlock the next challenger. Each opponent gives 🪙1 for your first win against them each day.</p>
         </div>
         <div class="ar-section">
           <img class="ar-ribbon" src="img/ar_rib_mp.webp?v=1" alt="Multiplayer">
@@ -309,7 +309,7 @@
     DG.STAT_KEYS.forEach((k) => (stats[k] = avg * factor * (tweak[k] || 1)));
     const si = pDef.stageIdx;
     return {
-      isPlayer: false, name, shape, hex, accessory: acc, trait: null, stats, stageIdx: si, style, skill, bonus: null, hpBonus: (!practiceStyle && opp.hpBonus) || 0,
+      isPlayer: false, name, shape, hex, accessory: acc, trait: null, stats, stageIdx: si, sizeIdx: 3, style, skill, bonus: null, hpBonus: (!practiceStyle && opp.hpBonus) || 0,
       look: { eyes: { charger: 'lash', blocker: 'round', dodger: 'sparkle', mixed: 'wide' }[style] || 'round', cheeks: 'blush' }, colors2d: DG.draw.colorsFromHex(hex),
       moves: DG.STARTERS[shape].moves, canSpecial: si >= 2, canMove2: si >= 3, canUlt: si >= 4,
     };
@@ -1383,7 +1383,11 @@
     mustache: ['stache', 1.3, 0, [64, 349, 960, 674]], bowtie: ['chest', 1.05, 0, [64, 256, 960, 767]],
   };
   const DROP = { bao: 1, gyoza: 0.85, soup: 0.75 }; // the shumai's open top sits lower than a bao's knot
-  const STAGE_SIZE = [0.82, 0.88, 0.94, 1, 1.07];
+  /* Your dumpling's growth stage makes it a little bigger or smaller on screen (Baby → Giant). Arena opponents
+     stay one size (sizeIdx 3), so your own size shows. Upright iPads get slightly smaller sprites: their screen is
+     shorter for its width, so the full-size fighters crowded the ring. */
+  const STAGE_SIZE = [0.84, 0.89, 0.94, 1, 1.07];
+  const fighterScale = (f) => { const i = f.sizeIdx != null ? f.sizeIdx : f.stageIdx; return STAGE_SIZE[Math.min(4, i == null ? 3 : i)] * (window.DG_TABLET ? 0.86 : 1); };
   /* Where the floor is on the plate: world (x, z) → plate (u, v). */
   const PLATE = { U0: 0.5, AU: 0.45, V0: 0.47, AV: 0.16, W: 1080, H: 1920 };
   let colView = null; // { px, py, pw, ph, w, h, dpr }
@@ -1412,7 +1416,7 @@
     return new THREE.Vector3(x * k, 0, z * k);
   }
   /** How big a fighter's 1024-px pose canvas is drawn on screen. */
-  function fighterPx(f, ds) { return colView.pw * 0.4 * STAGE_SIZE[Math.min(4, f.stageIdx == null ? 3 : f.stageIdx)] * ds; }
+  function fighterPx(f, ds) { return colView.pw * 0.4 * fighterScale(f) * ds; }
 
   /* Tinted copies (rival colours, Closet colours, white hit-flash) cached per image + colour. */
   const TINT = {};
@@ -2706,7 +2710,7 @@
       // 2D coliseum: hide the 3D models; size the fighters' reach and height to the painted sprites
       F.forEach((f) => {
         f.mesh.g.visible = false;
-        const sf = STAGE_SIZE[Math.min(4, f.stageIdx == null ? 3 : f.stageIdx)], an = ANCH[f.shape].idle, unit = (0.4 * sf * Rt) / PLATE.AU / 1024;
+        const sf = fighterScale(f), an = ANCH[f.shape].idle, unit = (0.4 * sf * Rt) / PLATE.AU / 1024;
         f.radius = ((an[7][2] - an[7][0]) / 2) * unit * 0.8;
         f.mesh.topY = ((875 - an[3]) * unit) / S;
       });
@@ -2856,7 +2860,7 @@
     if (match.mode === 'tap') { tapCancelCue('pause'); tapClearInputs(); }
     DG.ui.modal({
       title: '⏸ Paused', dismissable: false,
-      html: `<p>Take a breather!</p>${match.practice ? '' : '<p class="fine">Leaving counts as a loss (you still get a few coins, and your snack bonus is used).</p>'}`,
+      html: `<p>Take a breather!</p>${match.practice ? '' : '<p class="fine">Leaving counts as a loss (and your snack bonus is used).</p>'}`,
       buttons: [{ label: '▶ Resume', cls: 'primary', onClick: () => { match.paused = false; last = performance.now(); } },
         { label: 'Leave match', cls: 'ghost', onClick: () => { match.paused = false; endMatch('lose', 'forfeit'); } }],
     });
@@ -2895,20 +2899,31 @@
     match.resultsShown = true;
     if (match.net) return netResults();
     const p = DG.pet(), st = DG.state, c = st.counters, result = match.result;
-    let coins = 0, lines = [];
+    let coins = 0, lines = [], champFirst = false;
     if (match.practice) {
       c.practice++; DG.unlock('practice');
       lines.push('Practice matches give no coins and don\'t use your snack bonus.');
     } else {
-      const tier = match.opp.tier, si = match.si;
-      coins = result === 'win' ? 12 + tier * 4 + si * 3 : result === 'draw' ? 8 + si : 5 + si;
-      DG.addCoins(coins);
       c.battles++;
       if (result === 'win') { c.wins++; st.beaten[match.opp.id] = true; DG.addNeeds({ happiness: 8 }); }
       else if (result === 'lose') { c.losses++; DG.addNeeds({ happiness: 2 }); lines.push(`${DG.ui.esc(p.name)} bounced right back — it had fun anyway!`); }
       else { c.draws++; DG.addNeeds({ happiness: 5 }); }
       DG.addNeeds({ energy: -3 });
       if (p.foodBonus) { lines.push(`${DG.FOODS[p.foodBonus.food].icon} Your ${DG.FOODS[p.foodBonus.food].name} bonus was used up.`); p.foodBonus = null; }
+      if (result === 'win' && match.opp.id === 'champion') { // the Champion Trophy goes in your room the first time
+        if (!st.inventory.decor.includes('trophy')) {
+          st.inventory.decor.push('trophy'); if (!st.equipped.decor.includes('trophy')) st.equipped.decor.push('trophy');
+          champFirst = true; lines.push('🏆 The <b>Champion Trophy</b> now stands in your room!');
+        } else lines.push('👑 Still the Grand Champion!');
+      }
+      // coins: 1 for your first win against each opponent each day; 20 for the first ever win over the Grand Bao Champion
+      if (result === 'win') {
+        const id = match.opp.id, pay = st.arenaPay && st.arenaPay.date === DG.today() ? st.arenaPay : (st.arenaPay = { date: DG.today(), ids: [] });
+        if (champFirst) { coins = 20; if (!pay.ids.includes(id)) pay.ids.push(id); }
+        else if (!pay.ids.includes(id)) { coins = 1; pay.ids.push(id); }
+        else lines.push(`You already won today's coin from ${DG.ui.esc(match.opp.name)}. Beat them again tomorrow for another!`);
+        if (coins) DG.addCoins(coins);
+      }
       const idx = DG.OPPONENTS.indexOf(match.opp), next = DG.OPPONENTS[idx + 1];
       if (result === 'win' && next) lines.push(next.minStage <= DG.stageIndex() ? `🔓 New challenger unlocked: <b>${next.name}</b>!` : `Next challenger <b>${next.name}</b> appears at the ${DG.STAGES[next.minStage].name} stage.`);
     }
@@ -2919,18 +2934,55 @@
     const titles = { win: '🏆 Victory!', lose: '💫 Nice try!', draw: '🤝 It\'s a draw!' };
     const CHEERS = ['What a champion!', 'Unstoppable!', 'Dumpling power!', 'Flawless steaming!', 'The crowd goes wild!', 'Legendary!'];
     const won = result === 'win';
-    DG.ui.modal({
+    const goHome = () => { DG.ui.show('home'); if (champFirst) setTimeout(() => DG.Home && DG.Home.celebrate && DG.Home.celebrate('🏆 Look at our trophy!'), 700); };
+    const show = () => DG.ui.modal({
       cls: won ? 'ar-win-modal' : '', title: won ? '' : (match.practice ? 'Practice: ' : '') + titles[result], dismissable: false,
       html: `${won ? `<div class="ar-win-head"><div class="ar-win-stars" aria-hidden="true">⭐ ⭐ ⭐</div><h2>${match.practice ? 'Practice ' : ''}VICTORY!</h2>
           <p class="ar-win-cheer">${pick(CHEERS)} <b>${DG.ui.esc(a.name)}</b> beat <b>${DG.ui.esc(b.name)}</b>!</p></div>` : ''}<p>${DG.ui.esc(a.name)} ${Math.round((a.hp / a.maxHp) * 100)}% health · ${DG.ui.esc(b.name)} ${Math.round((b.hp / b.maxHp) * 100)}% health${match.how === 'time' ? ' (time ran out — higher health % wins)' : ''}</p>
-        ${coins ? `<p class="gain">+${coins} 🪙 Dumpling Coins</p>` : ''}
+        ${coins ? `<p class="gain">+${coins} 🪙 Dumpling Coin${coins === 1 ? '' : 's'}</p>` : ''}
         ${lines.map((l) => `<p>${l}</p>`).join('')}
         ${match.mode === 'tap'
           ? `<p class="fine">Tap controls · Blocked <b>${match.stats.blocks}</b> 🔵 · Dodged <b>${match.stats.dodges}</b> 🔴 · Specials used <b>${match.stats.specials}</b> · Best combo <b>${match.stats.maxCombo}</b></p>`
           : `<p class="fine">Classic controls · Best combo <b>${match.stats.maxCombo}</b> · Perfect dodges <b>${match.stats.perfect}</b> · Parries <b>${match.stats.parries}</b> · Smashes <b>${match.stats.smashes}</b></p>`}
         <p class="fine">Battle health is separate from home needs — everyone is fully healed now.</p>`,
-      buttons: [{ label: '🏠 Return home', cls: 'primary', onClick: () => DG.ui.show('home') }, { label: 'Arena lobby', cls: 'ghost', onClick: () => lobby() }],
+      buttons: [{ label: '🏠 Return home', cls: 'primary', onClick: goHome }, { label: 'Arena lobby', cls: 'ghost', onClick: () => lobby() }],
     });
+    if (champFirst) championCeremony(a, goHome, show); else show();
+  }
+
+  /** The big moment: beating the Grand Bao Champion for the first time. A full-screen party with spinning
+      light rays, falling confetti, a trumpet fanfare, the trophy dropping in and your dumpling bouncing for joy. */
+  function championCeremony(fighter, goHome, next) {
+    const p = DG.pet(), esc = DG.ui.esc, COLS = ['#ffd34a', '#ff7a7a', '#7ad0ff', '#9be27a', '#ff9ee0', '#ffffff', '#ffb347'];
+    DG.audio.play('champion'); setTimeout(() => DG.audio.play('cheer'), 1600); setTimeout(() => DG.audio.play('xylo'), 2600);
+    const ov = document.createElement('div'); ov.className = 'champ-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    const conf = Array.from({ length: 70 }, (_, i) => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(2.6 + Math.random() * 2.4).toFixed(2)}s;--w:${(Math.random() * -5).toFixed(2)}s;--c:${COLS[i % COLS.length]};--r:${Math.round(Math.random() * 720 - 360)}deg;--x:${Math.round(Math.random() * 80 - 40)}px;${i % 3 ? '' : 'border-radius:50%;'}"></i>`).join('');
+    const word = (w, d0) => [...w].map((ch, i) => `<span style="animation-delay:${(d0 + i * 0.06).toFixed(2)}s">${ch}</span>`).join('');
+    ov.innerHTML = `<div class="champ-rays" aria-hidden="true"></div><div class="champ-conf" aria-hidden="true">${conf}</div>
+      <div class="champ-card">
+        <div class="champ-trophy" aria-hidden="true"><b class="champ-burst"></b><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/trophy.webp']) || 'img/trophy.webp?v=1'}" alt=""></div>
+        <h2 class="champ-title"><span class="champ-l1">${word('GRAND', 1.5)}</span><span class="champ-l2">${word('CHAMPION!', 1.85)}</span></h2>
+        <canvas class="champ-pet" width="300" height="220" aria-hidden="true"></canvas>
+        <p class="champ-sub"><b>${esc(fighter.name)}</b> beat the <b>${esc(match.opp.name)}</b> and is the best dumpling in the Steamer Arena!</p>
+        <p class="champ-prize">🏆 <b>Champion Trophy</b> won! <b class="champ-coins">+20 🪙</b><br><small>It's standing in the top-left corner of your room.</small></p>
+        <div class="champ-btns"><button class="btn primary" data-k="home">🏠 See my trophy</button><button class="btn ghost" data-k="next">Continue</button></div>
+      </div>`;
+    document.getElementById('modal-root').appendChild(ov);
+    // your dumpling bouncing for joy, wearing what it wears
+    const cv = ov.querySelector('.champ-pet'), c = cv.getContext('2d'), dpr = window.dgDpr ? window.dgDpr() : 2, t0 = performance.now();
+    cv.width = 300 * dpr; cv.height = 220 * dpr;
+    let raf = 0;
+    const frame = (now) => {
+      const t = (now - t0) / 1000, hop = Math.abs(Math.sin(t * 5)) * 26;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, 300, 220);
+      try { DG.draw.dumpling(c, { type: p.type, look: p.look, x: 150, y: 196 - hop, size: 150, t, mood: 'joy', stage: DG.stageIndex(), accessory: p.accessory, shadow: false, squash: hop < 4 ? 0.08 : 0 }); } catch (e) {}
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    const shower = setInterval(() => { if (typeof confetti3d === 'function') try { confetti3d(); } catch (e) {} }, 1400);
+    const end = (go) => { cancelAnimationFrame(raf); clearInterval(shower); DG.audio.play('click'); ov.classList.add('out'); setTimeout(() => ov.remove(), 300); go(); };
+    ov.querySelector('[data-k=home]').onclick = () => end(goHome);
+    ov.querySelector('[data-k=next]').onclick = () => end(next);
   }
 
 

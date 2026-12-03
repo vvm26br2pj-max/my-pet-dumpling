@@ -89,7 +89,7 @@
 
     /** Keep a canvas crisp: sets backing size from CSS size; returns scale from logical to device px. */
     fitCanvas(canvas, logicalW, logicalH) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = window.dgDpr();
       const w = canvas.clientWidth || logicalW;
       const h = (w * logicalH) / logicalW;
       canvas.style.height = h + 'px';

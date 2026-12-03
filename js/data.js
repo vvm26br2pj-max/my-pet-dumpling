@@ -266,6 +266,7 @@ window.DG = window.DG || {};
     beanbag:  { name: 'Beanbag',         icon: '🛋️', price: 30 },
     teddy:    { name: 'Teddy Bear',      icon: '🧸', price: 25 },
     floorlamp:{ name: 'Star Lamp',       icon: '🏮', price: 30 },
+    trophy:   { name: 'Champion Trophy', icon: '🏆', price: 0, award: 'Beat the Grand Bao Champion in the Arena to win it!' }, // not sold: won in the Arena
   };
 
   DG.ARENAS = {

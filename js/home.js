@@ -909,13 +909,18 @@
     wakeIfAsleep();
     if (p.needs.cleanliness >= 98) { say('Already sparkly!'); DG.ui.toast(`${pname()} is already squeaky clean!`); return; }
     busy = true; say(pick(['Bath time!', 'Splish splash!', 'Bubbles!']), 1.4);
+    // too big for the tub (it would have to shrink to fit): just wander over beside it and start the bath
+    if (DG.stage().scale > 0.75) { // Medium and up; Baby and Small still climb in
+      walkTo(R.spots.tub, () => { P.flip = true; busy = false; bathModal(true); });
+      return;
+    }
     walkTo(R.spots.tub, () => {
       P.flip = true; P.hopV = 420; DG.audio.play('splash'); P.inTub = true;
       for (let i = 0; i < 10; i++) parts.push({ kind: 'bubble', x: R.spots.tub.x + rand(-60, 60), y: R.tub.y + 30, vx: rand(-30, 30), vy: rand(-90, -40), size: rand(5, 10), life: 1, max: 1 });
       setTimeout(() => { busy = false; bathModal(); }, 650);
     });
   }
-  function bathModal() {
+  function bathModal(beside) {
     const p = DG.pet();
     const BW = 520, BH = 400;
     const n = Math.max(5, Math.min(12, Math.round((100 - p.needs.cleanliness) / 7)));
@@ -931,7 +936,8 @@
       buttons: [{ label: 'Done', cls: 'ghost' }],
       onClose() {
         cancelAnimationFrame(raf2);
-        P.inTub = false; P.flip = false; P.x = R.spots.tub.x + 70; P.hopV = 380;
+        if (beside) P.flip = false; // it never got in: it just turns back round
+        else { P.inTub = false; P.flip = false; P.x = R.spots.tub.x + 70; P.hopV = 380; }
         if (!done) {
           const frac = spots.filter((s) => s.done).length / spots.length * 0.6 + (phase === 'rinse' ? 0.3 : 0);
           p.needs.cleanliness = Math.min(100, startClean + (100 - startClean) * frac);
@@ -1115,7 +1121,7 @@
     const p = DG.pet(); if (!p) return;
     if (!CAM.measured || (R.layout === 'tall' && DG.atticReady())) { CAM.measured = false; layoutRoom(); } // the attic art finished loading: switch to it
     if (CAM.on) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1), bw = Math.round(CAM.cssW * dpr), bh = Math.round(CAM.cssH * dpr);
+      const dpr = window.dgDpr(), bw = Math.round(CAM.cssW * dpr), bh = Math.round(CAM.cssH * dpr);
       canvas.style.height = CAM.cssH + 'px';
       if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
       // follow the dumpling unless you've just swiped around
@@ -1126,6 +1132,9 @@
       const k = DG.ui.fitCanvas(canvas, R.W, R.H + CAM.F);
       ctx.setTransform(k, 0, 0, k, 0, 0);
     }
+    // phones shrink the art a lot: high-quality scaling keeps rounded edges (the bowl) smooth. Upright iPads now draw
+    // at about the art's own size, so the cheaper default is fine there and keeps the frame rate up.
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = window.DG_TABLET ? 'low' : 'high';
     const st = DG.state;
     const si = DG.stageIndex(), s = size();
     // your dumpling and the ball are depth-sorted with the furniture, so they can go behind the bath, bed and so on
@@ -1157,7 +1166,7 @@
     drawPlay();
     parts.forEach((pp) => DG.draw.particle(ctx, pp));
     if (CAM.on && CAM.vw > R.W + 1) { // zoomed out past the room's sides (iPad): plain black strips either side
-      const dpr = Math.min(2, window.devicePixelRatio || 1), gw = Math.ceil(-CAM.x * dpr * CAM.s);
+      const dpr = window.dgDpr(), gw = Math.ceil(-CAM.x * dpr * CAM.s);
       if (gw > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, gw, canvas.height); ctx.fillRect(canvas.width - gw, 0, gw, canvas.height); ctx.restore(); }
     }
     if (P.speechT > 0 && P.speech) {
@@ -1187,44 +1196,46 @@
     });
     if (n.cleanliness < 35) drawStink(P.x, P.y - P.hop, s, n.cleanliness);
   }
-  /** Stink lines rising off a dirty dumpling and little flies buzzing around it. */
+  /** Little flies buzzing around a dirty dumpling (no stink lines). Painted sprite: 3 wing frames in one strip. */
+  const FLY = (() => { if (typeof Image === 'undefined') return null; const im = new Image(); im.decoding = 'async';
+    im.src = (window.DG_ASSETS && window.DG_ASSETS['img/fly.webp']) || 'img/fly.webp?v=1'; return im; })();
+  const FLY_SEQ = [0, 1, 2, 1]; // wings up, level, down, level
+  // each fly wanders on its own: it picks a new spot near the dumpling every so often, darts there with a little
+  // jitter and overshoot, sometimes hovers, and changes speed — so no two flies move alike
+  const flyState = [];
+  let flyLastT = 0;
   function drawStink(x, y, s, clean) {
-    const k = Math.min(1, (35 - clean) / 25); // 0 just dirty .. 1 filthy
-    const top = y - s * 0.75;
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // wavy stink lines drifting upward
-    const lines = 2 + Math.round(k);
-    for (let i = 0; i < lines; i++) {
-      const ph = ((T * 0.55 + i / lines) % 1), lx = x + (i - (lines - 1) / 2) * s * 0.32, ly = top - ph * s * 0.45;
-      ctx.globalAlpha = (0.35 + 0.45 * k) * Math.sin(ph * Math.PI);
-      ctx.strokeStyle = '#8fa85a'; ctx.lineWidth = Math.max(2.5, s * 0.03);
-      ctx.beginPath();
-      for (let j = 0; j <= 10; j++) {
-        const t = j / 10, yy = ly - t * s * 0.32, xx = lx + Math.sin(t * Math.PI * 2 + T * 3 + i) * s * 0.045;
-        j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);
+    if (!FLY || !FLY.complete || !FLY.naturalWidth) return;
+    const fw = FLY.naturalWidth / 3, fh = FLY.naturalHeight, W = 26, H = W * fh / fw;
+    const n = clean < 15 ? 3 : 2, dt = Math.min(0.05, Math.max(0, T - flyLastT)); flyLastT = T;
+    const cx = x, cy = y - s * 0.6, rx = s * 0.75, ry = s * 0.45; // the cloud of air around the dumpling they buzz in
+    const pickTarget = (f) => { f.tx = rand(-1, 1); f.ty = rand(-1, 0.7); f.next = rand(0.35, 1.6); f.speed = rand(2.5, 6); f.hover = Math.random() < 0.25 ? rand(0.3, 0.9) : 0; };
+    while (flyState.length < n) { const f = { px: rand(-1, 1), py: rand(-1, 0.5), vx: 0, vy: 0, dir: 1, ph: Math.random() * 9, flap: rand(22, 30) }; pickTarget(f); flyState.push(f); }
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const f = flyState[i];
+      f.next -= dt; if (f.next <= 0) pickTarget(f);
+      if (f.hover > 0) { f.hover -= dt; f.vx *= 0.85; f.vy *= 0.85; } // hang in the air for a moment
+      else { // steer toward the target (springy, so they overshoot a little), plus random jitter
+        f.vx += ((f.tx - f.px) * f.speed * 3 - f.vx * 2.2) * dt + rand(-1, 1) * 6 * dt;
+        f.vy += ((f.ty - f.py) * f.speed * 3 - f.vy * 2.2) * dt + rand(-1, 1) * 6 * dt;
       }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    // flies orbiting in loopy figure-eights
-    const flies = clean < 15 ? 3 : 2;
-    for (let i = 0; i < flies; i++) {
-      const a = T * (2.2 + i * 0.4) + i * 2.1;
-      const fx = x + Math.sin(a) * s * 0.7, fy = y - s * 0.6 + Math.sin(a * 2) * s * 0.22 - i * s * 0.08;
-      const dir = Math.cos(a) > 0 ? 1 : -1, flap = Math.sin(T * 60 + i) > 0;
-      ctx.save(); ctx.translate(fx, fy); ctx.scale(1.8, 1.8); ctx.translate(-fx, -fy);
-      ctx.fillStyle = 'rgba(210,235,255,0.85)'; ctx.strokeStyle = 'rgba(90,110,130,0.7)'; ctx.lineWidth = 1;
-      [-1, 1].forEach((w) => { // wings
-        ctx.beginPath(); ctx.ellipse(fx - dir * 1, fy - 4, 4, flap ? 2.5 : 4.5, w * 0.6 - dir * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      });
-      ctx.fillStyle = '#2b2b30'; ctx.beginPath(); ctx.ellipse(fx, fy, 4.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(fx + dir * 4.2, fy - 0.5, 2.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(fx + dir * 5, fy - 1.2, 0.9, 0, Math.PI * 2); ctx.fill();
-      if (Math.sin(a * 3) > 0.92) { ctx.fillStyle = 'rgba(70,70,80,0.6)'; ctx.font = '600 11px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('bzz', fx, fy - 9); }
+      f.px += f.vx * dt; f.py += f.vy * dt;
+      f.px = Math.max(-1.3, Math.min(1.3, f.px)); f.py = Math.max(-1.3, Math.min(1, f.py));
+      if (Math.abs(f.vx) > 0.15) f.dir = f.vx > 0 ? 1 : -1;
+      f.ph += dt;
+      const fx = cx + f.px * rx + Math.sin(f.ph * 13) * 1.2, fy = cy + f.py * ry + Math.cos(f.ph * 17) * 1.2; // tiny buzz wobble
+      const fr = FLY_SEQ[Math.floor(f.ph * f.flap) % 4];
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.max(-0.35, Math.min(0.35, f.vy * 0.12))); ctx.scale(f.dir, 1);
+      ctx.drawImage(FLY, fr * fw, 0, fw, fh, -W / 2, -H / 2, W, H);
       ctx.restore();
+      if (f.hover > 0.2 && Math.sin(f.ph * 5) > 0.6) { ctx.fillStyle = 'rgba(70,70,80,0.55)'; ctx.font = '600 9px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('bzz', fx, fy - H * 0.6); }
     }
     ctx.restore();
   }
+
+
+
   const dirtCache = {};
   function dirtSpots(clean) {
     const n = Math.round((45 - clean) / 7) + 1;

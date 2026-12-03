@@ -62,6 +62,15 @@
     special() { tone(300, 0.35, 'sawtooth', 0.08, 900); noise(0.35, 0.15, 2000); },
     cheer() { noise(0.9, 0.12, 2600); noise(0.6, 0.08, 1500, 0.15); },
     fanfare() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.15, null, i * 0.11)); },
+    /** Beating the Grand Bao Champion: a drum roll, a trumpet call, then a big held chord with the crowd. */
+    champion() {
+      for (let i = 0; i < 16; i++) noise(0.05, 0.08 + i * 0.012, 700, i * 0.055);
+      const d = 0.95;
+      [[523, 0], [523, 0.14], [523, 0.28], [784, 0.42]].forEach(([f, o]) => { tone(f, 0.15, 'square', 0.06, null, d + o); tone(f * 2, 0.15, 'triangle', 0.05, null, d + o); });
+      [523, 659, 784, 1046].forEach((f) => tone(f, 1.5, 'triangle', 0.11, null, d + 0.62));
+      tone(1568, 1.3, 'sine', 0.07, null, d + 0.9); tone(130, 0.5, 'sine', 0.3, 65, d + 0.62);
+      noise(1.4, 0.1, 2600, d + 0.62);
+    },
     levelup() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'triangle', 0.16, null, i * 0.12)); tone(1568, 0.6, 'sine', 0.1, null, 0.6); },
     xylo() { [1046, 1318, 1568, 2093, 1568, 2093, 2637].forEach((f, i) => { tone(f, 0.45, 'sine', 0.2, null, i * 0.11); tone(f * 4, 0.07, 'sine', 0.05, null, i * 0.11); }); }, // happy xylophone run
     sad() { [392, 349, 311].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, null, i * 0.18)); },

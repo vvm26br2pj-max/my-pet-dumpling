@@ -20,6 +20,17 @@
     root.classList.toggle('tablet', window.DG_TABLET);
     if (m.getAttribute('content') !== want) m.setAttribute('content', want);
   }
+  /* canvas sharpness: on an upright iPad the 480-wide page is blown up to the screen (about 1.7x),
+     so canvases need that many more pixels to stay crisp */
+  window.dgDpr = function (cap) {
+    var d = window.devicePixelRatio || 1;
+    if (window.DG_TABLET) {
+      var k = Math.min(screen.width, screen.height) / (document.documentElement.clientWidth || 480);
+      if (k > 1.05) d *= Math.min(2.2, k);
+      return Math.min(4, d);
+    }
+    return Math.min(cap || 2, d);
+  };
   apply();
   window.addEventListener('orientationchange', function () { setTimeout(apply, 60); });
   window.addEventListener('resize', apply);
@@ -33,7 +44,7 @@
 <title>My Pet Dumpling</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=340">
+<link rel="stylesheet" href="css/style.css?v=347">
 </head>
 <body>
 <div class="rotate-ov" aria-live="polite"><div class="rotate-card"><canvas id="rotate-pet" width="240" height="220" aria-hidden="true"></canvas><b>Turn me upright!</b><span>My Pet Dumpling plays best held upright 🔄</span></div></div>
@@ -49,20 +60,20 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="js/data.js?v=283"></script>
-<script src="js/state.js?v=289"></script>
-<script src="js/audio.js?v=294"></script>
-<script src="js/draw.js?v=326"></script>
-<script src="js/ui.js?v=282"></script>
-<script src="js/home.js?v=329"></script>
-<script src="js/menus.js?v=303"></script>
+<script src="js/data.js?v=284"></script>
+<script src="js/state.js?v=291"></script>
+<script src="js/audio.js?v=295"></script>
+<script src="js/draw.js?v=343"></script>
+<script src="js/ui.js?v=283"></script>
+<script src="js/home.js?v=337"></script>
+<script src="js/menus.js?v=308"></script>
 <script src="js/townmap.js?v=10"></script>
-<script src="js/yard.js?v=36"></script>
+<script src="js/yard.js?v=37"></script>
 <script src="js/store.js?v=3"></script>
 <script src="js/town_talk.js?v=3"></script>
-<script src="js/town.js?v=19"></script>
-<script src="js/training.js?v=326"></script>
-<script src="js/arena.js?v=286"></script>
+<script src="js/town.js?v=20"></script>
+<script src="js/training.js?v=327"></script>
+<script src="js/arena.js?v=289"></script>
 <script src="js/main.js?v=285"></script>
 <!-- DEVELOPER CODES: testing only. Delete this line and js/dev.js before release. -->
 <script src="js/dev.js?v=282"></script>

@@ -135,7 +135,7 @@
 
     let W = 0, H = 0, S = 1;
     function resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = window.dgDpr();
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.max(W / AW, H / VIEW_H); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }

@@ -27,6 +27,7 @@
     const d = new Date(DG.now());
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
+  DG.today = today;
 
   function defaults() {
     return {
@@ -83,6 +84,8 @@
       const inv = DG.state.inventory;
       if (inv.decor.includes('bunting')) { inv.decor = inv.decor.filter((d) => d !== 'bunting'); DG.state.coins += 20; }
       DG.state.equipped.decor = DG.state.equipped.decor.filter((d) => d !== 'bunting');
+      // already beat the Grand Bao Champion before the trophy existed: it's yours, and on show
+      if (DG.state.beaten && DG.state.beaten.champion && !inv.decor.includes('trophy')) { inv.decor.push('trophy'); DG.state.equipped.decor.push('trophy'); }
       if (!DG.CHEEKS[p.look.cheeks]) p.look.cheeks = 'blush'; // e.g. removed War Paint
       // Berry Bites were removed: refund any left and pick a new favourite
       if (inv.food.berry) { DG.state.coins += inv.food.berry * 6; delete inv.food.berry; }

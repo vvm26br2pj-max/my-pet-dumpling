@@ -181,12 +181,6 @@
     else if (OF && OF.acc) accessory(ctx, OF.acc, u, g, t, type);
     else if (o.accessory) accessory(ctx, o.accessory, u, g, t, type);
     if (o.coffee) coffeeCup(ctx, u, col, ol, t, type);
-    if ((o.stage || 0) >= 4) {
-      for (let i = 0; i < 3; i++) {
-        const a = t * 1.5 + i * 2.1;
-        sparkle(ctx, Math.cos(a) * 1.25 * u, (g.mid - 0.2) * u + Math.sin(a * 1.3) * 0.6 * u, 0.08 * u * (0.6 + 0.4 * Math.sin(t * 4 + i)), '#ffd75a');
-      }
-    }
     ctx.restore();
   }
 
@@ -669,7 +663,6 @@
       ctx.restore();
       shine(-0.24 * u, -0.26 * u, 0.1 * u, 0.04 * u, -0.6);
       ctx.beginPath(); ctx.arc(0, -0.415 * u, 0.045 * u, 0, TAU); paint('#3f7fd6', '#3f7fd6');
-      sparkle(ctx, 0.2 * u, -0.2 * u, 0.08 * u, '#ffd36a', '#c78a14');
       // brim sticking out to the front-right, with a darker underside
       ctx.beginPath(); ctx.ellipse(0.33 * u, 0.04 * u, 0.4 * u, 0.1 * u, 0.06, 0, TAU); paint(grad(-0.06 * u, 0.14 * u, '#3a76cc'), '#2f6cc4');
       ctx.save(); ctx.beginPath(); ctx.ellipse(0.33 * u, 0.04 * u, 0.4 * u, 0.1 * u, 0.06, 0, TAU); ctx.clip();
@@ -971,7 +964,7 @@
     'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
   const A2F = {};
   if (typeof Image !== 'undefined') A2N.forEach((n) => {
-    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=9`; A2[n] = im;
+    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=16`; A2[n] = im;
   });
   DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
   // where each piece sits in the picture: [centre x, bottom y, width, height squash]
@@ -1001,6 +994,26 @@
       bedO: [365.8, 293.5], bedK: 0.1656, pos: {}, deco: {}, walkMin: 345,
     };
   })();
+  /** An attic piece recoloured to the walls (the beanbag), keeping its shading; its yellow button stays yellow. */
+  const A2REC = {};
+  function a2Tinted(n, color) {
+    const key = n + color; if (A2REC[key]) return A2REC[key];
+    const im = A2[n], c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d');
+    x.drawImage(im, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-over';
+    try { // put the yellow button back
+      const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const ox = o.getContext('2d'); ox.drawImage(im, 0, 0);
+      const src = ox.getImageData(0, 0, c.width, c.height).data, out = x.getImageData(0, 0, c.width, c.height), d = out.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = src[i], g = src[i + 1], b = src[i + 2]; if (!r || g / r < 0.6) continue;
+        const k = Math.max(0, Math.min(1, (0.75 - b / Math.max(1, g)) / 0.3)); if (!k) continue;
+        d[i] += (r - d[i]) * k; d[i + 1] += (g - d[i + 1]) * k; d[i + 2] += (b - d[i + 2]) * k;
+      }
+      x.putImageData(out, 0, 0);
+    } catch (e) {}
+    return (A2REC[key] = c);
+  }
   /* Decorate recolours the painted walls / floor: a colour + pattern layer, shaded like the picture, kept inside the wall or floor mask. */
   const ACACHE = {};
   function atticSurface(kind, key, paint) {
@@ -1010,6 +1023,12 @@
     c.save(); c.scale(s2, s2); c.translate(0, AOY); paint(c); c.restore();
     c.globalCompositeOperation = 'multiply'; c.drawImage(A2.shade, 0, 0, cv.width, cv.height);
     c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0, cv.width, cv.height);
+    if (kind === 'ceil') { // the middle (ridge) beam goes back on top with straight, smooth edges, so the paint meets it cleanly
+      const kx = cv.width / 1087, ky = cv.height / 1447;
+      c.globalCompositeOperation = 'source-over'; c.save(); c.beginPath();
+      c.moveTo(520.6 * kx, 0); c.lineTo(569.4 * kx, 0); c.lineTo(560.4 * kx, 300 * ky); c.lineTo(525.6 * kx, 300 * ky); c.closePath(); c.clip();
+      c.drawImage(A2.room, 0, 0, cv.width, cv.height); c.restore();
+    }
     ACACHE[kind] = { key, cv }; return cv;
   }
   const FART = {}, CARPC = {};
@@ -1074,13 +1093,13 @@
     const wl = ctx.createRadialGradient(wcx, wb.y + wb.h * 0.4, 20, wcx, wb.y + wb.h * 0.4, W * 0.55);
     wl.addColorStop(0, L.day < 0.35 ? 'rgba(160,170,255,0.10)' : L.warm > 0.3 ? `rgba(255,190,130,${0.25 * L.day})` : `rgba(255,250,235,${(L.wet ? 0.12 : 0.3) * L.day})`); wl.addColorStop(1, 'rgba(255,250,235,0)');
     ctx.fillStyle = wl; ctx.fillRect(0, top, W, floorY - top);
-    // ceiling lights
+    // the window (day / night) with its curtains
+    if (!atticCurtains(ctx, home.curtain, night)) atticVariant(ctx, 'window', night);
+    // fairy lights go on after the curtains, so they hang in front of them
     if (decor.includes('lights')) {
       const b = aput(ctx, 'lights');
       if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.35 + 0.1 * Math.sin(t * 3)); ctx.drawImage(A2.lights, b.x, b.y, b.w, b.h); ctx.restore(); }
     }
-    // the window (day / night)
-    if (!atticCurtains(ctx, home.curtain, night)) atticVariant(ctx, 'window', night);
     // wall decorations
     if (decor.includes('painting')) aput(ctx, 'painting');
     if (decor.includes('poster')) aput(ctx, 'poster');
@@ -1101,9 +1120,10 @@
     if (decor.includes('beanbag')) back.push('beanbag');
     if (decor.includes('fish')) back.push('fish');
     if (decor.includes('floorlamp')) back.push('floorlamp');
-    back.forEach((n) => { shadow(n); if (n === 'fish') atticFish(ctx, t); else aput(ctx, n); });
+    back.forEach((n) => { shadow(n); if (n === 'fish') atticFish(ctx, t); else if (n === 'beanbag') { const b = abox(n); ctx.drawImage(a2Tinted('beanbag', themeColor(wall)), b.x, b.y, b.w, b.h); } else aput(ctx, n); });
     if (decor.includes('floorlamp')) { const b = abox('floorlamp'), g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.55, 3, b.x + b.w / 2, b.y + b.h * 0.55, 55);
       g.addColorStop(0, `rgba(255,220,130,${0.3 + 0.35 * night})`); g.addColorStop(1, 'rgba(255,220,130,0)'); ctx.fillStyle = g; ctx.fillRect(b.x - 50, b.y - 30, b.w + 100, b.h + 60); }
+    if (decor.includes('trophy')) drawTrophy(ctx, 180 * AK, 930 * AK - AOY, 92, t, night);
     if (decor.includes('rug')) atticRug(ctx, wall);
     // furniture and anything on the floor, back to front by where it touches the floor
     const bb = abox('bed'), tb = abox('bath'), kb = abox('basket'), ob = abox('bowl');
@@ -1127,9 +1147,9 @@
       g.addColorStop(0, L.day < 0.35 ? `rgba(150,170,255,${0.12 * a * pulse})` : L.warm > 0.3 ? `rgba(255,185,120,${0.3 * a * pulse * L.day * bk})` : `rgba(255,245,210,${0.32 * a * pulse * L.day * bk})`); g.addColorStop(1, 'rgba(255,245,210,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(xa, y0); ctx.lineTo(xa + sw, y0); ctx.lineTo(xa + sw * 3 + drift, bot); ctx.lineTo(xa + drift, bot); ctx.closePath(); ctx.fill();
     });
-    for (let i = 0; i < 18; i++) {
+    if (L.day > 0.35) for (let i = 0; i < 18; i++) { // drifting dust in the daylight only (none at night)
       const dx = x0 + ((i * 61 + t * (5 + i % 4)) % (W * 0.5)), dy = y0 + (((i * 47) - t * (4 + i % 3)) % (bot - y0) + (bot - y0)) % (bot - y0);
-      ctx.fillStyle = `rgba(255,250,225,${0.25 + 0.3 * Math.sin(t * 2 + i)})`; ctx.beginPath(); ctx.arc(dx, dy, 1.1 + (i % 3) * 0.7, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(255,250,225,${(0.25 + 0.3 * Math.sin(t * 2 + i)) * Math.min(1, (L.day - 0.35) / 0.3)})`; ctx.beginPath(); ctx.arc(dx, dy, 1.1 + (i % 3) * 0.7, 0, TAU); ctx.fill();
     }
     ctx.restore();
     // soft vignette, then the night
@@ -1142,7 +1162,7 @@
   /** The bath, with its bubbles swaying gently from side to side behind the duck, towel and rim. */
   function atticBath(ctx, b, t) {
     ctx.drawImage(A2.bath, b.x, b.y, b.w, b.h);
-    const k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.3) * 3.5 * k, dy = Math.sin(t * 1.9 + 1) * 1 * k;
+    const k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.1) * 5 * k, dy = Math.sin(t * 1.6 + 1) * 1.4 * k;
     ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
   }
@@ -1168,7 +1188,7 @@
   }
   /** Bubbles, duck, towel and rim drawn again over a pet sitting in the bath. */
   DG.atticBathOver = (ctx, t) => {
-    const b = abox('bath'), k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.3) * 3.5 * k, dy = Math.sin(t * 1.9 + 1) * 1 * k;
+    const b = abox('bath'), k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.1) * 5 * k, dy = Math.sin(t * 1.6 + 1) * 1.4 * k;
     ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
     return b;
@@ -1315,6 +1335,32 @@
   }
   function tintAt(ctx, n, at, color) { const p = ROOM.pos[at], o = SPR[n]; ctx.drawImage(tinted(n, color), p[0], p[1], o.w, o.h); }
   /** Soft contact shadow so pieces sit on the floor. */
+  /* The Champion Trophy (won by beating the Grand Bao Champion): the gold cup on its little table, with a glow and a glint now and then. */
+  const TROPHY = typeof Image !== 'undefined' ? new Image() : null;
+  if (TROPHY) { TROPHY.decoding = 'async'; TROPHY.src = (window.DG_ASSETS && window.DG_ASSETS['img/trophy.webp']) || 'img/trophy.webp?v=1'; }
+  /** cx = centre, by = where the table legs touch the floor, w = picture width. */
+  function drawTrophy(ctx, cx, by, w, t, night) {
+    if (!TROPHY || !TROPHY.complete || !TROPHY.naturalWidth) return;
+    const h = w * TROPHY.naturalHeight / TROPHY.naturalWidth, x = cx - w / 2, y = by - h;
+    floorShadow(ctx, cx, by - 1, w * 0.42, w * 0.07, 0.3);
+    ctx.save();
+    const gy = y + h * 0.28, gl = ctx.createRadialGradient(cx, gy, 2, cx, gy, w * 0.6); // warm glow round the cup (stronger at night)
+    gl.addColorStop(0, `rgba(255,215,90,${0.2 + 0.2 * (night || 0) + 0.06 * Math.sin(t * 2)})`); gl.addColorStop(1, 'rgba(255,215,90,0)');
+    ctx.fillStyle = gl; ctx.fillRect(cx - w * 0.6, gy - w * 0.6, w * 1.2, w * 1.2);
+    ctx.drawImage(TROPHY, x, y, w, h);
+    // glints at random moments, on random bits of gold (some gaps short, some long)
+    const hs = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    const SPOTS = [[0.66, 0.15], [0.4, 0.07], [0.5, 0.03], [0.6, 0.08], [0.37, 0.3], [0.8, 0.22], [0.5, 0.5], [0.42, 0.53]], SL = 1.1, n0 = Math.floor(t / SL);
+    for (let n = n0 - 1; n <= n0; n++) {
+      if (hs(n) < 0.5) continue; // about half the slots have no glint
+      const st0 = n * SL + hs(n + 0.31) * 0.8, dur = 0.25 + hs(n + 0.62) * 0.3, k = (t - st0) / dur;
+      if (k < 0 || k > 1) continue;
+      const a = Math.sin(k * Math.PI), sp = SPOTS[Math.floor(hs(n + 0.93) * SPOTS.length)], sx = x + w * sp[0], sy = y + h * sp[1], r = w * (0.05 + hs(n + 0.17) * 0.06) * a;
+      ctx.fillStyle = `rgba(255,255,240,${a})`; ctx.beginPath();
+      ctx.moveTo(sx, sy - r); ctx.quadraticCurveTo(sx, sy, sx + r, sy); ctx.quadraticCurveTo(sx, sy, sx, sy + r); ctx.quadraticCurveTo(sx, sy, sx - r, sy); ctx.quadraticCurveTo(sx, sy, sx, sy - r); ctx.fill();
+    }
+    ctx.restore();
+  }
   function floorShadow(ctx, cx, y, rx, ry, a) {
     const g = ctx.createRadialGradient(cx, y, 1, cx, y, rx);
     g.addColorStop(0, `rgba(110,60,30,${a || 0.28})`); g.addColorStop(1, 'rgba(110,60,30,0)');
@@ -1833,6 +1879,7 @@
       if (decor.includes('fish')) { floorShadow(ctx, fp[0] + SPR.fish.w / 2, fp[1] + SPR.fish.h - 2, 30, 7); sprAt(ctx, 'fish'); }
       if (decor.includes('plant')) { floorShadow(ctx, pp[0] + SPR.plant.w / 2, pp[1] + SPR.plant.h - 3, 34, 8); sprAt(ctx, 'plant'); }
     } else doorMat(ctx);
+    if (decor.includes('trophy')) drawTrophy(ctx, 150, floorY + 24, 64, t, night ? 1 : 0);
     if (decor.includes('beanbag')) place(ctx, 'beanbag', () => { // squishy beanbag in the room's colour
       const bc = themeColor(wall), ink = shade(bc, 0.5);
       ctx.save(); ctx.lineJoin = 'round';
@@ -1921,12 +1968,13 @@
         g.addColorStop(0, SL.day < 0.35 ? `rgba(150,170,255,${0.18 * a * pulse})` : SL.warm > 0.3 ? `rgba(255,185,120,${0.4 * a * pulse * SL.day * bk})` : `rgba(255,245,210,${0.42 * a * pulse * SL.day * bk})`); g.addColorStop(1, 'rgba(255,245,210,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(xa, y0); ctx.lineTo(xa + sw, y0); ctx.lineTo(xa + sw * 3 + drift, Hf); ctx.lineTo(xa + drift, Hf); ctx.closePath(); ctx.fill();
       });
-      for (let i = 0; i < 22; i++) {
+      const dayK = DG.skyLight().day;
+      if (dayK > 0.35) for (let i = 0; i < 22; i++) { // dust in the daylight only
         const dx = x0 + ((i * 61 + t * (5 + i % 4)) % (W * 0.6)), dy = y0 + (((i * 47) - t * (4 + i % 3)) % (Hf - y0) + (Hf - y0)) % (Hf - y0);
         ctx.fillStyle = `rgba(255,250,225,${0.3 + 0.35 * Math.sin(t * 2 + i)})`; ctx.beginPath(); ctx.arc(dx, dy, 1.2 + (i % 3) * 0.8, 0, TAU); ctx.fill();
       }
       ctx.restore();
-      twinkles(ctx, W, Hf, t, 3, ROOM.floorY + 30); // just a few, low in the room (the window's light beams and dust stay)
+      if (dayK > 0.35) twinkles(ctx, W, Hf, t, 3, ROOM.floorY + 30); // just a few, low in the room (the window's light beams and dust stay)
     }
     ctx.save(); ctx.globalCompositeOperation = 'screen';
     if (useSpr) ctx.globalAlpha = 0;
