@@ -134,6 +134,10 @@
     m.owned = Array.isArray(m.owned) ? m.owned.filter((id) => DG.TAP_MOVES[id]) : [];
     starters.forEach((id) => { if (!m.owned.includes(id)) m.owned.push(id); });
     m.owned = [...new Set(m.owned)];
+    if (!m.swapFD) { // Fiery Breath became a regular special and Crispy Dash the Gyoza ultimate: swap what you owned / equipped
+      const sw = (id) => (id === 'goldenfry' ? 'crispydash' : id === 'crispydash' ? 'goldenfry' : id);
+      m.owned = m.owned.map(sw); if (Array.isArray(m.equipped)) m.equipped = m.equipped.map(sw); m.swapFD = true;
+    }
     const ok = (id) => id && m.owned.includes(id) && DG.canUseMove(id).ok;
     const eq = Array.isArray(m.equipped) ? m.equipped.slice(0, 2).map((id) => (ok(id) ? id : null)) : [];
     if (eq[0] && eq[0] === eq[1]) eq[1] = null;

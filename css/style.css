@@ -2617,3 +2617,8 @@ html.tablet .cl-lock { font-size: 1.4em; }
 .champ-btns .btn.ghost { background: rgba(255,255,255,0.9); color: #8a4a14; }
 @media (max-height: 640px) { .champ-trophy { height: 140px; } .champ-l2 { font-size: 42px; } .champ-pet { width: 120px; height: 88px; } }
 @media (prefers-reduced-motion: reduce) { .champ-rays, .champ-conf i { animation: none; } .champ-conf { display: none; } }
+
+/* adopt cards: the species' ultimate, with its picture */
+img.ts-ico.ts-ult { width: 2.1em; height: 2.1em; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(90,40,10,0.25)); }
+.ts-box.ts-ultbox { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+img.ts-ico.ts-ult { width: 2.6em; height: 2.6em; }

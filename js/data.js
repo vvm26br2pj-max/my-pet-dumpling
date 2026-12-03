@@ -29,13 +29,13 @@ window.DG = window.DG || {};
 
   DG.MOVES = {
     steampuff:   { name: 'Steam Puff',   desc: 'Releases a cloud that pushes opponents back.' },
-    crispydash:  { name: 'Crispy Dash',  desc: 'Dashes forward with a spinning attack.' },
+    goldenfry:   { name: 'Fiery Breath', desc: 'Breathes a stream of searing flames at the opponent.' },
     brothbubble: { name: 'Broth Bubble', desc: 'Creates a temporary protective bubble.' },
     bunslam:     { name: 'Bun Slam',     desc: 'Hops high and lands with a squishy shockwave.' },
     pleatflurry: { name: 'Pleat Flurry', desc: 'A quick flurry of three pleat-slaps.' },
     ladlesplash: { name: 'Ladle Splash', desc: 'Sends a rolling wave of warm broth forward.' },
     grandsteamer:{ name: 'Grand Steamer',     desc: 'ULTIMATE: a giant steam eruption that blasts the whole area.' },
-    goldenfry:   { name: 'Fiery Breath',      desc: 'ULTIMATE: unleashes a stream of searing flames that burns opponents for extra damage.' },
+    crispydash:  { name: 'Crispy Dash',       desc: 'ULTIMATE: laps the ring faster and hotter, then crashes in as a fire dragon.' },
     hotpot:      { name: 'Hot Pot Tsunami',   desc: 'ULTIMATE: pours out a giant pot of broth that floods the arena and scalds your opponent.' },
   };
 
@@ -46,16 +46,16 @@ window.DG = window.DG || {};
   DG.TAP_MOVES = {
     steampuff:    { icon: '♨️', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.5, starter: 'bao' },
     bunslam:      { icon: '💥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.0, power: 1.7, starter: 'bao' },
-    crispydash:   { icon: '🌀', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.6, starter: 'gyoza' },
+    goldenfry:    { icon: '🔥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.6, starter: 'gyoza' },
     pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.0, power: 1.8, starter: 'gyoza' },
     brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.5, power: 1.4, starter: 'soup' },
     ladlesplash:  { icon: '🥣', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.6, starter: 'soup' },
     grandsteamer: { icon: '🌋', price: 150, minStage: 2, species: 'bao',   cost: 50, cd: 6,   power: 2.1 },
-    goldenfry:    { icon: '🔥', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 6,   power: 2.1 },
+    crispydash:   { icon: '🐉', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 6,   power: 2.1 },
     hotpot:       { icon: '🍲', price: 150, minStage: 2, species: 'soup',  cost: 50, cd: 6,   power: 2.1 },
   };
   /** The two specials each species starts with, in slot order. */
-  DG.TAP_STARTERS = { bao: ['steampuff', 'bunslam'], gyoza: ['crispydash', 'pleatflurry'], soup: ['brothbubble', 'ladlesplash'] };
+  DG.TAP_STARTERS = { bao: ['steampuff', 'bunslam'], gyoza: ['goldenfry', 'pleatflurry'], soup: ['brothbubble', 'ladlesplash'] };
 
   DG.STARTERS = {
     bao: {
@@ -72,7 +72,7 @@ window.DG = window.DG || {};
       strength: 'Speed and agility',
       base: { strength: 11, stamina: 10, agility: 18, defense: 9, focus: 10 },
       colors: { base: '#f2d199', light: '#fff4d8', line: '#c99a52', hex: 0xf7dba2 },
-      moves: { special: 'crispydash', move2: 'pleatflurry', ult: 'goldenfry' },
+      moves: { special: 'goldenfry', move2: 'pleatflurry', ult: 'crispydash' },
     },
     soup: {
       id: 'soup', name: 'Shumai', kind: 'Open-Top Dumpling',

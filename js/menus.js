@@ -17,6 +17,7 @@
     const root = document.getElementById('screen-adopt');
     adoptStops.forEach((s) => s()); adoptStops = [];
     const THEME = { bao: 'pink', gyoza: 'orange', soup: 'blue' };
+    const ULT_ICON = { grandsteamer: 'e-purple-tornado', crispydash: 'e-fire-dragon', hotpot: 'e-hotpot-icon' }; // each species' own ultimate
     root.innerHTML = `
       <div class="title-scr">
         <img class="title-art" src="img/title.webp?v=3" alt="My Pet Dumpling. Three baby dumplings are looking for a home. Who will you adopt?">
@@ -28,8 +29,8 @@
               <div class="ts-kind">${s.kind}</div>
               <p class="ts-desc">${s.desc}</p>
               <div class="ts-box"><span class="ts-ico" aria-hidden="true">💪</span><span>${s.strength}</span></div>
-              <div class="ts-ab-title">Special Ability</div>
-              <div class="ts-box"><span class="ts-ico" aria-hidden="true">✨</span><span><b>${DG.MOVES[s.moves.special].name}:</b> ${DG.MOVES[s.moves.special].desc}</span></div>
+              <div class="ts-ab-title">Ultimate Ability</div>
+              <div class="ts-box ts-ultbox"><img class="ts-ico ts-ult" src="${((n) => (window.DG_ASSETS && window.DG_ASSETS[n]) || n + '?v=1')(`img/col/${ULT_ICON[s.moves.ult]}.webp`)}" alt="" aria-hidden="true"><span><b>${DG.MOVES[s.moves.ult].name}:</b> ${((d) => d.charAt(0).toUpperCase() + d.slice(1))(DG.MOVES[s.moves.ult].desc.replace('ULTIMATE: ', ''))}</span></div>
             </button>`).join('')}
         </div>
         ${companionDone ? '<button class="btn ghost ts-back" id="ts-back">← Back to town</button>' : ''}
@@ -299,8 +300,8 @@
     const PER = 12;
     const A = (path) => (window.DG_ASSETS && window.DG_ASSETS[path]) || `${path}?v=1`;
     const ico = (n) => `<img class="sh-ico" src="${A(`img/sh_${n}.webp`)}" alt="">`;
-    const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff7a3a', 'e-gold-sparks'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
-      brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#3fa0ff', 'e-broth-splash'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff5a2a', 'e-fire-dragon'], hotpot: ['#58c8ff', 'e-ice-burst'] };
+    const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
+      brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#3fa0ff', 'e-broth-splash'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'bt_fireburst'], hotpot: ['#58c8ff', 'e-ice-burst'] };
     const RM = ['lantern', 'painting', 'poster', 'clock', 'shelf', 'fish', 'plant'];
     const TABS = {
       outfits:     { label: 'Outfits',     note: 'Dress up! Outfits are cosmetic and can be worn in the Closet.' },
@@ -317,7 +318,7 @@
       return Object.entries(DG.TAP_MOVES).map(([id, x]) => {
         const can = DG.canUseMove(id), o = ORB[id] || ['#ffb34a', ''];
         return { cat: 'abilities', id, name: DG.MOVES[id].name, price: x.price, own: st.moves && st.moves.owned.includes(id), why: can.ok ? '' : can.why,
-          art: `<span class="sh-orb" style="--oc:${o[0]}">${o[1] ? `<img src="${A(`img/col/${o[1]}.webp`)}" alt="">` : x.icon}</span>` };
+          art: `<span class="sh-orb" style="--oc:${o[0]}">${o[1] ? `<img src="${A(o[1].startsWith('bt_') ? `img/${o[1]}.webp` : `img/col/${o[1]}.webp`)}" alt="">` : x.icon}</span>` };
       });
     };
     const card = (it, k) => `<div class="sh-card sh-c-${tab}">

@@ -964,7 +964,7 @@
     'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
   const A2F = {};
   if (typeof Image !== 'undefined') A2N.forEach((n) => {
-    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=16`; A2[n] = im;
+    const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=17`; A2[n] = im;
   });
   DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
   // where each piece sits in the picture: [centre x, bottom y, width, height squash]

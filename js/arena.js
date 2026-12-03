@@ -193,7 +193,7 @@
   /** Buy and equip the two tap-combat specials. */
   function specialsMenu() {
     DG.seedMoves();
-    const A = (n) => assetSrc(`img/${n}.webp`, 2);
+    const A = (n) => assetSrc(`img/${n}.webp`, 3);
     const ids = Object.keys(DG.TAP_MOVES);
     const fmtCd = (s) => `${s}s`;
     const card = (id) => {
@@ -942,11 +942,11 @@
   };
   function ultimate(f, o, kind) {
     let t = 0, fired = false;
-    const col = { grandsteamer: 0xffffff, goldenfry: 0xffb040, hotpot: 0xf2b46b }[kind];
+    const col = { grandsteamer: 0xffffff, crispydash: 0xffb040, goldenfry: 0xffb040, hotpot: 0xf2b46b }[kind];
     f.mesh.mats.forEach((m) => m.emissive && m.emissive.setHex(0x664400));
     return { update(dt) {
       t += dt; f.vel.set(0, 0, 0);
-      if (t < 0.7) { f.hopY = Math.sin((t / 0.7) * Math.PI * 0.5) * 1.5 * match.S; if (kind === 'goldenfry') f.spin = true; if (Math.random() < 0.4) puffs(f.pos, 1, col, 1 * match.S); }
+      if (t < 0.7) { f.hopY = Math.sin((t / 0.7) * Math.PI * 0.5) * 1.5 * match.S; if (kind === 'crispydash') f.spin = true; if (Math.random() < 0.4) puffs(f.pos, 1, col, 1 * match.S); }
       else if (!fired) {
         fired = true; f.hopY = 0; f.spin = false; sfx('special'); sfx('cheer'); match.shake = 0.45 * match.S; cheer(1.5);
         ring(f.pos, col, 6.5 * match.S, 0.8); ring(f.pos, col, 4.5 * match.S, 0.6); puffs(f.pos, 30, col, 5 * match.S);
@@ -1356,8 +1356,8 @@
     hud.querySelector('#bt-time').textContent = Math.ceil(match.time);
   }
   /** A special's button: a glossy orb in the move's colour with its picture, and three charge pips. */
-  const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff7a3a', 'e-gold-sparks'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
-    brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#ffb347', 'e-ladle-icon'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff5a2a', 'e-fire-dragon'], hotpot: ['#ffb347', 'e-hotpot-icon'] };
+  const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
+    brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#ffb347', 'e-ladle-icon'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'fireburst'], hotpot: ['#ffb347', 'e-hotpot-icon'] };
   function btOrb(id) { const o = ORB[id] || ['#ffb34a', 'sparkle']; return `<span class="bt-orb" style="--oc:${o[0]}"><img src="${o[1].startsWith('e-') ? colSrc(o[1]) : btSrc(o[1])}" alt=""></span>`; }
 
   /* ===================== Coliseum 2D stage (solo tap battles) =====================
@@ -1695,7 +1695,8 @@
   /** Bun Slam: shoot up off the top of the screen, line up over the rival (its shadow grows), then crash down like a meteor. */
   function tapBunSlam(f, o) {
     const S = match.S, top = 16 * S;
-    let t = 0, landed = false, launched = false, trailT = 0, target = null;
+    let t = 0, landed = false, launched = false, trailT = 0, target = null, landed2 = false;
+    const twice = !f.isPlayer && !match.pvp && match.opp && match.opp.id === 'champion'; // the Grand Bao Champion bounces and slams again
     f.lockFacing = true;
     return { update(dt) {
       t += dt; f.vel.set(0, 0, 0);
@@ -1732,9 +1733,26 @@
         sprite('impact1', { at: at(o, 1.2), size: 5 * S, life: 0.45, z: 9, anim: (q) => ({ s: ease.pop(q), r: q, o: fade(q, 0.5) }) });
         btPuffs(o, 8, 3.2);
         if (flatDist(f, o) < (f.radius + o.radius) * 1.6) applyHit(f, o, f.dmg * 1.4, { kb: 6, stun: 0.7, aoe: true, noParry: true, heavy: true });
+      } else if (twice && t < 2.05) { // bounce back up off the first slam…
+        if (t < 1.5) { f.mvSq = 0.78; f.mvPose = 'block'; f.hopY = 0; }
+        else {
+          const k = (t - 1.5) / 0.55; f.hopY = top * 0.45 * Math.sin(k * Math.PI); f.mvPose = k < 0.5 ? 'dodge' : 'attack'; f.mvRot = k < 0.5 ? -0.2 : 1.0; f.mvSq = 1.1;
+          f.mvFace = o.pos.x >= f.pos.x ? 1 : -1;
+          f.pos.lerp(o.pos.clone().addScaledVector(dirTo(o, f), (f.radius + o.radius) * 0.75), Math.min(1, dt * 6)); // follow the rival as it's knocked back
+          if (k > 0.5 && Math.random() < 0.5) sprite('e-gold-sparks', { at: new THREE.Vector3(f.pos.x, f.hopY + 1.2 * S, f.pos.z), size: 2 * S, life: 0.35, z: 5, anim: (q) => ({ s: 1 - q * 0.5, o: fade(q, 0.2) }) });
+        }
+      } else if (twice && !landed2) { // …and slam down again
+        landed2 = true; f.hopY = 0; f.mvPose = 'block'; f.mvRot = 0; f.mvSq = 0.78;
+        f.pos.copy(o.pos.clone().addScaledVector(dirTo(o, f), (f.radius + o.radius) * 0.75)); // comes down right beside the rival again
+        sfx('thud'); sfx('crit'); match.shake = 0.7 * S; flashScreen(); cheer(1.2);
+        sprite('e-ground-shockwave', { at: at(o, 0.3), size: 11 * S, life: 0.8, z: 2, anim: (q) => ({ s: 0.3 + ease.out(q) * 1.3, o: fade(q, 0.4) }) });
+        sprite('impact1', { at: at(o, 1.2), size: 5.5 * S, life: 0.45, z: 9, anim: (q) => ({ s: ease.pop(q), r: q, o: fade(q, 0.5) }) });
+        btPuffs(o, 8, 3.2);
+        applyHit(f, o, f.dmg * 0.9, { kb: 7, stun: 0.6, aoe: true, noParry: true, heavy: true });
       } else {
-        f.mvSq = 0.8 + Math.min(0.2, (t - 1.36) * 1.2); f.mvPose = t < 1.55 ? 'block' : 'idle';
-        if (t >= 1.75) { f.mvRot = 0; f.mvSq = 1; f.mvFace = 0; f.lockFacing = false; return true; }
+        const tl = twice ? t - 0.69 : t; // the double slam finishes the same way, just later
+        f.mvSq = 0.8 + Math.min(0.2, (tl - 1.36) * 1.2); f.mvPose = tl < 1.55 ? 'block' : 'idle';
+        if (tl >= 1.75) { f.mvRot = 0; f.mvSq = 1; f.mvFace = 0; f.lockFacing = false; return true; }
       }
       return false;
     }, t: () => t };
@@ -2225,7 +2243,7 @@
     f.mvMul = (s.mv.power / (MOVE_BASE[s.id] || 1)) * (traced || 1);
     const make = () => {
       if (s.id === 'brothbubble') return tapBubble(f, o, s.mv);
-      if (s.id === 'grandsteamer' || s.id === 'goldenfry' || s.id === 'hotpot') { speedLines(0.9); return ultimate(f, o, s.id); }
+      if (s.id === 'grandsteamer' || s.id === 'crispydash' || s.id === 'hotpot') { speedLines(0.9); return ultimate(f, o, s.id); }
       return MOVES[s.id](f, o);
     };
     const SIG = { steampuff: tapSteamPuff, bunslam: tapBunSlam, crispydash: tapCrispyDash, pleatflurry: tapPleatFlurry, goldenfry: tapFieryBreath, ladlesplash: tapLadleSplash, brothbubble: tapBubble, hotpot: tapHotPot };
@@ -2868,6 +2886,7 @@
 
   function endMatch(result, how) {
     if (match.over) return;
+    if (how === 'ko' && !match.pvp && F[0].hp <= 0 && F[1].hp <= 0) result = 'draw'; // both flopped at once (e.g. a deflected hit): nobody wins
     if (match.pvp) {
       if (how === 'ko' && result === 'win' && !match.remoteKO) { const o = F[1]; if (o.hp <= 0) o.hp = 1; return; } // wait for your friend's phone to confirm
       if (how === 'time' && net && net.role !== 'host' && !match.remoteEnd) return; // the host keeps the clock
