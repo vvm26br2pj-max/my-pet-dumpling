@@ -178,92 +178,13 @@
     if (tiltOn()) { ctx.font = '600 13px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9c9'; ctx.fillText('(or tilt your phone)', W / 2, m.y(1625)); }
   }
 
-  /* ---------- Chopstick Hurdles on phones: a looping video of the boardwalk rushing toward you, with painted obstacles on it ---------- */
-  // the video: 720x1076, the road vanishes at (360, 313); the ground moves forward so that 1/(y - 313) drops by HRV_A each second
-  const HRV_W = 720, HRV_H = 1076, HRV_X = 360, HRV_Y = 313, HRV_A = 0.000203 * 24;
-  /* Two copies of the video take turns: while one plays, the other waits paused on its first frame, and the moment the
-     playing one reaches its last frame they swap. A single looping video jumps back to the start, and phones drop a
-     frame or two doing that (a tiny skip every loop). */
-  const HRV2 = [];
-  let HRA = 0, HRVID = null; // which copy is playing; HRVID = that copy
-  let HRBUF = null, HRBUF_OK = false, HRRVFC = false;
-  function hrVideo() {
-    if (!HRV2.length && typeof document !== 'undefined') {
-      HRBUF = document.createElement('canvas'); HRBUF.width = HRV_W; HRBUF.height = HRV_H;
-      for (let i = 0; i < 2; i++) {
-        const v = document.createElement('video');
-        v.muted = true; v.defaultMuted = true; v.loop = false; v.playsInline = true; v.preload = 'auto';
-        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-        v.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_run.mp4']) || 'img/hr_run.mp4?v=5';
-        // copy each new frame of the playing copy into a canvas and always draw that: on phones a video frame is
-        // sometimes not ready when the game draws, which would otherwise flash blank
-        if (typeof v.requestVideoFrameCallback === 'function') { const cb = () => { if (v === HRVID) hrCopy(v); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); HRRVFC = true; }
-        HRV2.push(v);
-      }
-      HRVID = HRV2[0];
-      // phones often won't load a paused video: play the waiting copy for a moment so its first frame is ready
-      const W2 = HRV2[1], pr = W2.play();
-      if (pr && pr.then) pr.then(() => { if (W2 !== HRVID) { W2.pause(); W2.currentTime = 0; } }).catch(() => {});
-    }
-    return HRVID;
+  /* ---------- Chopstick Hurdles: the valley pictures and ground (loaded once, the first time the game opens) ---------- */
+  const HURD = { assets: null, loading: false, failed: false };
+  function hurdlesLoad() {
+    if (HURD.assets || HURD.loading || typeof Image === 'undefined') return;
+    HURD.loading = true; HURD.failed = false;
+    HurdleScene.load().then((a) => { HURD.assets = a; }).catch((e) => { console.error(e); HURD.failed = true; }).finally(() => { HURD.loading = false; });
   }
-  function hrCopy(v) {
-    if (!v || v.readyState < 2 || v.seeking || !v.videoWidth) return;
-    try { HRBUF.getContext('2d').drawImage(v, 0, 0, HRV_W, HRV_H); HRBUF_OK = true; } catch (e) { /* keep the last good frame */ }
-  }
-  /** The frame to draw: the last good copy (copied here too when the browser can't tell us about new frames). */
-  const hrFrame = () => { if (!HRRVFC || !HRBUF_OK) hrCopy(HRVID); return HRBUF_OK ? HRBUF : null; };
-  const hrVidReady = () => HRVID && (HRBUF_OK || (HRVID.readyState >= 2 && HRVID.videoWidth));
-  const hrStop = () => {
-    HRV2.forEach((v) => { if (!v.paused) v.pause(); });
-    if (HRPRE) { HRPRE = false; const B = HRV2[1 - HRA]; if (B) B.currentTime = 0; } // a copy started early goes back to wait at the start
-  };
-  const hrStart = (v) => { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); };
-  /* The handover: a paused video takes a moment to get going once told to play (on iPhones roughly a tenth of a
-     second), which would freeze the road on the first frame for that long. So the waiting copy is started a little
-     before the playing one ends (HRLEAD seconds), already moving when it takes over. The lead is learned each loop:
-     if the new copy had already moved on, start it later next time; if it hadn't started, start it earlier. */
-  let HRLEAD = 0.09, HRPRE = false, HRRW = null, HRRW_AT = 0;
-  function hrSwap(A, B) {
-    HRA = 1 - HRA; HRVID = B; hrCopy(B); HRPRE = false;
-    A.pause(); HRRW = A; HRRW_AT = performance.now() + 500; // rewind the finished copy a little later, not while the new one starts
-  }
-  /** Keep the road running at this speed, handing over to the waiting copy at the end of each loop. */
-  function hrRun(rate) {
-    const A = HRVID, B = HRV2[1 - HRA], FR = 1 / 48;
-    HRV2.forEach((v) => { if (Math.abs(v.playbackRate - rate) > 0.02) v.playbackRate = rate; });
-    if (HRRW && performance.now() > HRRW_AT && HRRW !== HRVID) { HRRW.currentTime = 0; HRRW = null; }
-    const bReady = B.readyState >= 2 && !B.seeking && !HRRW && B.currentTime < 0.01;
-    if (A.duration) {
-      const left = (A.duration - A.currentTime) / rate; // real seconds until the playing copy runs out
-      if (!HRPRE && bReady && left <= HRLEAD + 0.02) { hrStart(B); HRPRE = true; }
-      if (A.ended || A.currentTime >= A.duration - 0.6 * FR) {
-        if (HRPRE) {
-          const ahead = B.currentTime;
-          if (ahead > 1.5 * FR) HRLEAD = Math.max(0, HRLEAD - ((ahead - 0.5 * FR) / rate) * 0.8);
-          else if (ahead < 0.2 * FR) HRLEAD = Math.min(0.6, HRLEAD + 0.04);
-          hrSwap(A, B); return;
-        }
-        if (bReady) { hrStart(B); HRLEAD = Math.min(0.6, HRLEAD + 0.04); hrSwap(A, B); return; }
-        A.currentTime = 0; // the other copy isn't ready yet: just rewind this one
-      }
-    }
-    if (A.paused) hrStart(A);
-    if (!HRPRE && !B.paused) B.pause();
-  }
-  // the obstacle sprites: jump over, slide under, or switch lanes around
-  // your mountain picture, drawn as its own still layer over the video's sky (field line at row 453, waterfall at x≈800)
-  const HRH = typeof Image !== 'undefined' ? new Image() : null;
-  if (HRH) HRH.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_horizon.webp']) || 'img/hr_horizon.webp?v=2';
-  // the clouds above the peaks, lifted onto their own layer so they can drift, and the exact shape of the waterfall's water
-  const HRC = typeof Image !== 'undefined' ? new Image() : null, HRWF = typeof Image !== 'undefined' ? new Image() : null;
-  if (HRC) HRC.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_clouds.webp']) || 'img/hr_clouds.webp?v=1';
-  if (HRWF) HRWF.src = (window.DG_ASSETS && window.DG_ASSETS['img/hr_wf_mask.png']) || 'img/hr_wf_mask.png?v=1';
-  const HRC_GROUPS = [[0, 286], [286, 510], [510, 728], [728, 1024]];
-  let HRWF_CV = null;
-  const HR_SPRITES = true; // true = your painted obstacle sprites on phones; false = the drawn kitchen obstacles
-  const HRO = {}, HRO_KIND = { bar: 'jump', xbamboo: 'jump', bundle: 'jump', wall: 'dodge', gchop: 'slide', gblind: 'slide', grope: 'slide', gnoren: 'slide', garch: 'slide', groof: 'slide' };
-  if (typeof Image !== 'undefined') Object.keys(HRO_KIND).forEach((k) => { const im = new Image(); im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/hr_o_${k}.webp`]) || `img/hr_o_${k}.webp?v=${k === "wall" ? 2 : 1}`; HRO[k] = im; });
 
   /* ---------- Tug o' Dumpling: your arena, the fence strip that stands in front of the crowd, and the momentum meter (loaded when the game opens) ---------- */
   const TUG = {};
@@ -441,7 +362,7 @@
     jumprope: {
       name: 'Dumpling Jump Rope', stat: 'stamina', icon: '🪢', duration: 35,
       desc: 'Jump as the rope swings under your feet. Chain jumps to build a score multiplier!',
-      how: '<b>Tap</b> or <b>swipe up</b> (or press <b>Space</b>) just before the rope reaches your feet. When the marker on the timing bar is in the <b style="color:#2a9d6f">green zone</b>, jump! The dark center is a <b>perfect</b> jump.',
+      how: '<b>Tap</b> or <b>swipe up</b> just before the rope reaches your feet. When the marker on the timing bar is in the <b style="color:#2a9d6f">green zone</b>, jump! The dark center is a <b>perfect</b> jump.',
       keys: { Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'jump' },
       gestures: { tap: 'jump', up: 'jump' },
       create(d) {
@@ -613,395 +534,32 @@
       },
     },
 
-    /* ---------- 2. Chopstick hurdles: agility (3-lane runner) ---------- */
+    /* ---------- 2. Chopstick hurdles: agility (3-lane runner down the lantern valley; rules and scenery in hurdles.js) ---------- */
     hurdles: {
-      name: 'Chopstick Hurdles', stat: 'agility', icon: '🥢', duration: 35, lives: true,
-      desc: 'Dash down the kitchen track! Jump, slide and switch lanes past all kinds of obstacles, and catch butterflies.',
-      how: '<b>Swipe left / right</b> to switch lanes · <b>swipe up</b> to jump · <b>swipe down</b> to slide. On a keyboard use the <b>arrow keys</b> (or WASD). Catch 🦋 butterflies for points. You have <b>3 stars</b>: bump into 3 obstacles and you have to restart!',
+      name: 'Chopstick Hurdles', stat: 'agility', icon: '🥢', duration: HurdleCourse.duration, lives: true,
+      desc: 'Dash down the lantern valley! Jump, slide and switch lanes past all kinds of obstacles, and catch butterflies.',
+      how: `<b>Swipe left / right</b> to switch lanes · <b>swipe up</b> to jump · <b>swipe down</b> to slide. Catch all <b>${HurdleCourse.butterflies}</b> 🦋 butterflies for points. You have <b>3 stars</b>: bump into 3 obstacles and you have to restart!`,
       keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down' },
       gestures: { left: 'left', right: 'right', up: 'up', down: 'down' },
       create(d) {
-        const JUMP = 0.62, SLIDE = 0.7, DUR = 35;
-        const KIND = Object.assign({ rival: 'dodge', chop: 'jump', puddle: 'jump', bowl: 'jump', spoon: 'slide', lantern: 'slide', noodles: 'slide', teapot: 'dodge', steamer: 'dodge', bottle: 'dodge', roller: 'dodge' }, HRO_KIND);
-        const POOL = PT && HR_SPRITES ? { // phones: the drawn kitchen hurdles to jump and slide under, and your painted brick walls to go around
-          jump: ['chop', 'puddle', 'bowl'],
-          slide: ['spoon', 'lantern', 'noodles'],
-          dodge: ['wall'],
-        } : PT ? { // phones: the drawn kitchen obstacles, every kind from the start
-          jump: ['chop', 'puddle', 'bowl'],
-          slide: ['spoon', 'lantern', 'noodles'],
-          dodge: ['teapot', 'steamer', 'bottle'],
-        } : {
-          jump: d === 0 ? ['chop', 'chop', 'puddle'] : ['chop', 'puddle', 'bowl'],
-          slide: d === 0 ? ['spoon', 'lantern'] : ['spoon', 'lantern', 'noodles'],
-          dodge: d === 0 ? ['teapot', 'steamer'] : ['teapot', 'steamer', 'bottle'],
+        hurdlesLoad();
+        const at = () => { const cam = HurdleScene.camera(W, H), p = cam.project(g.lx - 1, 0); return { x: p.x, y: p.y - cam.laneWidth * 1.6 }; };
+        const say = (text, color) => { const p = at(); pop(text, color, p.x, p.y); };
+        const notify = (ev) => {
+          if (ev === 'jump') sfx('jump');
+          else if (ev === 'slide') sfx('whoosh');
+          else if (ev === 'hop' || ev === 'duck') sfx('good');
+          else if (ev === 'butterfly') { sfx('coin'); pop('Butterfly!', '#e0559a', W - 67, 80); const q = parts[parts.length - 1]; q.vy = 8; q.size *= 0.8; } // just under the butterfly counter, off the track
+          else if (ev === 'bonk') { sfx('bad'); g.shake = 0.3; say(g.stars > 0 ? 'Bonk! −⭐' : 'Out of stars!', '#e3261f'); }
+          else if (ev === 'approach') { sfx('special'); pop('Almost there!', '#d68a00', W / 2, H * 0.3); }
+          else if (ev === 'finish') { sfx('fanfare'); pop('FINISH! 🏁', '#d68a00', W / 2, H * 0.4); const p = at(); DG.draw.confetti(parts, p.x, p.y, 50); }
         };
-        if (PT) hrVideo();
-        const g = { lane: 1, lx: 1, jumpT: -1, slideT: -1, obs: [], spawnT: 1.1, speed: [0.5, 0.6, 0.72][d], t: 0, run: 0,
-          stars: 3, inv: 0, stumble: 0, flies: 0, fliesSeen: 0, cleared: 0, hits: 0, score: 0, dead: false, shake: 0 };
-        const add = (type, lane, extra) => g.obs.push(Object.assign({ type, lane, lf: lane, z: 1, ph: Math.random() * 6 }, extra));
-        const fly = (lane, z, high) => { add('fly', lane, { z, high, hue: pick(['#ff9fc4', '#8fd0ff', '#ffd36a', '#b99bff', '#7fe0b0']) }); g.fliesSeen++; };
-        const randLane = () => Math.floor(Math.random() * 3);
-        /** Phones: a steady stream, one obstacle at a time, usually right in your lane, so you keep hopping, sliding and switching lanes. */
-        function patternPT() {
-          const r = Math.random(), here = g.lane, other = pick([0, 1, 2].filter((l) => l !== here));
-          const base = Math.max([0.62, 0.52, 0.44][d], [0.86, 0.74, 0.62][d] - g.t * 0.006);
-          g.spawnT = base;
-          if (r < 0.1) { // a weaving trail of butterflies to follow
-            const n = 4 + Math.floor(Math.random() * 3), STEP = 0.14;
-            let l = other;
-            for (let i = 0; i < n; i++) { if (i > 0 && i % 2 === 0 && Math.random() < 0.6) l = l === 1 ? pick([0, 2]) : 1; fly(l, 1 + i * STEP, false); }
-            g.spawnT = (n * STEP) / g.speed * 0.75;
-          } else if (r < 0.22 && d > 0) { // two walls: find the one way through
-            for (let l = 0; l < 3; l++) { if (l !== other) add(pick(POOL.dodge), l); else if (Math.random() < 0.4) fly(l, 1, false); }
-            g.spawnT = base * 1.15;
-          } else {
-            const lane = Math.random() < 0.65 ? here : other;
-            if (Math.random() < 0.34) add('rival', lane, { hops: d === 0 ? [0.62] : [0.8, 0.52], kind: pick(['bao', 'gyoza', 'soup']), hopT: -9 }); // a rival dumpling hopping between lanes
-            else add(pick(POOL[pick(['dodge', 'dodge', 'jump', 'slide'])]), lane);
-            if (Math.random() < 0.3) fly(pick([0, 1, 2].filter((l) => l !== lane)), 1, d > 0 && Math.random() < 0.25);
-          }
-        }
-        function pattern() {
-          if (PT) return patternPT();
-          const r = Math.random(), near = Math.random() < 0.6 ? g.lane : randLane();
-          let gap = 0;
-          if (r < 0.16) { // butterfly trail (sometimes floating over a hurdle: jump to catch them)
-            const lane = randLane();
-            if (d > 0 && Math.random() < 0.45) { add(pick(POOL.jump), lane, { z: 1.1 }); fly(lane, 1.03, true); fly(lane, 1.1, true); fly(lane, 1.17, true); }
-            else { // a long, gently weaving path to follow
-              const n = 5 + Math.floor(Math.random() * 3), STEP = 0.17;
-              let l = lane;
-              for (let i = 0; i < n; i++) {
-                if (i > 0 && i % 2 === 0 && Math.random() < 0.7) l = l === 1 ? pick([0, 2]) : 1; // drift one lane over every couple of butterflies
-                fly(l, 1 + i * STEP, false);
-              }
-              gap = (n * STEP) / g.speed * 0.8; // let the path finish before the next obstacles arrive
-            }
-            if (!gap) gap = 0.2;
-          } else if (r < 0.3) { // the same move needed in every lane
-            const act = pick(['jump', 'slide']);
-            for (let l = 0; l < 3; l++) add(pick(POOL[act]), l);
-            gap = 0.25;
-          } else if (r < 0.52 && d > 0) { // a wall with one way through
-            const open = randLane();
-            for (let l = 0; l < 3; l++) {
-              if (l !== open) add(pick(POOL.dodge), l);
-              else if (Math.random() < 0.5) add(pick(POOL[pick(['jump', 'slide'])]), l);
-              else fly(l, 1, false);
-            }
-            gap = 0.3;
-          } else if (r < 0.62 && d === 2) { // a rolling egg tart that swerves into the next lane
-            const lane = randLane(), to = lane === 1 ? pick([0, 2]) : 1;
-            add('roller', lane, { to });
-            gap = 0.15;
-          } else {
-            const t1 = pick(POOL[pick(['jump', 'jump', 'slide', 'slide', 'dodge'])]);
-            add(t1, near);
-            if (Math.random() < 0.35) fly((near + 1 + Math.floor(Math.random() * 2)) % 3, 1, d > 0 && Math.random() < 0.3);
-            if (d === 2 && Math.random() < 0.35) add(pick(POOL[pick(['jump', 'slide', 'dodge'])]), (near + 1 + Math.floor(Math.random() * 2)) % 3);
-          }
-          g.spawnT = Math.max([0.85, 0.72, 0.6][d], [1.35, 1.15, 0.98][d] - g.t * 0.008) + gap;
-        }
-        g.press = (id) => {
-          if (id === 'left' && g.lane > 0) { g.lane--; sfx('click'); }
-          if (id === 'right' && g.lane < 2) { g.lane++; sfx('click'); }
-          if (id === 'up') { if (g.slideT >= 0) g.slideT = -1; if (g.jumpT < 0) { g.jumpT = 0; sfx('jump'); } }
-          if (id === 'down') { if (g.jumpT >= 0) g.jumpT = -1; if (g.slideT < 0) { g.slideT = 0; sfx('whoosh'); } }
-        };
-        g.update = (dt) => {
-          g.t += dt; g.lx += (g.lane - g.lx) * Math.min(1, dt * 16);
-          if (g.jumpT >= 0) { g.jumpT += dt; if (g.jumpT > JUMP) g.jumpT = -1; }
-          if (g.slideT >= 0) { g.slideT += dt; if (g.slideT > SLIDE) g.slideT = -1; }
-          if (g.inv > 0) g.inv -= dt;
-          if (g.stumble > 0) g.stumble -= dt;
-          if (g.shake > 0) g.shake -= dt;
-          const sp = g.speed * (1 + g.t * 0.01) * (g.stumble > 0 ? 0.6 : 1);
-          g.run += sp * dt;
-          g.spawnT -= dt;
-          const left = DUR - g.t; // seconds of running left
-          if (!g.finishZ && sp * left <= 1) { g.finishZ = 1; sfx('special'); pop('Almost there!', '#d68a00', W / 2, H * 0.3); }
-          if (g.finishZ) {
-            g.finishZ -= sp * dt;
-            if (g.finishZ <= 0 && !g.crossed) {
-              g.crossed = true; g.score += 25; sfx('fanfare');
-              pop('FINISH! 🏁', '#d68a00', W / 2, H * 0.4);
-              DG.draw.confetti(parts, W / 2, playerY() - 60, 50);
-            }
-          } else if (g.spawnT <= 0 && sp * left > 1.35) pattern(); // keep the final stretch clear
-          const air = g.jumpT >= 0.06 && g.jumpT < JUMP - 0.05, low = g.slideT >= 0.02 && g.slideT < SLIDE - 0.04;
-          const me = Math.round(g.lx), py = H * 0.25;
-          for (const o of g.obs) {
-            if (o.knock) { o.knock.t += dt; continue; } // tumbling away after a crash
-            o.z -= sp * dt;
-            if (o.to != null && o.z < 0.6) o.lane = o.to;
-            if (o.hops && o.hops.length && o.z < o.hops[0]) { o.hops.shift(); o.lane = o.lane === 1 ? pick([0, 2]) : 1; o.hopT = g.t; }
-            o.lf += (o.lane - o.lf) * Math.min(1, dt * 5);
-            if (o.done || o.z > 0.02) continue;
-            o.done = true;
-            if (o.type === 'fly') {
-              if (o.lane === me && (!o.high || air)) { o.got = true; g.flies++; g.score += 10; sfx('coin'); pop('Butterfly! +10', '#e0559a', W / 2 + (g.lx - 1) * laneW(), playerY() - 190); }
-              continue;
-            }
-            if (o.lane !== me) { g.cleared++; g.score += 5; continue; }
-            const act = KIND[o.type], ok = act === 'jump' ? air : act === 'slide' ? low : false;
-            if (ok) { o.clearT = g.t; g.cleared++; g.score += 15; sfx('good'); pop(act === 'jump' ? 'Hop!' : 'Whoosh!', '#2a9d6f', W / 2 + (g.lx - 1) * laneW(), playerY() - 190); }
-            else if (g.inv <= 0) {
-              g.hits++; g.stars--; g.inv = 1.2; g.stumble = 0.45; g.shake = 0.3; sfx('bad');
-              if (HRO_KIND[o.type] && act !== 'dodge') o.knock = { t: 0, dir: o.lane === 0 ? -1 : o.lane === 2 ? 1 : pick([-1, 1]) }; // knocked flying
-              else o.thudT = g.t; // solid walls just shudder
-              pop(g.stars > 0 ? 'Bonk! −⭐' : 'Out of stars!', '#e8607a', W / 2 + (g.lx - 1) * laneW(), playerY() - 190);
-              if (g.stars <= 0) g.dead = true;
-            }
-            void py;
-          }
-          g.obs = g.obs.filter((o) => (o.knock ? o.knock.t < 0.9 : o.z > -0.3) && !o.got);
-        };
-        g.perf = () => clamp(0.3 + g.stars * 0.15 + 0.25 * (g.flies / Math.max(4, g.fliesSeen)), 0, 1);
+        const g = HurdleCourse.create(d, { notify });
+        g.shake = 0;
+        const update = g.update;
+        g.update = (dt) => { if (g.shake > 0) g.shake -= dt; update(dt); };
         g.hud = () => `Score <b>${Math.round(g.score)}</b>`;
-        g.summary = () => `${g.cleared} obstacles passed · ${g.flies} butterflies · ${g.stars} ⭐ left`;
-
-        /* ---- drawing ---- */
-        /* A calm, straight track seen from above: everything slides down the screen at a steady speed
-           (no zooming perspective). z = 1 at the top of the screen, 0 at the dumpling. */
-        const art = () => PT && hrVidReady();
-        /** Race view: the video covers the play area (bottom-aligned); R = how far below the horizon the dumpling stands,
-            kept small enough that the side lanes (on the boardwalk outside the white lines) stay on screen. */
-        const LANE_F = 0.42; // side lanes sit half as far out as the dumpling is below the horizon (on the boardwalk past the white lines)
-        const vg = () => {
-          // the dumpling runs low on the screen, as deep below the horizon as the side lanes allow;
-          // the video is zoomed so only the clean part of the near road shows, and the sky above it is filled in
-          const v = H * 0.35, R = Math.max(140, Math.min((W / 2 - 74) / LANE_F, H - v - 110));
-          const s = Math.max(W / HRV_W, (H - v) / 540);
-          return { s, ox: W / 2 - HRV_X * s, oy: v - HRV_Y * s, v, R };
-        };
-        const topY = () => (PT ? -70 : -60); // obstacles slide in from above the screen
-        const playerY = () => { if (art()) { const q = g.vg || vg(); return q.v + q.R; } return PT ? H - Math.max(90, H * 0.13) : H - 34; };
-        const laneW = () => (art() ? (g.vg || vg()).R * LANE_F : PT ? W * 0.235 : 140);
-        const span = () => playerY() - topY();
-        const SC = () => (PT ? 0.72 : 0.58);
-        const M = 4; // in the race view, things appear 4x further away than the dumpling
-        /** Race view: how far along the track (z, 1 = just appeared, 0 = at the dumpling) sits on screen, and how big it looks. */
-        const depthY = (z) => { const v = g.vyS, yp = playerY(); return v + (yp - v) / Math.max(0.12, 1 + z * (M - 1)); };
-        const proj = (z, lane) => {
-          if (!art()) return { x: W / 2 + (lane - 1) * laneW(), y: playerY() - z * span(), s: SC() };
-          const y = depthY(z), q = (y - g.vyS) / (playerY() - g.vyS);
-          return { x: W / 2 + (lane - 1) * laneW() * q, y, s: 0.95 * q };
-        };
-        const ink = '#5a3a22';
-        function sign(act, top) {
-          const col = act === 'jump' ? '#ffb52e' : act === 'slide' ? '#5aa8ff' : '#ff6f6f', ch = act === 'jump' ? '⬆' : act === 'slide' ? '⬇' : '↔';
-          ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(0, top - 22, 17, 0, TAU); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fff'; ctx.font = '700 20px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, 0, top - 21); ctx.textBaseline = 'alphabetic';
-        }
-        /** A checkered finish strip across the whole track, with a banner arch overhead. */
-        function drawFinish(z, tl, tw) {
-          const y = playerY() - z * span(), sq = 14;
-          ctx.save();
-          for (let r = 0; r < 2; r++) for (let x = tl, i = 0; x < tl + tw; x += sq, i++) {
-            ctx.fillStyle = (i + r) % 2 ? '#2b2b33' : '#ffffff'; ctx.fillRect(x, y - sq * (r + 1) + sq, Math.min(sq, tl + tw - x), sq);
-          }
-          // posts and banner
-          const L = tl - 16, R = tl + tw + 16, top = y - 150;
-          [L, R].forEach((x) => { ctx.fillStyle = '#c4373a'; DG.roundRect(ctx, x - 6, top, 12, y - top + 4, 5); ctx.fill(); ctx.fillStyle = '#f0c75a'; ctx.beginPath(); ctx.arc(x, top, 9, 0, TAU); ctx.fill(); });
-          const wave = Math.sin(T * 4) * 3;
-          ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = '#c4373a'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(L, top + 6); ctx.quadraticCurveTo(W / 2, top + 20 + wave, R, top + 6); ctx.lineTo(R, top + 46); ctx.quadraticCurveTo(W / 2, top + 60 + wave, L, top + 46); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#c4373a'; ctx.font = '800 30px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('🏁 FINISH 🏁', W / 2, top + 33 + wave); ctx.textBaseline = 'alphabetic';
-          ctx.restore();
-        }
-        const shadow = (w) => { if (PT) return; ctx.fillStyle = 'rgba(90,50,20,0.18)'; ctx.beginPath(); ctx.ellipse(0, 2, w, 9, 0, 0, TAU); ctx.fill(); };
-        const pole = (x, h, c) => { ctx.fillStyle = c || '#8a5a3a'; DG.roundRect(ctx, x - 4, -h, 8, h, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 3, -h, 2, h); };
-        const DRAW = {
-          chop() { // a hurdle made of two lacquered chopsticks
-            shadow(70); pole(-58, 34); pole(58, 34);
-            [[-40, '#c4373a'], [-30, '#a82c30']].forEach(([y, c], i) => {
-              ctx.save(); ctx.translate(0, y); ctx.rotate(i ? 0.03 : -0.02);
-              ctx.fillStyle = c; DG.roundRect(ctx, -76, -4.5, 120, 9, 4.5); ctx.fill();
-              ctx.fillStyle = '#f0c75a'; ctx.fillRect(28, -4.5, 6, 9);
-              ctx.fillStyle = '#f3dcb5'; ctx.beginPath(); ctx.moveTo(42, -4); ctx.lineTo(78, -2); ctx.lineTo(78, 2); ctx.lineTo(42, 4); ctx.fill();
-              ctx.restore();
-            });
-            return -46;
-          },
-          puddle() { // spilled soy sauce: jump over it or slip
-            ctx.fillStyle = '#4a2812'; ctx.beginPath(); ctx.ellipse(0, -2, 66, 15, 0, 0, TAU); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(-44, -4, 18, 8, 0.3, 0, TAU); ctx.ellipse(48, 1, 16, 7, -0.2, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.ellipse(-6, -4, 40, 7, 0, 0, TAU); ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-20, -6, 14, 3, -0.1, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#4a2812'; [[-20, -24], [12, -30], [30, -20]].forEach(([x, y], i) => { const k = (T * 2 + i * 0.4) % 1; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x, y - k * 14, 4, 0, TAU); ctx.fill(); });
-            ctx.globalAlpha = 1;
-            return -20;
-          },
-          bowl() { // an upturned-rice bowl, low enough to hop
-            shadow(56);
-            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -40, 40, Math.PI, TAU); ctx.fill();
-            ctx.fillStyle = '#eef3f8'; ctx.beginPath(); ctx.ellipse(-12, -58, 10, 6, -0.4, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#e9eef5'; ctx.strokeStyle = '#7a95b8'; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.moveTo(-54, -40); ctx.quadraticCurveTo(-50, 0, -18, -2); ctx.lineTo(18, -2); ctx.quadraticCurveTo(50, 0, 54, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#4f78b8'; ctx.fillRect(-52, -38, 104, 7);
-            ctx.fillStyle = '#4f78b8'; [-26, 0, 26].forEach((x) => { ctx.beginPath(); ctx.arc(x, -20, 5, 0, TAU); ctx.fill(); });
-            return -82;
-          },
-          spoon() { // a porcelain spoon held up on two poles: slide under it
-            shadow(74); pole(-62, 104, '#a9b6c4'); pole(62, 104, '#a9b6c4');
-            ctx.fillStyle = '#f7f4ee'; ctx.strokeStyle = '#8fa3bf'; ctx.lineWidth = 2.5;
-            DG.roundRect(ctx, -84, -104, 130, 13, 6.5); ctx.fill(); ctx.stroke();
-            ctx.beginPath(); ctx.ellipse(66, -97, 26, 16, 0, 0, TAU); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = '#5a84c4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-74, -98); ctx.lineTo(36, -98); ctx.stroke();
-            return -120;
-          },
-          lantern() { // a string of paper lanterns: slide under
-            shadow(76); pole(-66, 128, '#9a3a2a'); pole(66, 128, '#9a3a2a');
-            ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-66, -124); ctx.quadraticCurveTo(0, -104, 66, -124); ctx.stroke();
-            [-38, 0, 38].forEach((x, i) => {
-              const sw = Math.sin(T * 2.5 + i) * 0.08, ly = -112 + (x === 0 ? 4 : 0);
-              ctx.save(); ctx.translate(x, ly); ctx.rotate(sw);
-              ctx.strokeStyle = '#5a3a22'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 6); ctx.stroke();
-              const lg = ctx.createRadialGradient(-5, 18, 2, 0, 20, 18); lg.addColorStop(0, '#ff9a7a'); lg.addColorStop(1, '#d83a2e');
-              ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(0, 20, 14, 15, 0, 0, TAU); ctx.fill();
-              ctx.fillStyle = '#f2c14e'; ctx.fillRect(-7, 4, 14, 4); ctx.fillRect(-7, 33, 14, 4);
-              ctx.strokeStyle = 'rgba(120,20,10,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 20, 7, 15, 0, 0, TAU); ctx.stroke();
-              ctx.restore();
-            });
-            return -134;
-          },
-          noodles() { // a rack of drying noodles: slide under
-            shadow(74); pole(-64, 120); pole(64, 120);
-            ctx.fillStyle = '#b07a48'; DG.roundRect(ctx, -74, -122, 148, 9, 4); ctx.fill();
-            ctx.strokeStyle = '#f5d27a'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
-            for (let x = -56; x <= 56; x += 9) {
-              const sw = Math.sin(T * 3 + x * 0.1) * 3;
-              ctx.beginPath(); ctx.moveTo(x, -114); ctx.bezierCurveTo(x + sw, -100, x - sw, -86, x + sw * 0.6, -70 - Math.abs(x % 4)); ctx.stroke();
-            }
-            ctx.lineCap = 'butt';
-            return -132;
-          },
-          teapot() { // switch lanes!
-            shadow(58);
-            const tg = ctx.createRadialGradient(-16, -62, 6, 0, -44, 56); tg.addColorStop(0, '#8fe0d2'); tg.addColorStop(1, '#3a9486');
-            ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(0, -44, 52, 44, 0, 0, TAU); ctx.fill();
-            ctx.strokeStyle = '#2b6f64'; ctx.lineWidth = 2.5; ctx.stroke();
-            ctx.fillStyle = '#3a9486'; ctx.beginPath(); ctx.moveTo(44, -50); ctx.lineTo(86, -82); ctx.lineTo(90, -72); ctx.lineTo(50, -30); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = '#3a9486'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(-56, -46, 18, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
-            ctx.fillStyle = '#7fd0c4'; ctx.beginPath(); ctx.ellipse(0, -86, 26, 9, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b6f64'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#2b6f64'; ctx.beginPath(); ctx.arc(0, -96, 6, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-14, -46, 4, 0, TAU); ctx.arc(14, -46, 4, 0, TAU); ctx.fill();
-            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -40, 6, 0.2, Math.PI - 0.2); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.75)'; [0, 1].forEach((i) => { const k = (T * 0.8 + i * 0.5) % 1; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(88 + k * 8, -92 - k * 30, 6 + k * 6, 0, TAU); ctx.fill(); });
-            ctx.globalAlpha = 1;
-            return -108;
-          },
-          steamer() { // a tall stack of bamboo steamers
-            shadow(58);
-            for (let i = 0; i < 3; i++) {
-              const y = -i * 34;
-              ctx.fillStyle = i % 2 ? '#d7b072' : '#e2bf82'; DG.roundRect(ctx, -52, y - 32, 104, 30, 6); ctx.fill();
-              ctx.strokeStyle = '#a9824a'; ctx.lineWidth = 2; ctx.stroke();
-              ctx.strokeStyle = 'rgba(150,110,50,0.5)'; ctx.lineWidth = 1.5;
-              for (let x = -44; x < 52; x += 10) { ctx.beginPath(); ctx.moveTo(x, y - 28); ctx.lineTo(x + 5, y - 6); ctx.stroke(); }
-            }
-            ctx.fillStyle = '#ecd09a'; ctx.beginPath(); ctx.ellipse(0, -104, 52, 12, 0, Math.PI, TAU); ctx.fill(); ctx.strokeStyle = '#a9824a'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#c99b5a'; ctx.beginPath(); ctx.arc(0, -116, 6, 0, TAU); ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.7)'; [0, 1, 2].forEach((i) => { const k = (T * 0.7 + i / 3) % 1; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(-24 + i * 24, -120 - k * 36, 7 + k * 6, 0, TAU); ctx.fill(); });
-            ctx.globalAlpha = 1;
-            return -132;
-          },
-          bottle() { // a big soy sauce bottle
-            shadow(40);
-            const bg = ctx.createLinearGradient(-30, 0, 30, 0); bg.addColorStop(0, '#5a2c12'); bg.addColorStop(0.4, '#8a4a22'); bg.addColorStop(1, '#4a2410');
-            ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-30, -70); ctx.quadraticCurveTo(-30, -92, -12, -100); ctx.lineTo(-12, -116); ctx.lineTo(12, -116); ctx.lineTo(12, -100); ctx.quadraticCurveTo(30, -92, 30, -70); ctx.lineTo(30, 0); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#e0453a'; DG.roundRect(ctx, -14, -132, 28, 18, 5); ctx.fill();
-            ctx.fillStyle = '#fff6e6'; DG.roundRect(ctx, -24, -64, 48, 38, 6); ctx.fill();
-            ctx.fillStyle = '#e0453a'; ctx.beginPath(); ctx.arc(0, -45, 10, 0, TAU); ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-22, -88, 6, 80);
-            return -140;
-          },
-          roller(o) { // a rolling egg tart that swerves
-            shadow(44);
-            ctx.save(); ctx.translate(0, -40); ctx.rotate(-g.run * 30);
-            ctx.fillStyle = '#d99a4a'; ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.fill();
-            ctx.strokeStyle = '#b8742e'; ctx.lineWidth = 3;
-            for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); ctx.lineTo(Math.cos(a) * 39, Math.sin(a) * 39); ctx.stroke(); }
-            ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(0, 0, 28, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#c9781f'; ctx.beginPath(); ctx.arc(8, -6, 6, 0, TAU); ctx.arc(-10, 8, 4, 0, TAU); ctx.fill();
-            ctx.restore();
-            if (o.z > 0.6 && o.to !== o.lane) { // warning arrow showing where it will swerve
-              const dir = Math.sign(o.to - o.lane), fl = 0.5 + 0.5 * Math.sin(T * 14);
-              ctx.fillStyle = `rgba(255,90,90,${0.5 + 0.5 * fl})`; ctx.beginPath();
-              ctx.moveTo(dir * 78, -40); ctx.lineTo(dir * 54, -58); ctx.lineTo(dir * 54, -22); ctx.fill();
-            }
-            return -86;
-          },
-        };
-        // the painted obstacles: about a lane wide (gates a touch wider, so the posts stand either side of the dumpling)
-        Object.keys(HRO_KIND).forEach((k) => {
-          DRAW[k] = (o) => {
-            const im = HRO[k], u = laneW() * (k[0] === 'g' ? 1.12 : k === 'wall' ? 0.95 : 0.98);
-            if (!im.complete || !im.naturalWidth) return -60;
-            const h = (u * im.naturalHeight) / im.naturalWidth, gate = k[0] === 'g';
-            ctx.save();
-            // crashed into: knocked up and away, spinning, fading out
-            if (o.knock) {
-              const t = o.knock.t, dir = o.knock.dir;
-              ctx.globalAlpha *= Math.max(0, 1 - t / 0.9);
-              ctx.translate(dir * u * 2.2 * t, -h * 0.5 - u * 3.2 * t + u * 4 * t * t);
-              ctx.rotate(dir * t * 7);
-              ctx.drawImage(im, -u / 2, -h / 2, u, h);
-              ctx.restore();
-              return -h;
-            }
-            // arriving: walls rise up out of the boardwalk, everything else pops up with a springy bounce
-            const e = clamp((1 - o.z) / 0.16, 0, 1), back = (x) => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
-            let sx = 1, sy = 1, skew = 0;
-            if (k === 'wall') {
-              sy = e < 1 ? 1 - Math.pow(1 - e, 3) : 1;
-              if (e < 1) { // dust puffs at the base while it rises
-                ctx.fillStyle = 'rgba(240,215,170,0.7)';
-                for (let i = 0; i < 5; i++) { const px = (i / 4 - 0.5) * u * 1.05, r = u * (0.07 + 0.05 * Math.sin(i * 2.3 + o.ph)) * (0.6 + e); ctx.globalAlpha = 0.8 * (1 - e); ctx.beginPath(); ctx.arc(px, -r * 0.4, r, 0, TAU); ctx.fill(); }
-                ctx.globalAlpha = 1;
-              }
-            } else if (e < 1) { const b = back(e); sy = b; sx = 1 + (1 - b) * 0.5; }
-            // after a clean hop or slide: a little wobble
-            if (o.clearT != null) { const t = g.t - o.clearT; if (t < 0.6) { const w = Math.sin(t * 30) * 0.12 * (1 - t / 0.6); sx *= 1 + w; sy *= 1 - w; } }
-            // a wall you bumped: shudders
-            let jx = 0;
-            if (o.thudT != null) { const t = g.t - o.thudT; if (t < 0.45) jx = Math.sin(t * 60) * u * 0.04 * (1 - t / 0.45); }
-            // gates sway gently in the breeze (the tops move, the feet stay put)
-            if (gate) skew = Math.sin(T * 1.9 + o.ph) * 0.035 + Math.sin(T * 3.3 + o.ph * 2) * 0.012;
-            ctx.translate(jx, 0); ctx.transform(sx, 0, skew, sy, 0, 0);
-            if (k === 'groof') { // the roof gate stands taller: only its plain posts are lengthened, so the roof and feet keep their shape
-              const k2 = u / im.naturalWidth, POST = 1.9, h1 = 225 * k2, h2 = 120 * k2 * POST, h3 = (im.naturalHeight - 345) * k2, ht = h1 + h2 + h3;
-              ctx.drawImage(im, 0, 0, im.naturalWidth, 225, -u / 2, -ht, u, h1 + 0.5);
-              ctx.drawImage(im, 0, 225, im.naturalWidth, 120, -u / 2, -ht + h1, u, h2 + 0.5);
-              ctx.drawImage(im, 0, 345, im.naturalWidth, im.naturalHeight - 345, -u / 2, -h3, u, h3);
-              ctx.restore();
-              return -ht * sy;
-            }
-            ctx.drawImage(im, -u / 2, -h, u, h);
-            // blossom petals drifting down from the cherry arch
-            if (k === 'garch') {
-              for (let i = 0; i < 5; i++) {
-                const ph = (T * 0.45 + i / 5 + o.ph * 0.1) % 1, px = (-0.32 + i * 0.16) * u + Math.sin(T * 2 + i * 1.7) * u * 0.05, py = -h * 0.86 + ph * h * 0.8;
-                ctx.globalAlpha = Math.min(1, ph * 4) * (1 - ph);
-                ctx.fillStyle = i % 2 ? '#ffc3d8' : '#ffa9c8';
-                ctx.beginPath(); ctx.ellipse(px, py, u * 0.022, u * 0.013, T * 3 + i, 0, TAU); ctx.fill();
-              }
-              ctx.globalAlpha = 1;
-            }
-            ctx.restore();
-            return -h * sy;
-          };
-        });
-        /** A rival dumpling running toward you, hopping from lane to lane. */
-        DRAW.rival = (o) => {
-          const ht = (g.t - o.hopT) / 0.38, hop = ht >= 0 && ht < 1 ? Math.sin(Math.PI * ht) * 70 : Math.abs(Math.sin(T * 11 + o.ph)) * 7;
-          DG.draw.dumpling(ctx, { type: o.kind, x: 0, y: 0, size: 112, hop, shadow: false, t: T, mood: ht >= 0 && ht < 1 ? 'cheer' : 'joy',
-            squash: ht >= 1 && ht < 1.25 ? 0.12 * Math.sin(Math.PI * (ht - 1) / 0.25) : 0, rot: (o.lane - o.lf) * 0.35, flip: o.lane < o.lf });
-          return -150 - hop;
-        };
+        g.summary = () => `${g.cleared} obstacles passed · ${g.flies}/${HurdleCourse.butterflies} butterflies · ${g.stars} ⭐ left`;
         function drawFlyIcon(x, y) {
           ctx.save(); ctx.translate(x, y); const fl = 0.6 + 0.4 * Math.abs(Math.sin(T * 6));
           ctx.fillStyle = '#ff9fc4'; ctx.strokeStyle = '#b45a84'; ctx.lineWidth = 1.2;
@@ -1009,194 +567,33 @@
           ctx.fillStyle = '#4a2a3a'; DG.roundRect(ctx, -2, -8, 4, 16, 2); ctx.fill();
           ctx.restore();
         }
-        function drawFly(o) {
-          const p = proj(o.z, o.lf), s = p.s;
-          ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
-          const y = o.high ? -150 : -64 + Math.sin(T * 3 + o.ph) * 6;
-          ctx.fillStyle = 'rgba(90,50,20,0.12)'; ctx.beginPath(); ctx.ellipse(0, 2, 16, 4, 0, 0, TAU); ctx.fill();
-          ctx.translate(Math.sin(T * 2 + o.ph) * 6, y);
-          const fl = 0.35 + 0.65 * Math.abs(Math.sin(T * 13 + o.ph));
-          ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill();
-          ctx.fillStyle = o.hue; ctx.strokeStyle = 'rgba(80,40,60,0.6)'; ctx.lineWidth = 1.5;
-          [-1, 1].forEach((sd) => {
-            ctx.save(); ctx.scale(sd * fl, 1);
-            ctx.beginPath(); ctx.ellipse(11, -7, 12, 10, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
-            ctx.beginPath(); ctx.ellipse(9, 8, 8, 7, 0.5, 0, TAU); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(12, -8, 3, 0, TAU); ctx.fill(); ctx.fillStyle = o.hue;
-            ctx.restore();
-          });
-          ctx.fillStyle = '#4a2a3a'; DG.roundRect(ctx, -2.5, -11, 5, 22, 2.5); ctx.fill();
-          ctx.strokeStyle = '#4a2a3a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-1, -10); ctx.lineTo(-6, -18); ctx.moveTo(1, -10); ctx.lineTo(6, -18); ctx.stroke();
-          ctx.restore();
-        }
-        function drawObs(o) {
-          // race view: fade in from the distance, and fade out as things rush past the camera
-          const fade = !art() ? 1 : o.z > 0.85 ? Math.max(0, (1 - o.z) / 0.15) : o.z < -0.04 ? Math.max(0, 1 - (-0.04 - o.z) / 0.08) : 1;
-          if (fade <= 0) return;
-          ctx.save(); ctx.globalAlpha = fade;
-          if (o.type === 'fly') drawFly(o);
-          else {
-            const p = proj(o.z, o.lf);
-            ctx.translate(p.x, p.y); ctx.scale(p.s, p.s);
-            if (art() && !HRO_KIND[o.type]) { const k = laneW() / 128; ctx.scale(k, k); } // the drawn obstacles, sized to fill their lane
-            if (art() && o.type === 'puddle') {
-              // a flat spill on the road: squashed by the viewing angle, and leaning toward the far end of the track in the side lanes
-              const q = p.s / 0.95, sy = 0.45 + 0.35 * Math.min(1, q);
-              ctx.transform(1, 0, (o.lf - 1) * LANE_F * sy, sy, 0, 0);
-            }
-            const top = DRAW[o.type](o);
-            if (!PT && d < 2 && o.z < 0.98 && o.z > 0.06) sign(KIND[o.type], top);
-          }
-          ctx.restore();
-        }
-        /** The race on the boardwalk: the looping video plays at the track's speed, with the obstacles and the dumpling drawn on it. */
-        const drawRace = () => {
-          const q0 = (g.vg = vg()), yp = playerY();
-          g.vyS = q0.v;
-          const sp = g.speed * (1 + g.t * 0.01) * (g.stumble > 0 ? 0.6 : 1);
-          if (phase === 'play' && !g.dead && !g.crossed) {
-            // match the video's road to the obstacles: both move the same perspective distance each second
-            hrRun(Math.max(0.25, Math.min(3, (sp * (M - 1) * q0.s) / (q0.R * HRV_A))));
-          } else hrStop();
-          ctx.save();
-          if (g.shake > 0) ctx.translate((Math.random() - 0.5) * 10 * g.shake / 0.3, (Math.random() - 0.5) * 8 * g.shake / 0.3);
-          ctx.fillStyle = '#0479ff'; ctx.fillRect(-12, -12, W + 24, H + 24); // the sky above the top of the video
-          const fr = hrFrame(); if (fr) ctx.drawImage(fr, q0.ox, q0.oy, HRV_W * q0.s, HRV_H * q0.s);
-          if (HRH && HRH.complete && HRH.naturalWidth) drawHorizon(q0.v);
-          // finish line, obstacles, the dumpling
-          if (g.finishZ != null && g.finishZ > -0.3) drawFinishP(g.finishZ);
-          const far = g.obs.filter((o) => o.z > 0).sort((p2, q) => q.z - p2.z), near = g.obs.filter((o) => o.z <= 0).sort((p2, q) => q.z - p2.z);
-          far.forEach(drawObs);
-          const jh = g.jumpT >= 0 ? Math.sin(Math.PI * g.jumpT / JUMP) * 135 : 0, sl = g.slideT >= 0, px = W / 2 + (g.lx - 1) * laneW();
-          ctx.fillStyle = 'rgba(90,50,20,0.22)'; ctx.beginPath(); ctx.ellipse(px, yp + 4, 46 * (1 - jh / 400), 10 * (1 - jh / 400), 0, 0, TAU); ctx.fill();
-          if (!(g.inv > 0 && Math.sin(T * 30) > 0.3)) {
-            DG.draw.dumpling(ctx, petOpts({ back: true, x: px, y: yp, size: 104, hop: jh, squash: sl ? 0.4 : 0, shadow: false,
-              run: jh > 0 || sl ? null : T * 15, // little feet pattering as it runs
-              mood: g.stumble > 0 ? 'dizzy' : jh > 0 || sl ? 'joy' : 'happy', rot: (g.lane - g.lx) * -0.25 + Math.sin(T * 14) * 0.05 }));
-          }
-          if (sl) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(px - 44 - i * 14, yp - 8 + i * 3, 5 - i, 0, TAU); ctx.fill(); } }
-          near.forEach(drawObs);
-          ctx.restore();
-          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, 10, 10, 128, 40, 20); ctx.fill();
-          for (let i = 0; i < 3; i++) DG.draw.sparkle(ctx, 34 + i * 38, 30, 14, i < g.stars ? '#ffc93c' : 'rgba(150,130,110,0.35)');
-          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, W - 104, 10, 94, 40, 20); ctx.fill();
-          drawFlyIcon(W - 80, 30);
-          ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#7a4a6a'; ctx.fillText(`${g.flies}`, W - 42, 38);
-        };
-        /** Your mountains across the whole width, the field line sitting exactly on the video's horizon, with the waterfall
-            animated, and a soft haze where the boardwalk disappears into the distance. */
-        function drawHorizon(v) {
-          const hs = W / 760, hx = W / 2 - 512 * hs, hy = v - 453 * hs;
-          ctx.fillStyle = '#037afd'; ctx.fillRect(-12, -12, W + 24, hy + 13);
-          ctx.drawImage(HRH, 0, 0, 1024, 454, hx, hy, 1024 * hs, 454 * hs);
-          if (HRC && HRC.complete && HRC.naturalWidth) HRC_GROUPS.forEach(([a, b], i) => { // clouds drifting very slowly back and forth
-            const dx = Math.sin(T * 0.11 + i * 1.9) * 3.5 + Math.sin(T * 0.047 + i * 0.7) * 2;
-            ctx.drawImage(HRC, a, 0, b - a, 336, hx + (a + dx) * hs, hy, (b - a) * hs, 336 * hs);
-          });
-          for (let i = 0; i < 5; i++) { // the picture's own grass fades into the video's field over a few rows
-            ctx.globalAlpha = 1 - (i + 1) / 6; ctx.drawImage(HRH, 0, 454 + i * 4, 1024, 4, hx, hy + (454 + i * 4) * hs, 1024 * hs, 4 * hs + 0.5);
-          }
-          ctx.globalAlpha = 1;
-          // the waterfall: water streaming down, kept exactly inside the painted water, and a little mist where it lands
-          if (HRWF && HRWF.complete && HRWF.naturalWidth) {
-            const Q = 4, X0 = 780, Y0 = 395, WW = 45, WH = 57; // the mask covers picture x 780-825, y 395-452
-            if (!HRWF_CV) { HRWF_CV = document.createElement('canvas'); HRWF_CV.width = WW * Q; HRWF_CV.height = WH * Q; }
-            const c = HRWF_CV.getContext('2d');
-            c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, WW * Q, WH * Q);
-            c.save(); c.scale(Q, Q); c.lineCap = 'round'; c.lineWidth = 1.3;
-            for (let j = 0; j < 7; j++) for (let k = 0; k < 3; k++) {
-              const y = 405 + ((T * 30 + k * 13 + j * 4.7) % 40), x = 800 + j * 1.7 - (y - 405) * 0.24;
-              c.strokeStyle = `rgba(255,255,255,${0.75 * Math.min(1, (y - 405) / 6)})`;
-              c.beginPath(); c.moveTo(x - X0, y - Y0); c.lineTo(x - X0 - 1, y - Y0 + 5); c.stroke();
-            }
-            c.restore();
-            c.globalCompositeOperation = 'destination-in'; c.drawImage(HRWF, 0, 0, WW * Q, WH * Q); c.globalCompositeOperation = 'source-over';
-            ctx.drawImage(HRWF_CV, hx + X0 * hs, hy + Y0 * hs, WW * hs, WH * hs);
-          }
-          ctx.save(); ctx.translate(hx, hy); ctx.scale(hs, hs);
-          for (let i = 0; i < 4; i++) {
-            const k = (T * 0.6 + i / 4) % 1;
-            ctx.fillStyle = `rgba(240,250,255,${0.5 * (1 - k)})`;
-            ctx.beginPath(); ctx.arc(797 + (i - 1.5) * 5 + Math.sin(T + i) * 1.5, 445 - k * 6, 3 + k * 3.5, 0, TAU); ctx.fill();
-          }
-          ctx.restore();
-          // haze along the horizon, thicker where the boardwalk meets it
-          const hz = ctx.createLinearGradient(0, v - 12, 0, v + 12);
-          hz.addColorStop(0, 'rgba(226,240,250,0)'); hz.addColorStop(0.5, 'rgba(226,240,250,0.5)'); hz.addColorStop(1, 'rgba(226,240,250,0)');
-          ctx.fillStyle = hz; ctx.fillRect(0, v - 12, W, 24);
-          const rz = ctx.createRadialGradient(W / 2, v + 2, 1, W / 2, v + 2, 46);
-          rz.addColorStop(0, 'rgba(232,243,250,0.75)'); rz.addColorStop(1, 'rgba(232,243,250,0)');
-          ctx.save(); ctx.scale(1, 0.5); ctx.fillStyle = rz; ctx.fillRect(W / 2 - 46, (v + 2) * 2 - 46, 92, 92); ctx.restore();
-        }
-        /** The finish line in the race view: a checkered strip and a red-posted banner, sized for its distance. */
-        function drawFinishP(z) {
-          const p = proj(z, 1), q = p.s / 0.95, tw = laneW() * 3.6, sq = 16;
-          ctx.save(); ctx.translate(W / 2, p.y); ctx.scale(q, q);
-          for (let r = 0; r < 2; r++) for (let x = -tw / 2, i = 0; x < tw / 2; x += sq, i++) { ctx.fillStyle = (i + r) % 2 ? '#2b2b33' : '#ffffff'; ctx.fillRect(x, -sq * (2 - r), Math.min(sq, tw / 2 - x), sq); }
-          const L = -tw / 2 - 10, R = tw / 2 + 10, top = -230;
-          [L, R].forEach((x) => { ctx.fillStyle = '#c4373a'; DG.roundRect(ctx, x - 9, top, 18, -top + 4, 7); ctx.fill(); ctx.fillStyle = '#f0c75a'; ctx.beginPath(); ctx.arc(x, top, 13, 0, TAU); ctx.fill(); });
-          const wave = Math.sin(T * 4) * 4;
-          ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = '#c4373a'; ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.moveTo(L, top + 8); ctx.quadraticCurveTo(0, top + 28 + wave, R, top + 8); ctx.lineTo(R, top + 70); ctx.quadraticCurveTo(0, top + 90 + wave, L, top + 70); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#c4373a'; ctx.font = '800 46px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('🏁 FINISH 🏁', 0, top + 50 + wave); ctx.textBaseline = 'alphabetic';
-          ctx.restore();
-        }
         g.draw = () => {
-          if (art()) return drawRace();
-          const py = playerY(), cx = W / 2;
           ctx.save();
           if (g.shake > 0) ctx.translate((Math.random() - 0.5) * 10 * g.shake / 0.3, (Math.random() - 0.5) * 8 * g.shake / 0.3);
-          // grass with a straight path down the middle
-          ctx.fillStyle = '#93cf80'; ctx.fillRect(0, 0, W, H);
-          const off = (g.run * span()) % 80;
-          ctx.fillStyle = 'rgba(255,255,255,0.12)';
-          for (let y = -80 + off; y < H; y += 80) ctx.fillRect(0, y, W, 40);
-          const tl = W / 2 - laneW() * 1.5 - 14, tw = laneW() * 3 + 28;
-          ctx.fillStyle = '#c99b6b'; ctx.fillRect(tl - 6, 0, tw + 12, H);
-          ctx.fillStyle = '#f2d2a9'; ctx.fillRect(tl, 0, tw, H);
-          ctx.fillStyle = 'rgba(214,170,120,0.25)';
-          for (let y = -120 + ((g.run * span()) % 120); y < H; y += 120) ctx.fillRect(tl, y, tw, 50);
-          ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.setLineDash([26, 26]); ctx.lineDashOffset = -(g.run * span()) % 52;
-          [0.5, 1.5].forEach((l) => { const x = W / 2 + (l - 1) * laneW(); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); });
-          ctx.setLineDash([]); ctx.lineDashOffset = 0;
-          // soft grass tufts drifting past on both sides (shows the speed without busy scenery)
-          ctx.strokeStyle = 'rgba(70,140,60,0.35)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-          for (let k = -1; k < H / 90 + 1; k++) {
-            const y = k * 90 + ((g.run * span()) % 90);
-            [tl * 0.35 + (k % 2) * tl * 0.25, W - tl * 0.35 - (k % 2) * tl * 0.25].forEach((x) => {
-              ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x - 8, y - 9); ctx.moveTo(x, y); ctx.lineTo(x, y - 12); ctx.moveTo(x + 5, y); ctx.lineTo(x + 8, y - 9); ctx.stroke();
-            });
+          if (HURD.assets) {
+            HurdleScene.draw(ctx, W, H, g, HURD.assets, { idle: phase !== 'play', type: DG.pet().type, pet: petOpts({ accessory: null, outfit: null }), time: g.t });
+          } else {
+            sky('#8fd3ff', '#d9f2c4');
+            ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a7a3a';
+            ctx.fillText(HURD.failed ? 'The track could not load. Try again in a moment.' : 'Loading the track…', W / 2, H / 2);
           }
-          ctx.lineCap = 'butt';
-          // obstacles behind the dumpling, the dumpling, then anything that has passed it
-          const far = g.obs.filter((o) => o.z > 0.0).sort((p, q) => q.z - p.z), near = g.obs.filter((o) => o.z <= 0.0).sort((p, q) => q.z - p.z);
-          if (g.finishZ != null && g.finishZ > -0.4) drawFinish(g.finishZ, tl, tw);
-          far.forEach(drawObs);
-          const jh = g.jumpT >= 0 ? Math.sin(Math.PI * g.jumpT / JUMP) * 135 : 0, sl = g.slideT >= 0;
-          if (!(g.inv > 0 && Math.sin(T * 30) > 0.3)) {
-            DG.draw.dumpling(ctx, petOpts({ back: true, x: cx + (g.lx - 1) * laneW(), y: py, size: PT ? 86 : 70, hop: jh, squash: sl ? 0.4 : 0,
-              mood: g.stumble > 0 ? 'dizzy' : jh > 0 || sl ? 'joy' : 'happy', rot: (g.lane - g.lx) * -0.25 + Math.sin(T * 14) * 0.05 }));
-          }
-          if (sl) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx + (g.lx - 1) * laneW() - 40 - i * 14, py - 8 + i * 3, 5 - i, 0, TAU); ctx.fill(); } }
-          near.forEach(drawObs);
           ctx.restore();
           // stars + butterflies, drawn on the play area
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'; DG.roundRect(ctx, 10, 10, 128, 40, 20); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, 10, 10, 128, 40, 20); ctx.fill();
           for (let i = 0; i < 3; i++) DG.draw.sparkle(ctx, 34 + i * 38, 30, 14, i < g.stars ? '#ffc93c' : 'rgba(150,130,110,0.35)');
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'; DG.roundRect(ctx, W - 104, 10, 94, 40, 20); ctx.fill();
-          drawFlyIcon(W - 80, 30);
-          ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#7a4a6a'; ctx.fillText(`${g.flies}`, W - 42, 38);
+          ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, W - 124, 10, 114, 40, 20); ctx.fill();
+          drawFlyIcon(W - 100, 30);
+          ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#7a4a6a';
+          ctx.fillText(`${g.flies}/${HurdleCourse.butterflies}`, W - 54, 38);
         };
         return g;
       },
     },
-
     /* ---------- 3. Tug o' Dumpling: strength (tug of war in the arena) ---------- */
     ricesack: { // (the id stays 'ricesack' so saved progress, the strength stat and the music carry over)
       name: "Tug o' Dumpling", stat: 'strength', icon: '🪢', duration: 35, noTimer: true, strokes: true, ownCount: true,
       desc: 'A tug of war in the arena! Pull with long, steady swipes, yank when you have the momentum, and dig your heels in when they do.',
-      how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Keep pulling until <b>you</b> are back over the red <b>finish line</b>, dragging your rival with you, to win. If they drag you all the way back over their blue finish line, they win. No time limit! On a keyboard: <b>←</b> pull, <b>Space</b> yank, <b>↓</b> dig in.',
+      how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Keep pulling until <b>you</b> are back over the red <b>finish line</b>, dragging your rival with you, to win. If they drag you all the way back over their blue finish line, they win. No time limit!',
       keys: { ArrowLeft: 'pull', KeyA: 'pull', Space: 'yank', ArrowUp: 'yank', KeyW: 'yank', ArrowDown: 'dig', KeyS: 'dig' },
       gestures: {},
       create(d) {
@@ -1478,7 +875,7 @@
       name: 'Pea Dodge', stat: 'defense', icon: '🟢', duration: 35, repeatKeys: true, lives: true,
       crash: { title: '💫 Bonked three times!', text: (n) => `${n} got bonked by 3 peas, so this round doesn't count and earns no rewards. Try again — no extra energy needed.` },
       desc: 'Peas roll across the tray and drop from above. Every wave aims at you, so keep hopping to a safe square!',
-      how: '<b>Swipe</b> up, down, left or right to hop one square (or use the <b>arrow keys / WASD</b>). <b style="color:#e8607a">Red arrows</b> show rows and columns where peas will roll, and <b>growing shadows</b> show where big peas will land. Every wave aims at your square, so you have to move! Grab ✨ <b>golden peas</b> for bonus points. You have <b>3 stars</b>: get bonked 3 times and the round earns no rewards.',
+      how: '<b>Swipe</b> up, down, left or right to hop one square. <b style="color:#e8607a">Red arrows</b> show rows and columns where peas will roll, and <b>growing shadows</b> show where big peas will land. Every wave aims at your square, so you have to move! Grab ✨ <b>golden peas</b> for bonus points. You have <b>3 stars</b>: get bonked 3 times and the round earns no rewards.',
       keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' },
       gestures: { left: 'left', right: 'right', up: 'up', down: 'down' },
       create(d) {
@@ -1714,7 +1111,7 @@
     balance: {
       name: 'Steamer Balance', stat: 'focus', icon: '⭐', duration: 35, drag: true, tilt: true,
       desc: 'Balance on a wobbly steamer lid, stay near the middle and collect floating stars.',
-      how: '<b>Hold your finger down and slide it</b> left or right to shuffle (or hold <b>←/→</b> / A/D). Grab the ⭐ stars that float beside you on the lid (gold stars near the edge are worth more), stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. Falling off costs points. Focus makes your special move recharge faster in battle!',
+      how: '<b>Hold your finger down and slide it</b> left or right to shuffle. Grab the ⭐ stars that float beside you on the lid (gold stars near the edge are worth more), stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. Falling off costs points. Focus charges your special moves faster and shortens their cooldowns in battle, and keeps your needs from dropping as fast!',
       keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' },
       gestures: {},
       create(d) {
@@ -1876,7 +1273,7 @@
   const LOCK = '<svg class="lock" viewBox="0 0 16 18" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2" fill="#b49a82"/><path d="M5 8 V5.5 a3 3 0 0 1 6 0 V8" fill="none" stroke="#b49a82" stroke-width="2.2"/></svg>';
 
   let menuPick = 0; // which game card the menu shows (kept while you play)
-  const ASSET_V = { 'tg2_tile_ricesack.webp': 2, 'tg2_pic_ricesack.webp': 2 }; // bump when a picture is replaced, so phones don't show the old one
+  const ASSET_V = { 'tg2_tile_ricesack.webp': 2, 'tg2_pic_ricesack.webp': 2, 'tg2_tile_jumprope.webp': 2, 'tg2_pic_jumprope.webp': 2, 'tg2_tile_hurdles.webp': 2, 'tg2_pic_hurdles.webp': 2, 'tg2_tile_balance.webp': 2, 'tg2_pic_balance.webp': 2 }; // bump when a picture is replaced, so phones don't show the old one
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=${ASSET_V[f] || 1}`;
   const CHEV = (d) => `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#f08a2c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const SPARK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0 Z" fill="#ffc93a" stroke="#f2a51a" stroke-width="0.8"/></svg>';
@@ -1929,7 +1326,7 @@
 
   /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
-    phase = 'menu'; cancelAnimationFrame(raf); g = null; hrStop(); DG.audio.homeTrack();
+    phase = 'menu'; cancelAnimationFrame(raf); g = null; DG.audio.homeTrack();
     const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), ids = Object.keys(GAMES);
     menuPick = Math.max(0, Math.min(ids.length - 1, menuPick));
     root.classList.remove('playing');
@@ -2081,7 +1478,7 @@
       <p>${def.how}</p>
       ${def.tilt && tiltSupported() ? `<button class="btn small tilt-btn ${tiltOn() ? 'on' : ''}" id="t-tilt">📱 Phone tilt: <b>${tiltOn() ? 'On' : 'Off'}</b></button>` : ''}
       <p class="fine">Uses ⚡${DIFFS[diff].cost} energy · ${def.noTimer ? 'no time limit' : `${def.duration} seconds`}</p>
-      <button class="btn primary big" id="t-go">Start! <small>(Space)</small></button></div>`;
+      <button class="btn primary big" id="t-go">Start!</button></div>`;
     ov.querySelector('#t-go').onclick = begin;
     const tb = ov.querySelector('#t-tilt');
     if (tb) tb.onclick = async () => {
@@ -2103,7 +1500,7 @@
   }
   /** Hurdles: out of stars. Start the run again (no extra energy). */
   function crashed() {
-    phase = 'crashed'; hrStop();
+    phase = 'crashed';
     const ov = root.querySelector('#t-ov'); ov.hidden = false;
     const cr = def.crash || { title: '💫 Out of stars!', text: (n) => `${n} bumped into 3 obstacles, so this run earns no rewards. Try again — no extra energy needed.` };
     ov.innerHTML = `<div class="ov-card"><h2>${cr.title}</h2>
@@ -2126,7 +1523,7 @@
   function quit() {
     DG.audio.play('click');
     if (phase === 'play' || phase === 'count') {
-      const was = phase; phase = 'paused'; hrStop();
+      const was = phase; phase = 'paused';
       DG.ui.modal({
         title: 'Quit training?', html: '<p>You won\'t get rewards for this session, and the energy is already spent.</p>',
         buttons: [{ label: 'Keep going', cls: 'primary', onClick: () => (phase = was) }, { label: 'Quit', cls: 'ghost', onClick: menu }],
@@ -2136,7 +1533,7 @@
   }
 
   function finish() {
-    phase = 'done'; hrStop();
+    phase = 'done';
     const p = DG.pet(), st = DG.STAT_INFO[def.stat];
     const perf = clamp(g.perf(), 0, 1);
     const tier = perf >= 0.75 ? 2 : perf >= 0.45 ? 1 : 0;
@@ -2234,8 +1631,8 @@
   window.addEventListener('keyup', (e) => onKey(e, false));
 
   DG.Training = {
-    enter() { root = document.getElementById('screen-train'); if (tiltOn()) listenTilt(); menu(); },
-    exit() { cancelAnimationFrame(raf); hrStop(); phase = 'menu'; g = null; def = null; if (root) root.classList.remove('playing'); },
+    enter() { root = document.getElementById('screen-train'); if (tiltOn()) listenTilt(); hurdlesLoad(); menu(); },
+    exit() { cancelAnimationFrame(raf); phase = 'menu'; g = null; def = null; if (root) root.classList.remove('playing'); },
     GAMES,
     // test hooks (used by the verification script; not part of normal play)
     _start: (id, d) => start(id, d),

@@ -68,7 +68,7 @@
     DG.audio.setTrack('walk');
     const close = DG.ui.modal({
       title: night ? '🌙 Night Walk' : '🌳 Walk in the Park', wide: true, cls: 'walk-modal',
-      html: `<p class="walk-msg" id="wk-msg">Tap (or press Space) to <b>hop</b> over puddles and grab coins. Sniff flowers and say hi to friends!</p>
+      html: `<p class="walk-msg" id="wk-msg">Tap to <b>hop</b> over puddles and grab coins. Sniff flowers and say hi to friends!</p>
         <canvas class="walk-canvas" id="wk-cv" aria-label="Walk in the park. Tap to hop."></canvas>`,
       buttons: [{ label: 'Head home', cls: 'ghost', keep: true, onClick: (cl) => { if (ended) cl(); else finish(true); } }],
       onClose() { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); if (!ended) finish(true); DG.audio.homeTrack(); },

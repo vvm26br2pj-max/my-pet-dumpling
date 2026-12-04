@@ -44,15 +44,15 @@ window.DG = window.DG || {};
      cost = charge-meter points per use, cd = seconds before the same move can be used again,
      power = damage multiplier on the fighter's base damage. Tune freely. */
   DG.TAP_MOVES = {
-    steampuff:    { icon: '♨️', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.5, starter: 'bao' },
-    bunslam:      { icon: '💥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.0, power: 1.7, starter: 'bao' },
-    goldenfry:    { icon: '🔥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.6, starter: 'gyoza' },
-    pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.0, power: 1.8, starter: 'gyoza' },
-    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 3.5, power: 1.4, starter: 'soup' },
-    ladlesplash:  { icon: '🥣', price: 60,  minStage: 1, species: null,   cost: 50, cd: 2.5, power: 1.6, starter: 'soup' },
-    grandsteamer: { icon: '🌋', price: 150, minStage: 2, species: 'bao',   cost: 50, cd: 6,   power: 2.1 },
-    crispydash:   { icon: '🐉', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 6,   power: 2.1 },
-    hotpot:       { icon: '🍲', price: 150, minStage: 2, species: 'soup',  cost: 50, cd: 6,   power: 2.1 },
+    steampuff:    { icon: '♨️', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.5, starter: 'bao' },
+    bunslam:      { icon: '💥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.7, starter: 'bao' },
+    goldenfry:    { icon: '🔥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.6, starter: 'gyoza' },
+    pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.8, starter: 'gyoza' },
+    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 9,   power: 1.4, starter: 'soup' },
+    ladlesplash:  { icon: '🥣', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.6, starter: 'soup' },
+    grandsteamer: { icon: '🌋', price: 150, minStage: 2, species: 'bao',   cost: 50, cd: 15,   power: 2.1 },
+    crispydash:   { icon: '🐉', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 15,   power: 2.1 },
+    hotpot:       { icon: '🍲', price: 150, minStage: 2, species: 'soup',  cost: 50, cd: 15,   power: 2.1 },
   };
   /** The two specials each species starts with, in slot order. */
   DG.TAP_STARTERS = { bao: ['steampuff', 'bunslam'], gyoza: ['goldenfry', 'pleatflurry'], soup: ['brothbubble', 'ladlesplash'] };
@@ -160,8 +160,8 @@ window.DG = window.DG || {};
     plain:   { name: 'Plain' },
   };
   DG.FLOORS = {
-    wood:    { name: 'Honey Wood',  a: '#eac9a0', b: '#ddb487', line: 'rgba(160,110,60,0.25)' },
-    dark:    { name: 'Walnut',      a: '#b98a62', b: '#a3764f', line: 'rgba(80,50,25,0.3)' },
+    wood:    { name: 'Teak',        a: '#eac9a0', b: '#ddb487', line: 'rgba(160,110,60,0.25)' },
+    dark:    { name: 'Vinyl',        a: '#b98a62', b: '#a3764f', line: 'rgba(80,50,25,0.3)' },
     checker: { name: 'Checkers',    a: '#2a2a30', b: '#f6f2ec', line: null, checker: true, art: true },
     carpet:  { name: 'Fluffy Carpet', a: '#b07ccc', b: '#a26fbf', line: null, art: true },
   };

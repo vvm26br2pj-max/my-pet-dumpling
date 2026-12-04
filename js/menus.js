@@ -74,7 +74,7 @@
   const AD_STEPS = [['color', 'Color'], ['eyes', 'Eyes'], ['cheeks', 'Cheeks'], ['acc', 'Accessory']];
   function adoptStep2(type) {
     const s = DG.STARTERS[type];
-    let acc = 'bow';
+    let acc = null;
     const look = { color: 'classic', eyes: 'round', cheeks: 'blush' };
     let stop = null;
     const swatches = Object.entries(DG.LOOK_COLORS).map(([id, c]) => {

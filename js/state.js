@@ -319,9 +319,10 @@
     const awakeAtNight = !p.asleep && nightNow && !offline;
     // butter freezes every need: no loss for the part of this gap before p.frozenUntil
     const frozenK = p.frozenUntil > p.lastUpdate ? Math.min(1, (Math.min(now, p.frozenUntil) - p.lastUpdate) / gap) : 0, live = 1 - frozenK;
+    const calm = 1 - Math.min(0.15, ((p.stats && p.stats.focus) || 0) * 0.0015); // Focus: needs drop a little slower (up to 15% at 100)
     const rates = {
-      fullness: RATES.fullness * (p.asleep ? 0.5 : 1) * live, happiness: RATES.happiness * live, cleanliness: RATES.cleanliness * live,
-      energy: p.asleep ? -SLEEP_REFILL : (awakeAtNight ? NIGHT_AWAKE_DRAIN : RATES.energy) * live,
+      fullness: RATES.fullness * (p.asleep ? 0.5 : 1) * live * calm, happiness: RATES.happiness * live * calm, cleanliness: RATES.cleanliness * live * calm,
+      energy: p.asleep ? -SLEEP_REFILL : (awakeAtNight ? NIGHT_AWAKE_DRAIN : RATES.energy) * live * calm,
     };
 
     // Growth: counts only while every need stays at or above the freeze line.
@@ -438,13 +439,17 @@
   /* ---------- Battle numbers (shared by player & opponents) ---------- */
   DG.battleStats = function (st, bonusType, cozy) {
     return {
-      maxHp: Math.round(100 + st.defense * 0.7 + st.stamina * 0.5),
+      maxHp: Math.round(100 + st.stamina * 1.2), // health comes from Stamina
+      dmgTaken: 1 - Math.min(0.15, st.defense * 0.0015), // Defense trims every hit you take (up to 15% at 100)
       maxSta: Math.round((80 + st.stamina * 0.9) * (bonusType === 'stamina' ? 1.2 : 1)),
       staRegen: 16 + st.stamina * 0.18,
       dmg: (7 + st.strength * 0.16) * (bonusType === 'strength' ? 1.1 : 1),
       speed: 3.4 + st.agility * 0.035,
       dodgeCost: Math.max(15, 26 - st.agility * 0.1),
       blockRed: Math.min(0.85, 0.55 + st.defense * 0.004),
+      atkRate: 1 + st.agility * 0.006, // Agility: how quickly you can throw basic attacks (1.6x faster at 100)
+      react: 1 + Math.min(0.06, st.agility * 0.0006), // Agility: a touch more time to answer a rival's attack (+6% at 100)
+      cdMul: 1 / (1 + st.focus * 0.008), // Focus: shorter special-move cooldowns (about 44% shorter at 100)
       charge: (4 + st.focus * 0.09) * (cozy ? 1.1 : 1) * (bonusType === 'charge' ? 1.15 : 1),
     };
   };

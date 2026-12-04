@@ -752,7 +752,7 @@
       hp: bs.maxHp, sta: bs.maxSta, special: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), kb: new THREE.Vector3(),
       facing: 0, state: 'idle', stT: 0, invuln: 0, stunDur: 0, blocking: false, bubble: 0, cd2: 0, flash: 0, hopY: 0,
       hitDone: false, mv: null, lockFacing: false, spin: false, mesh, radius: 1.0 * S * (def.shape === 'gyoza' ? 1.15 : 1),
-      windup: def.isPlayer ? 0.28 : 0.56 - def.skill * 0.16, msgT: 0,
+      windup: def.isPlayer ? 0.28 / bs.atkRate : 0.56 - def.skill * 0.16, msgT: 0,
       combo: 0, heavy: 0, buf: 0, parryT: 0, guardCd: 0, chain: 0, chainT: 0, crit: false, perfectUsed: false, lastResult: null, blinkT: rand(1, 3), ghostT: 0,
       ai: { holdT: 0, comboDecided: false, atkCd: 1.0, blockT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 2, reacted: false, counter: false, dart: 0, postDodge: 0, mixT: 0, cur: 'charger' },
     });
@@ -774,7 +774,7 @@
       dmg *= att.mvMul;
       if (def.bubble > 0) { bubbleReflect(att, def, dmg); return 'bubble'; }
       const guarded = def.blocking || def.shieldT > 0 || def.spGuard;
-      let d2 = Math.max(1, Math.round(dmg * (guarded ? TAP.spBlock : 1)));
+      let d2 = Math.max(1, Math.round(dmg * (guarded ? TAP.spBlock : 1) * (def.dmgTaken || 1)));
       if (def.state === 'dodge') { setState(def, 'idle'); def.dodgeTo = null; def.hopY = 0; }
       def.invuln = 0;
       def.hp = Math.max(0, def.hp - d2);
@@ -822,7 +822,7 @@
       if (att === meF()) { match.stats.maxCombo = Math.max(match.stats.maxCombo, att.chain); if (att.chain >= 2) comboText(att.chain); }
       else if (match.net && att.chain >= 2) netSendFx('comboText', [att.chain]);
     }
-    d = Math.max(1, Math.round(d));
+    d = Math.max(1, Math.round(d * (def.dmgTaken || 1))); // Defense trims every hit
     def.hp = Math.max(0, def.hp - d);
     floatText(def, (crit ? 'CRIT! ' : '') + '-' + d, result === 'hit' ? (crit ? '#ffd36a' : '#ff6b6b') : '#ffffff', crit || (o.heavy && result === 'hit'));
     def.kb.copy(dirTo(att, def)).multiplyScalar(kb * 3);
@@ -1546,7 +1546,7 @@
         ctx.drawImage(colImg('e-dodge-trail'), -D * 0.95, -D * 0.25, D * 0.7, D * 0.5); ctx.restore();
       }
       if (f === e && warn) { // a coloured aura behind the rival while it winds up
-        const kk = sw ? Math.min(1, sw.t / tapSpWarn()) : Math.min(1, e.stT / e.windup), pul = 0.75 + 0.25 * Math.sin(T * 18), cx0 = p.x, cy0 = p.y - lift - D * 0.3, rr = D * (0.5 + 0.08 * kk);
+        const kk = sw ? Math.min(1, sw.t / (tapSpWarn() * (F[0].react || 1))) : Math.min(1, e.stT / e.windup), pul = 0.75 + 0.25 * Math.sin(T * 18), cx0 = p.x, cy0 = p.y - lift - D * 0.3, rr = D * (0.5 + 0.08 * kk);
         const ag = ctx.createRadialGradient(cx0, cy0, rr * 0.25, cx0, cy0, rr);
         const c0 = a.color === 'blue' ? '70,150,255' : a.color === 'special' ? '160,80,255' : '255,60,45';
         ag.addColorStop(0, `rgba(${c0},${0.7 * pul})`); ag.addColorStop(0.55, `rgba(${c0},${0.5 * pul})`); ag.addColorStop(1, `rgba(${c0},0)`);
@@ -2237,7 +2237,7 @@
       return;
     }
     if (f.isPlayer && !traced && colView) { traceOpen(i); return; } // trace the move's rune first (time stops)
-    f.special -= s.mv.cost; f.tapCd[s.id] = s.mv.cd; // spent exactly once, here
+    f.special -= s.mv.cost; f.tapCd[s.id] = s.mv.cd * (f.cdMul || 1); // spent exactly once, here
     f.blocking = false; f.hitDone = true;
     setState(f, 'move');
     f.mvMul = (s.mv.power / (MOVE_BASE[s.id] || 1)) * (traced || 1);
@@ -2312,7 +2312,7 @@
   }
   function tapAttack(p) {
     if (p.state !== 'idle' || p.blocking || match.ft < (p.atkReady || 0)) return;
-    p.atkReady = match.ft + TAP.atkWindup + TAP.atkRecover + TAP.atkGap;
+    p.atkReady = match.ft + TAP.atkWindup + (TAP.atkRecover + TAP.atkGap) / (p.atkRate || 1); // Agility: quicker attacks
     setState(p, 'windup'); p.hitDone = false; p.windup = match.pvp ? TAP.pvpWindup : TAP.atkWindup;
     if (match.pvp && p === F[1]) { p.tap = p.tap || {}; p.tap.atk = { color: 'blue', choice: null, resolved: false }; tapCueEl(p.tap.atk); sfx('charge'); }
   }
@@ -2405,7 +2405,7 @@
     if (e.ai.counter) { red = Math.max(red, 0.65); e.ai.counter = false; } // a blocked or dodged hit invites a guard-breaking counter
     const color = Math.random() < red ? 'red' : 'blue';
     e.tap.atk = { color, choice: null, resolved: false };
-    setState(e, 'windup'); e.windup = tapWindup(e);
+    setState(e, 'windup'); e.windup = tapWindup(e) * (p.react || 1); // your Agility buys a hair more time
     tapCueEl(e.tap.atk); sfx('charge');
   }
   function tapEnemyGap(e) {
@@ -2432,7 +2432,7 @@
         if (p.hitDone) { setState(p, 'recover'); p.goal = p.pos.clone(); }
         break;
       }
-      case 'recover': if (p.stT >= TAP.atkRecover) { setState(p, 'idle'); p.goal = p.pos.clone(); } break;
+      case 'recover': if (p.stT >= TAP.atkRecover / (p.atkRate || 1)) { setState(p, 'idle'); p.goal = p.pos.clone(); } break;
       case 'dodge': {
         if (!p.dodgeTo) { // retreat straight back from the rival (sliding along the ring edge if needed)
           const back = p.pos.clone().addScaledVector(dirTo(p, e), -TAP.dodgeBack * S), lim = match.R - p.radius, d = Math.hypot(back.x, back.z);
@@ -2464,7 +2464,7 @@
     if (e.style === 'mixed') { e.ai.mixT -= dt; if (e.ai.mixT <= 0) { e.ai.mixT = 7; e.ai.cur = pick(['charger', 'blocker', 'dodger']); } }
     if (e.spWarn) { // the rival is powering up a special
       if (e.state === 'stun' || e.state === 'ko' || match.over) { e.spWarn = null; tapCueEl(null); }
-      else if ((e.spWarn.t += dt) >= tapSpWarn()) { const i = e.spWarn.i; e.spWarn = null; tapCueEl(null); setState(e, 'idle'); tapStartSpecial(e, p, i, 1); match.stats.rivalSpecials = (match.stats.rivalSpecials || 0) + 1; }
+      else if ((e.spWarn.t += dt) >= tapSpWarn() * (p.react || 1)) { const i = e.spWarn.i; e.spWarn = null; tapCueEl(null); setState(e, 'idle'); tapStartSpecial(e, p, i, 1); match.stats.rivalSpecials = (match.stats.rivalSpecials || 0) + 1; }
     }
     if (p.spGuard) { if (!e.spWarn && !(e.state === 'move' && e.mvMul)) p.spGuard = false; else p.shieldT = Math.max(p.shieldT || 0, 0.3); }
     // (tap battles: no passive special charging — your hits fill the meter; dodge energy refills by itself)

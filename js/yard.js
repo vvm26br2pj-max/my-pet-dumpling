@@ -457,7 +457,7 @@
     }
 
     /** Off home: walk up to the cottage door, then go inside. */
-    function goHome() { if (pet.ride || pet.building) return; walkTo(432, 478, () => { pet.flip = false; say('Home time!', 1); setTimeout(close, 450); }); }
+    function goHome() { if (pet.ride || pet.building) return; walkTo(432, 478, () => { pet.flip = false; say('Home time!', 1); DG.fadeThrough(close); }); } // at the door: fade to black, then home
     /* ---------- little things to do: pet, swing, mail, flowers ---------- */
     function heartBurst(x, y, n) { for (let i = 0; i < n; i++) hearts.push({ x: x + rand(-14, 14), y, vx: rand(-20, 20), vy: rand(-70, -45), t: 0 }); }
     function petPet() { // the same as tapping your dumpling at home

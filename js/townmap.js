@@ -693,10 +693,25 @@
     return () => clearTimeout(timer);
   }
 
+  /** Changing places: the screen fades to black, `mid` swaps the scene while it's dark, then it fades back in. */
+  DG.fadeThrough = function (mid) {
+    const f = document.createElement('div'); f.className = 'tn-fade tn-fade-walk'; document.body.appendChild(f);
+    requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('on')));
+    setTimeout(() => {
+      try { mid(); } catch (e) { console.error(e); }
+      setTimeout(() => { f.classList.remove('on'); setTimeout(() => f.remove(), 1200); }, 250);
+    }, 1150);
+  };
+
   let close = null;
   /** Shows the map. Tap the red ✕, tap outside the map, or press Escape to close it. */
   function open() {
     if (close) return;
+    if (DG.stageIndex && DG.stageIndex() < 2) { // the outside world opens up once you're a Medium dumpling
+      if (DG.audio) DG.audio.play('bad');
+      DG.ui.toast(`🚪 ${DG.ui.esc(DG.pet().name)} can't go outside until it's a Medium dumpling!`);
+      return;
+    }
     const wrap = document.createElement('div');
     wrap.className = 'tm-wrap';
     // the card is cut out of the picture (x 10–931, y 297–1420), so only it shows, floating over your house;
@@ -733,7 +748,7 @@
       if (walking) return;
       if (DG.audio) DG.audio.play('click');
       stage.classList.add('tm-walking');
-      walking = footprints(stage.querySelector('svg.tm-fx'), ROUTES[where], () => { if (!close) return; close(); then(); });
+      walking = footprints(stage.querySelector('svg.tm-fx'), ROUTES[where], () => { if (!close) return; DG.fadeThrough(() => { if (close) close(); then(); }); });
     };
     stage.querySelector('[data-go=town]').onclick = () => goTo('town', () => { if (DG.Town) DG.Town.open(); });
     stage.querySelector('[data-go=yard]').onclick = () => goTo('yard', () => { if (DG.Yard) DG.Yard.open(); });
