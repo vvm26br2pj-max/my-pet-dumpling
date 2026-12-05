@@ -47,7 +47,7 @@
   /* ======================= GAMES ======================= */
   /* ---------- Steamer Balance on phones: your kitchen picture, with steam, the waterfall, and the plank drawn on top ---------- */
   const SB = {};
-  if (typeof Image !== 'undefined') { SB.bg = new Image(); SB.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/sb_bg.webp']) || 'img/sb_bg.webp?v=1'; }
+  if (typeof Image !== 'undefined') { SB.bg = new Image(); SB.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/sb_bg.webp']) || 'img/sb_bg.webp?v=2'; }
   const sbReady = () => SB.bg && SB.bg.complete && SB.bg.naturalWidth;
   /** Picture pixels (857 x 1750) to play-area units: fills the width, centred up and down. */
   function sbMap() {
@@ -201,7 +201,10 @@
   const jrReady = () => JR.bg && JR.bg.complete && JR.bg.naturalWidth;
   /** Picture pixels (843 x 1770, the top bar cut off) to play-area units: fills the area, centred. */
   function jrMap() {
-    const s = Math.max(W / 843, H / 1770), ox = (W - 843 * s) / 2, oy = (H - 1770 * s) / 2;
+    const s = Math.max(W / 843, H / 1770), ox = (W - 843 * s) / 2;
+    // centred, but when the top would be cut off, slide the picture down (cropping the floor instead) so the painted
+    // timing bar stays whole on screen; otherwise the drawn bar has to drop below it and you see two bars
+    const oy = Math.max(H - 1770 * s, Math.min(0, Math.max((H - 1770 * s) / 2, 12 - 64 * s)));
     return { s, ox, oy, x: (ax) => ox + ax * s, y: (ay) => oy + ay * s };
   }
   // shapes from your animation, in the original picture's pixels (before the top bar was cut off)

@@ -266,6 +266,7 @@ window.DG = window.DG || {};
     beanbag:  { name: 'Beanbag',         icon: '🛋️', price: 30 },
     teddy:    { name: 'Teddy Bear',      icon: '🧸', price: 25 },
     floorlamp:{ name: 'Star Lamp',       icon: '🏮', price: 30 },
+    photo:    { name: 'My Photo', icon: '📷', price: 0, award: 'Take a photo with Lulu the photographer in Dumpling Town, then hang it up!' }, // not sold: your own photo
     trophy:   { name: 'Champion Trophy', icon: '🏆', price: 0, award: 'Beat the Grand Bao Champion in the Arena to win it!' }, // not sold: won in the Arena
   };
 

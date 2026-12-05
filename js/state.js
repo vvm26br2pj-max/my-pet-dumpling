@@ -454,6 +454,31 @@
     };
   };
 
+  /* ---------- Timed effects (the Baker's Arms rest boost, Granny Dumpling's cookies) ----------
+     DG.state.fx = { slot: { kind, label, icon, until (ms, real time), stats: { strength: +5 ... }, flags..., endMsg } }
+     One effect per slot, so a new one replaces the old instead of stacking. The trained stats are never touched:
+     the arena and the Stats card read DG.effStats(), which adds the active changes on top (and may go past 100). */
+  DG.fx = {
+    all() { const st = DG.state; if (!st) return {}; st.fx = st.fx || {}; return st.fx; },
+    get(slot) { const e = DG.fx.all()[slot]; return e && (e.until == null || e.until > Date.now()) ? e : null; },
+    set(slot, e) { DG.fx.all()[slot] = e; DG.save(); },
+    end(slot, quiet) { const all = DG.fx.all(), e = all[slot]; if (!e) return; delete all[slot]; DG.save(); if (!quiet && e.endMsg && DG.ui && DG.ui.toast) DG.ui.toast(e.endMsg); },
+    has(flag) { return Object.keys(DG.fx.all()).some((k) => { const e = DG.fx.get(k); return e && e[flag]; }); },
+    statMods() { const m = {}; Object.keys(DG.fx.all()).forEach((k) => { const e = DG.fx.get(k); if (e && e.stats) for (const s2 in e.stats) m[s2] = (m[s2] || 0) + e.stats[s2]; }); return m; },
+    left(slot) { const e = DG.fx.get(slot); return e && e.until ? Math.max(0, e.until - Date.now()) : 0; },
+    tick() { // runs every second: lingering effects end on their own, with a note saying so
+      const st = DG.state; if (!st || !st.fx) return; const now = Date.now();
+      Object.keys(st.fx).forEach((k) => { const e = st.fx[k]; if (e && e.until != null && e.until <= now) DG.fx.end(k); });
+    },
+    bath() { Object.keys(DG.fx.all()).forEach((k) => { const e = DG.fx.get(k); if (e && e.jam) DG.fx.end(k, true); }); }, // jam washes off in the tub
+    leaveTown() { Object.keys(DG.fx.all()).forEach((k) => { const e = DG.fx.all()[k]; if (e && e.townOnly) DG.fx.end(k); }); },
+  };
+  DG.effStats = function (p) {
+    p = p || DG.pet(); const m = DG.fx.statMods(), o = {};
+    DG.STAT_KEYS.forEach((k) => (o[k] = Math.max(1, (p.stats[k] || 0) + (m[k] || 0)))); return o;
+  };
+  if (typeof setInterval !== 'undefined') setInterval(() => { try { DG.fx.tick(); } catch (e) { /* not loaded yet */ } }, 1000);
+
   /* ---------- Large-stage trait ---------- */
   DG.traitCandidates = function () {
     const ks = ['strength', 'agility', 'defense'];

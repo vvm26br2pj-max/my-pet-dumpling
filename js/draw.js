@@ -955,6 +955,35 @@
     const im = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/rm_${n}.webp`]) || `img/rm_${n}.webp?v=6`; // the one-file build bundles these
     SPR[n] = { im, w: SPR_PX[n][0] * SPR_K, h: SPR_PX[n][1] * SPR_K };
   });
+  /* your own painting (from Pierre's easel in town), shown in the frame on the wall */
+  let WART = null, WARTSRC = null;
+  DG.hasWallArt = () => !!(DG.state && DG.state.wallArt);
+  function wallArt(ctx, x, y, w, h, f) {
+    const src = DG.state && DG.state.wallArt; if (!src) return;
+    if (src !== WARTSRC) { WARTSRC = src; WART = new Image(); WART.src = src; }
+    if (WART.complete && WART.naturalWidth) ctx.drawImage(WART, x + w * f[0], y + h * f[1], w * (f[2] - f[0]), h * (f[3] - f[1]));
+  }
+  /* your own photo (from Lulu's studio in town), framed on the left wall */
+  let WPH = null, WPHSRC = null;
+  DG.hasWallPhoto = () => !!(DG.state && DG.state.wallPhoto);
+  const PHOTO_AT = { wide: [182, 180, 74], tall: [146, 186, 40], attic: [54, 150, 60] }; // x, y, width (left wall, clear of the door and window)
+  function wallPhoto(ctx, layout) {
+    const src = DG.state && DG.state.wallPhoto, at = PHOTO_AT[layout]; if (!src || !at) return;
+    if (src !== WPHSRC) { WPHSRC = src; WPH = new Image(); WPH.src = src; }
+    const [x, y, w] = at, b = Math.max(4, w * 0.085), iw = w - b * 2, ih = iw * 372 / 300, h = ih + b * 2, cx = x + w / 2;
+    ctx.save();
+    ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x + w * 0.18, y + 3); ctx.lineTo(cx, y - h * 0.16); ctx.lineTo(x + w * 0.82, y + 3); ctx.stroke(); // string on a nail
+    ctx.fillStyle = '#c9a26a'; ctx.beginPath(); ctx.arc(cx, y - h * 0.16, 2.4, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.translate(cx, y); ctx.rotate(-0.025); ctx.translate(-cx, -y);
+    ctx.fillStyle = 'rgba(70,40,20,0.22)'; ctx.fillRect(x + 3, y + 4, w, h); // shadow on the wall
+    const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#d89a5e'); g.addColorStop(0.5, '#b8743e'); g.addColorStop(1, '#8e5428');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#6e3f1c'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.strokeStyle = 'rgba(255,230,190,0.55)'; ctx.strokeRect(x + b - 1.5, y + b - 1.5, iw + 3, ih + 3);
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(x + b, y + b, iw, ih);
+    if (WPH.complete && WPH.naturalWidth) ctx.drawImage(WPH, x + b, y + b, iw, ih);
+    const gl = ctx.createLinearGradient(x, y, x + w, y + h); gl.addColorStop(0, 'rgba(255,255,255,0.22)'); gl.addColorStop(0.4, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(x + b, y + b, iw, ih); // glass glint
+    ctx.restore();
+  }
   const sprReady = () => Object.keys(SPR).length && Object.values(SPR).every((o) => o.im.complete && o.im.naturalWidth);
   function spr(ctx, n, x, y) { const o = SPR[n]; if (o) ctx.drawImage(o.im, x, y, o.w, o.h); }
   function sprAt(ctx, n) { const p = ROOM.pos[n]; spr(ctx, n, p[0], p[1]); }
@@ -1101,10 +1130,11 @@
       if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.35 + 0.1 * Math.sin(t * 3)); ctx.drawImage(A2.lights, b.x, b.y, b.w, b.h); ctx.restore(); }
     }
     // wall decorations
-    if (decor.includes('painting')) aput(ctx, 'painting');
+    if (decor.includes('painting') || DG.hasWallArt()) { const b = aput(ctx, 'painting'); wallArt(ctx, b.x, b.y, b.w, b.h, [0.128, 0.447, 0.868, 0.89]); }
     if (decor.includes('poster')) aput(ctx, 'poster');
     if (decor.includes('clock')) aput(ctx, 'clock');
     if (decor.includes('shelf')) aput(ctx, 'shelf');
+    if (decor.includes('photo')) wallPhoto(ctx, 'attic');
     if (decor.includes('lantern')) { // hangs on a string from the beam and sways a little
       const b = abox('lantern'), cx = b.x + b.w / 2;
       ctx.save(); ctx.translate(cx, b.y); ctx.rotate(Math.sin(t * 1.2) * 0.03); ctx.translate(-cx, -b.y);
@@ -1210,7 +1240,7 @@
     const b = abox('rug'); ctx.drawImage(cv, b.x, b.y, b.w, b.h);
   }
   const CUR = {};
-  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=1`; } return im && im.complete && im.naturalWidth ? im : null; };
+  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=${/_day$/.test(n) ? 2 : 1}`; } return im && im.complete && im.naturalWidth ? im : null; };
   /** The window with the curtains chosen in Decorate (day art, the night one fading in). False if it isn't ready, so the usual window shows. */
   function atticCurtains(ctx, id, night) {
     if (!id || id === 'classic' || !DG.CURTAINS || !DG.CURTAINS[id]) return false;
@@ -1220,7 +1250,7 @@
     if (night > 0.01) { ctx.save(); ctx.globalAlpha = Math.min(1, night); ctx.drawImage(nt, x, y, w, h); ctx.restore(); }
     return true;
   }
-  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=1`);
+  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=2`);
   /** Door / window for the time of day: the night art fades in over the day one. */
   function atticVariant(ctx, n, night) {
     const b = aput(ctx, n);
@@ -1740,13 +1770,15 @@
         sprAt(ctx, 'lantern'); ctx.restore();
         const lg2 = ctx.createRadialGradient(lp[0] + SPR.lantern.w / 2, lp[1] + 70, 4, lp[0] + SPR.lantern.w / 2, lp[1] + 70, 70);
         lg2.addColorStop(0, 'rgba(255,200,140,0.35)'); lg2.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = lg2; ctx.fillRect(lp[0] - 50, lp[1], 170, 160); }
-      if (decor.includes('painting')) { // hung on a nail by a string
+      if (decor.includes('painting') || DG.hasWallArt()) { // hung on a nail by a string
         const pp = ROOM.pos.painting, cx = pp[0] + SPR.painting.w / 2;
         ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(pp[0] + 10, pp[1] + 3); ctx.lineTo(cx, pp[1] - 15); ctx.lineTo(pp[0] + SPR.painting.w - 10, pp[1] + 3); ctx.stroke();
         ctx.fillStyle = '#c9a26a'; ctx.beginPath(); ctx.arc(cx, pp[1] - 15, 2.6, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 1; ctx.stroke();
       }
-      ['painting', 'poster', 'clock', 'shelf'].forEach((n) => { if (decor.includes(n)) sprAt(ctx, n); });
+      ['painting', 'poster', 'clock', 'shelf'].forEach((n) => { if (decor.includes(n) || (n === 'painting' && DG.hasWallArt())) sprAt(ctx, n); });
+      if (DG.hasWallArt() && ROOM.pos.painting) { const pp = ROOM.pos.painting; wallArt(ctx, pp[0], pp[1], SPR.painting.w, SPR.painting.h, [0.104, 0.134, 0.893, 0.844]); }
     }
+    if (decor.includes('photo')) wallPhoto(ctx, ROOM.layout);
     if (!useSpr && decor.includes('poster')) place(ctx, 'poster', () => {
       ctx.save(); ctx.translate(608, 62); ctx.rotate(0.03);
       ctx.fillStyle = 'rgba(80,45,20,0.15)'; ctx.fillRect(4, 5, 110, 140);

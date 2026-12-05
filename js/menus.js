@@ -668,7 +668,8 @@
   /* ================= Stats ================= */
   function stats() {
     const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), c = DG.state.counters;
-    const bs = DG.battleStats(p.stats, null, DG.cozy());
+    const eff = DG.effStats(p), mods = DG.fx.statMods();
+    const bs = DG.battleStats(eff, null, DG.cozy());
     const ic = (n) => `<img class="st-ico" src="${(window.DG_ASSETS && window.DG_ASSETS[`img/st_${n}.webp`]) || `img/st_${n}.webp?v=1`}" alt="">`;
     const pers = DG.personality(), base = pers.split(' & ')[0];
     const PICON = { Cheerful: '😊', Mischievous: '😈', Sleepy: '😴' }[base] || '🎭';
@@ -692,8 +693,9 @@
           <div class="st-note"><i class="sh-i">i</i><span>Stats can grow up to <b>${cap}</b> at the ${DG.STAGES[si].name} stage. Growing bigger raises the cap.</span></div>
           <div class="st-cards">
             <section class="st-card st-core"><h4 class="st-head"><span>💪</span>Core Stats</h4>
-              ${DG.STAT_KEYS.map((k) => { const i = DG.STAT_INFO[k], v = Math.floor(p.stats[k]);
-                return `<div class="st-row">${ic(k)}<span class="st-nm">${i.name}</span><span class="st-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%;background:${i.color}"></i></span><b>${v}<small>/${cap}</small></b></div>`; }).join('')}
+              ${DG.STAT_KEYS.map((k) => { const i = DG.STAT_INFO[k], v = Math.floor(eff[k]), d = mods[k] || 0;
+                return `<div class="st-row">${ic(k)}<span class="st-nm">${i.name}</span><span class="st-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%;background:${i.color}"></i></span><b class="${d > 0 ? 'st-up' : d < 0 ? 'st-down' : ''}" title="${d ? (d > 0 ? '+' : '') + d + ' right now' : ''}">${v}<small>/${cap}</small></b></div>`; }).join('')}
+              ${Object.keys(DG.fx.all()).map((k) => DG.fx.get(k)).filter((e) => e && e.label).map((e) => `<p class="st-fxnote">${e.icon || '✨'} <b>${e.label}</b>${e.until ? ` · ${Math.max(1, Math.ceil((e.until - Date.now()) / 60000))} min left` : ''}</p>`).join('')}
             </section>
             <section class="st-card st-battle"><h4 class="st-head"><span>⚔️</span>Battle Profile</h4>
               ${[['health', 'Health', bs.maxHp], ['sta', 'Stamina', bs.maxSta], ['attack', 'Attack', bs.dmg.toFixed(1)], ['speed', 'Speed', bs.speed.toFixed(1)], ['block', 'Block', Math.round(bs.blockRed * 100) + '%'], ['charge', 'Special Charge', `+${perHit}/hit`]]

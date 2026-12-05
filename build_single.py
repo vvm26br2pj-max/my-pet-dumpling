@@ -32,7 +32,7 @@ def inline(m):
     js = (root / m.group(1)).read_text(encoding='utf-8').replace('</script', '<\\/script')
     return '<script>\n' + esc_js(js) + '\n</script>'
 
-html = re.sub(r'<script src="(js/[a-z]+\.js)\?v=\d+"></script>', inline, html)
+html = re.sub(r'<script src="(js/[a-z_]+\.js)\?v=\d+"></script>', inline, html)
 assert 'src="js/' not in html and 'css/style' not in html
 # images referenced from the page or scripts (e.g. src="img/title.webp?v=1") are embedded too
 def embed_ref(m):
@@ -49,6 +49,8 @@ html = re.sub(r"(['\"])img/([\w.-]+?\.(?:webp|png|jpg|svg))(?:\?v=\d+)?\1", lamb
 # images whose names are built at run time (room art: img/rm_<piece>.webp) go into a lookup table the code checks first
 assets = {f'img/{p.name}': data_uri(p.name) for pat in ('rm_*.webp', 'bt_*.webp', 'ar_opp_*.webp', 'fd_*.webp', 'dc_*.webp', 'of_*.webp', 'cl_*.webp', 'sh_*.webp', 'ab_*.webp', 'st_*.webp', 'r2_*.webp', 'ch_*.webp') for p in sorted((root / 'img').glob(pat))}
 # the Coliseum battle art lives in img/col/ and is loaded by name at run time
+assets.update({f'img/town/{p.name}': data_uri(f'town/{p.name}') for p in sorted((root / 'img' / 'town').glob('*.*'))})
+assets.update({f'img/{p.name}': data_uri(p.name) for pat in ('town_*.*', 'tg2_*.*', 'yd_*.*') for p in sorted((root / 'img').glob(pat))})
 assets.update({f'img/col/{p.name}': data_uri(f'col/{p.name}') for p in sorted((root / 'img' / 'col').glob('*.webp'))})
 import json
 left = sorted(set(re.findall(r'img/[\w.-]+\.(?:webp|png|jpg|svg)', re.sub(r'/\*.*?\*/', '', html, flags=re.S))))

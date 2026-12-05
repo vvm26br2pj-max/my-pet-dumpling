@@ -282,7 +282,8 @@
     const p = DG.pet(), real = DG.stageIndex();
     const stageIdx = practice ? Math.max(3, real) : real; // friend battles: a temporary Large
     const stats = {};
-    DG.STAT_KEYS.forEach((k) => (stats[k] = practice ? Math.max(p.stats[k], 30) : p.stats[k]));
+    const eff = DG.effStats(p); // trained stats plus any rest boost or cookie effect running right now
+    DG.STAT_KEYS.forEach((k) => (stats[k] = practice ? Math.max(eff[k], 30) : eff[k]));
     const moves = DG.STARTERS[p.type].moves;
     return {
       isPlayer: true, name: p.name, shape: p.type, hex: DG.lookColors(p.type, p.look).hex, accessory: p.accessory, trait: DG.traitShown(p), look: p.look, colors2d: null,

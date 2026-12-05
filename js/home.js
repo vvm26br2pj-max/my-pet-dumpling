@@ -974,7 +974,7 @@
         };
         const finish = () => {
           phase = 'done'; done = true;
-          p.needs.cleanliness = 100; DG.addNeeds({ happiness: 8 });
+          p.needs.cleanliness = 100; DG.addNeeds({ happiness: 8 }); DG.fx.bath();
           p.care.baths++; DG.state.counters.baths++;
           DG.unlock('firstBath');
           const c = DG.careCoins(3);
@@ -1028,6 +1028,7 @@
     });
   }
 
+  const HJAM = { list: [], step: 0, side: 1 }; // jammy footprints from Granny's Jam Disaster cookie
   /* ---------- Personality moments ---------- */
   function doMoment() {
     const p = DG.pet(), n = p.needs;
@@ -1066,6 +1067,7 @@
         const cb = P.onArrive; P.onArrive = null; if (cb) cb();
       } else {
         P.x += (dx / d) * Math.min(d, sp * dt); P.y += (dy / d) * Math.min(d, sp * dt);
+        if (DG.fx.has('jam')) { HJAM.step += Math.min(d, sp * dt); if (HJAM.step > 16) { HJAM.step = 0; HJAM.side = -HJAM.side; HJAM.list.push({ x: P.x + HJAM.side * 6, y: P.y + 2, t: T }); if (HJAM.list.length > 60) HJAM.list.shift(); } }
         if (Math.abs(dx) > 2) P.flip = dx < 0;
         if (P.hop <= 0 && P.hopV === 0) P.hopV = 170;
       }
@@ -1139,6 +1141,9 @@
     const si = DG.stageIndex(), s = size();
     // your dumpling and the ball are depth-sorted with the furniture, so they can go behind the bath, bed and so on
     const sprites = [];
+    if (!DG.fx.has('jam')) HJAM.list.length = 0; // a bath (or time) cleans the floor too
+    else if (HJAM.list.length) sprites.push({ y: -1, draw: () => { HJAM.list = HJAM.list.filter((j) => T - j.t < 12); ctx.fillStyle = '#c8233f';
+      for (const j of HJAM.list) { ctx.globalAlpha = Math.min(0.7, (12 - (T - j.t)) / 4); ctx.beginPath(); ctx.ellipse(j.x, j.y, 4.5, 2.2, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; } });
     if (!p.asleep && !P.inTub) sprites.push({ y: P.y, draw: () => drawPet(p, si, s) });
     others().forEach((d) => { const o = oState(d); sprites.push({ y: o.y, draw: () => drawOther(d) }); });
     if (play && play.toy === 'ball') { const b = play.ball; sprites.push({ y: b.state === 'held' ? P.y + 1 : b.state === 'bounce' ? b.gy : b.state === 'fly' ? b.sy + (b.ey - b.sy) * Math.min(1, b.t) + 20 : b.y, draw: drawBall }); }
@@ -1253,6 +1258,7 @@
   }
 
   DG.Home = {
+    _test: { walkTo: (x, y) => walkTo({ x, y }), P, HJAM },
     enter() {
       DG.audio.homeTrack();
       if (!root || !root.children.length) build();
