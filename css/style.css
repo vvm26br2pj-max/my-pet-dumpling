@@ -2433,6 +2433,20 @@ html.tablet .cl-lock { font-size: 1.4em; }
 .tn-say::before { content: ''; position: absolute; left: -9px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-right-color: #f0d2a8; border-left: 0; }
 .tn-say > b { display: block; font-size: 0.82em; color: #c0663a; margin-bottom: 2px; }
 .tn-say p { margin: 0; line-height: 1.35; }
+.tn-notice { max-width: 440px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+.nb-head { margin: 0 0 6px; font-weight: 700; color: #7a4a26; text-align: center; }
+.nb-list { list-style: none; margin: 0; padding: 10px 12px; background: #fdf3e0; border: 2px solid #d8a468; border-radius: 10px; }
+.nb-list li { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; line-height: 1.3; border-bottom: 1px dashed #e7cfa8; }
+.nb-list li:last-child { border-bottom: 0; }
+.nb-i { flex: 0 0 1.5em; text-align: center; }
+.nb-warn { margin-top: 10px; padding: 8px 12px; background: #fff0ee; border: 2px solid #d23c3c; border-radius: 10px; color: #8a2a22; text-align: center; line-height: 1.35; }
+.nb-warn b { display: block; color: #d23c3c; letter-spacing: 0.04em; }
+.ck-modal { max-width: 420px; }
+.ck-lvtag { font-size: 0.6em; vertical-align: middle; padding: 2px 8px; border-radius: 10px; background: #f3e1c4; color: #7a4a26; margin-left: 4px; }
+.ck-lv .btn { min-width: 92px; }
+.ck-help { margin: 0 0 8px; font-size: 0.9em; text-align: center; }
+.ck-board { display: block; width: 100%; max-width: 340px; aspect-ratio: 1; margin: 0 auto; border: 6px solid #7a4a26; border-radius: 6px; box-shadow: 0 4px 14px rgba(90,60,30,0.3); touch-action: none; cursor: pointer; }
+.ck-status { margin: 8px 0 0; text-align: center; min-height: 2.6em; }
 .tn-btns { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
 .ts-back { display: block; margin: 10px auto 0; }
 .ph-modal { max-width: 430px; }

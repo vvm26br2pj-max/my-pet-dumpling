@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667, SQ = { x: 400, y: 131, w: 1220, h: 407 };
-  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=6`;
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=7`;
   const PET_SIZE = 26, VIEW_H = 667; // the whole valley's height fills the screen
   /** Your dumpling's size in town: a Large one is PET_SIZE, a Baby smaller, a Giant bigger. */
   const petSize = () => PET_SIZE * DG.stageScale() / 0.8;
@@ -20,12 +20,17 @@
     { id: 'supplies', name: 'Building Supplies',  box: [815, 10, 1090, 200], door: sq(915, 205), soon: 'Building Supplies opens soon! 🔨' },
     { id: 'adoption', name: 'Dumpling Adoption',  box: [965, 135, 1210, 335], door: sq(1085, 335), soon: 'Dumpling Adoption opens soon! 🥟' },
   ];
-  const BENCHES = [{ x: 795, y: 300 }, { x: 885, y: 441 }, { x: 1123, y: 446 }]; // world units: where you sit
+  const BENCHES = [{ x: 796, y: 305 }, // world units: where you sit
+    // the two by the fountain face it, so you sit behind the backrest and peek over it (back: its outline, drawn over you)
+    { x: 885, y: 426, stand: [885, 412], back: { y: 455, poly: [[852, 413], [858, 413], [913, 431], [917, 431], [917, 470], [910, 470], [910, 456], [862, 446], [860, 457], [851, 457]] } },
+    { x: 1112, y: 429, stand: [1112, 414], back: { y: 458, poly: [[1083, 433], [1138, 419], [1141, 419], [1141, 458], [1134, 458], [1134, 447], [1089, 460], [1089, 472], [1082, 472]] } }];
+  // the lampposts (with their stone bases) cut out of the painting, so you can walk behind them: [x, y, w, h, base]
+  const LAMPS = [[99.0, 189.75, 20.25, 67.5, 257], [306.0, 257.25, 26.5, 74.0, 331], [861.0, 293.0, 28.25, 69.25, 362], [1117.0, 293.0, 30.25, 67.25, 360], [825.0, 359.5, 33.75, 88.75, 448], [1135.0, 362.25, 31.25, 86.0, 448], [901.0, 498.25, 40.25, 82.0, 580], [1070.0, 498.5, 43.25, 75.75, 574], [1514.0, 440.0, 48.25, 32.25, 472]];
   const CHIMNEYS = [[575, 145, 1], [899, 146, 1], [1111, 146, 1], [1443, 145, 1], [462, 265, 1], [198, 79, 0.5], [176, 77, 0.42], [445, 64, 0.45], [575, 53, 0.45]]; // chimney mouths
   // each waterfall traced from the painting: its lip (top left/right) and where it lands (bottom left/right)
   // poly: the painted water's own outline (the animation never spills onto the rocks or above the lip)
-  const FALLS = [{ tl: [1543, 160], tr: [1568, 151], bl: [1537, 202], br: [1569, 202], sp: 62,
-      poly: [[1543, 162], [1549, 157.5], [1556, 154.5], [1562, 152.5], [1567, 152.5], [1569, 162], [1570, 178], [1570, 192], [1569, 201], [1552, 204], [1536, 203], [1537, 190], [1540, 175], [1542, 166]] },
+  const FALLS = [{ tl: [1546, 164], tr: [1572, 160], bl: [1536, 203], br: [1566, 204], sp: 62,
+      poly: [[1546, 165], [1552, 162], [1560, 160.5], [1567, 160], [1572, 161], [1572, 170], [1570, 182], [1568, 193], [1566, 203], [1551, 205], [1535, 203], [1536, 190], [1539, 178], [1543, 170]] },
     { tl: [1678, 314], tr: [1697, 311.5], bl: [1681, 331], br: [1705, 333], sp: 40,
       poly: [[1678, 315], [1688, 312.5], [1697, 312.5], [1702, 321], [1705, 333], [1693, 334], [1682, 331.5], [1680, 322]] }];
   const WATER_BOX = [1300, 130, 1870, 667];
@@ -165,7 +170,7 @@
       if (DG.hasCoffee()) say('Mm. Yummy coffee ☕', 1.6);
       else if (Math.random() < 0.3) say(pick(['Hehe!', '♥', 'Squee!']), 1.2);
     }
-    function visit(pl) { walkTo(pl.door.x, pl.door.y, () => { if (pl.id === 'adoption') return offerAdoption(); if (SHOPS[pl.id]) return SHOPS[pl.id](); pet.flip = false; DG.audio.play('click'); say(pl.soon, 2.4); }); }
+    function visit(pl) { walkTo(pl.door.x, pl.door.y, () => { if (pl.id === 'adoption') return offerAdoption(); if (pl.id === 'hall') return mayorWelcome(); if (SHOPS[pl.id]) return SHOPS[pl.id](); pet.flip = false; DG.audio.play('click'); say(pl.soon, 2.4); }); }
     /** Walking home: the button dims, the screen fades to dark to the sound of footsteps, then you're back in your room. */
     let leaving = false;
     function goHome() {
@@ -182,7 +187,7 @@
     }
     function sitOn(b) {
       if (npcs.some((n) => n.bench === b)) return walkTo(b.x, b.y + 18, () => say('Hi there! Room for two? 😊', 2));
-      walkTo(b.x, b.y + 16, () => { pet.sit = b; pet.x = b.x; pet.y = b.y; pet.flip = false; DG.audio.play('pop'); DG.addNeeds({ happiness: 1 }); });
+      walkTo(b.stand ? b.stand[0] : b.x, b.stand ? b.stand[1] : b.y + 16, () => { pet.sit = b; pet.x = b.x; pet.y = b.y; pet.flip = false; DG.audio.play('pop'); DG.addNeeds({ happiness: 1 }); });
     }
     /* ---------- the townsfolk: a few dumplings standing about, a few strolling, one resting on a bench ---------- */
     function randomSpot() { for (let i = 0; i < 200; i++) { const x = SQ.x + rand(60, SQ.w - 60), y = SQ.y + rand(150, SQ.h - 20); if (free(x, y)) return { x, y }; } return null; }
@@ -338,7 +343,7 @@
       ids.sort((a, b) => (TK.FOLK[b].sleepy ? 1 : 0) - (TK.FOLK[a].sleepy ? 1 : 0));
       const hall = nearestFree(sq(560, 205).x, sq(560, 205).y);
       npcs = ids.map((id, i) => {
-        const base = { ...L[i], folk: id, name: TK.FOLK[id].name, accessory: TK.FOLK[id].acc };
+        const base = { ...L[i], ...(id === 'mayorbao' ? { type: 'bao' } : {}), folk: id, name: TK.FOLK[id].name, accessory: TK.FOLK[id].acc };
         if (id === 'mayorbao' && hall) return { ...base, x: hall.x, y: hall.y, mode: 'stand', flip: false };
         if (i === 0) return { ...base, x: BENCHES[0].x, y: BENCHES[0].y, mode: 'sit', bench: BENCHES[0] };
         if (i <= 2 && stand[i - 1]) return { ...base, x: stand[i - 1].x, y: stand[i - 1].y, mode: 'stand', flip: i === 1 };
@@ -663,6 +668,8 @@
       drawBeret(ctx, P.x, P.y - hop, P.size, dir); drawPalette(ctx, P.x, P.y - hop, P.size, dir);
     }
     function updateFolk2(dt) {
+      if (DRAFTY.sayT > 0) DRAFTY.sayT -= dt; DRAFTY.talk -= dt;
+      if (DRAFTY.talk <= 0) { DRAFTY.talk = rand(9, 15); if (Math.hypot(pet.x - DRAFTY.x, pet.y - DRAFTY.y) < 300) { DRAFTY.say = pick(['Anyone for checkers?', 'King me! ...Oh, nobody\'s playing.', 'I\'ve been practising my double jumps.', 'Red to move. Hmm...']); DRAFTY.sayT = 2.6; } }
       for (const N of [LULU, PIERRE]) { if (N.sayT > 0) N.sayT -= dt; N.talk -= dt;
         if (N.talk <= 0) { N.talk = rand(8, 13); if (Math.hypot(pet.x - N.x, pet.y - N.y) < 380) { N.say = N === LULU ? pick(['Say dumpling! 📸', 'Ooh, the light is perfect!', 'Photos, Dumpling?']) : pick(['Hmm... non, non, non.', 'Ce n\'est pas bon...', 'Zis tree, she is so beautiful!']); N.sayT = 2.4; } } }
       LULU.flashT -= dt; if (LULU.flashT <= 0) { LULU.flashT = rand(5, 9); LULU.flash = 1; } if (LULU.flash > 0) LULU.flash = Math.max(0, LULU.flash - dt * 3);
@@ -676,6 +683,234 @@
             after: (c) => extraAfter(c, 90, 128, 100) }), 180, 150);
           onOpen(el, closeM);
         }, onClose() { if (stop) stop(); } });
+    }
+
+    /* ----- the Town Hall noticeboard, Mayor Bao's welcome, and Drafty with his checkers table ----- */
+    const MAYOR = { name: 'Mayor Bao', type: 'bao', look: { color: 'classic', eyes: 'dot', cheeks: 'blush' }, accessory: 'tinyhat' };
+    const NB = { x: 952, y: 306 }, NB_BOX = { x: 935, y: 262, w: 34, h: 46 }; // the noticeboard's feet, just left of the Town Hall door (world units)
+    function drawNoticeboard() {
+      const c = ctx, x = NB.x, y = NB.y; c.save();
+      c.fillStyle = 'rgba(90,55,30,0.2)'; c.beginPath(); c.ellipse(x, y, 16, 2.8, 0, 0, TAU); c.fill();
+      c.fillStyle = '#7a4a26'; c.fillRect(x - 12.5, y - 25, 2.8, 25); c.fillRect(x + 9.7, y - 25, 2.8, 25); // the legs
+      c.fillStyle = '#6a3e1f'; c.fillRect(x - 12.5, y - 3, 2.8, 3); c.fillRect(x + 9.7, y - 3, 2.8, 3);
+      c.fillStyle = '#9a6234'; DG.roundRect(c, x - 16, y - 39, 32, 23, 2); c.fill(); // the frame
+      c.fillStyle = '#d8a468'; c.fillRect(x - 14, y - 37, 28, 19); // cork
+      c.fillStyle = 'rgba(150,95,45,0.35)'; for (let i = 0; i < 18; i++) { const px = x - 13 + ((i * 37) % 26), py = y - 36 + ((i * 53) % 17); c.fillRect(px, py, 0.8, 0.8); }
+      c.fillStyle = '#c0503f'; c.strokeStyle = '#7d2d25'; c.lineWidth = 0.6; // a little roof
+      c.beginPath(); c.moveTo(x - 19, y - 38); c.lineTo(x, y - 46); c.lineTo(x + 19, y - 38); c.closePath(); c.fill(); c.stroke();
+      [[-12, -35.5, 8.5, 7.5, '#fffaf0', -0.08], [-2, -36, 7.5, 6.5, '#fff3a6', 0.06], [6.5, -35, 6, 8, '#d8f0ff', -0.05], [-11, -26.5, 9, 7, '#ffe0ea', 0.05], [0.5, -27, 11.5, 7.5, '#fff', -0.03]].forEach(([dx, dy, w, h, col, r], k) => {
+        c.save(); c.translate(x + dx + w / 2, y + dy + h / 2); c.rotate(r); c.fillStyle = col; c.fillRect(-w / 2, -h / 2, w, h);
+        if (k === 4) { c.strokeStyle = '#d23c3c'; c.lineWidth = 0.6; c.strokeRect(-w / 2 + 0.4, -h / 2 + 0.4, w - 0.8, h - 0.8); c.fillStyle = '#d23c3c'; c.font = '700 4px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('!', -w / 2 + 2, 1.6); }
+        c.fillStyle = 'rgba(110,90,80,0.55)'; for (let i = 0; i < 3; i++) c.fillRect(-w / 2 + (k === 4 ? 3.4 : 1.2), -h / 2 + 1.8 + i * 1.7, w - (k === 4 ? 4.6 : 2.4) - (i === 2 ? 2 : 0), 0.5);
+        c.fillStyle = k === 4 ? '#3a7bd5' : '#e04848'; c.beginPath(); c.arc(0, -h / 2 + 0.7, 0.75, 0, TAU); c.fill(); c.restore();
+      });
+      c.restore();
+    }
+    const NB_ITEMS = [
+      ['☕', 'Grab a treat at <b>Café Dumpling</b>.'],
+      ['🛏️', 'Stay the night at <b>The Baker\'s Arms</b>: wake up with every need refreshed and a battle boost.'],
+      ['🔨', 'Buy materials at <b>Building Supplies</b> to build things in your yard. They deliver!'],
+      ['🥟', 'Find a new friend at <b>Dumpling Adoption</b>.'],
+      ['📸', 'Have your photo taken by <b>Lulu</b>, then hang it on your wall.'],
+      ['🎨', 'Sit for a portrait with <b>Pierre</b> the painter.'],
+      ['🍪', 'Try one of <b>Ol\' Granny Dumpling\'s</b> mystery cookies, up at her cottage (one a day).'],
+      ['🏁', 'Beat <b>Drafty</b> at checkers by the fountain for 2 Dumpling Coins (once a day).'],
+      ['⛲', 'Make a wish at the fountain.'],
+      ['🪑', 'Rest on a bench and say hello to the townsfolk.'],
+    ];
+    function noticeModal() {
+      DG.audio.play('click');
+      DG.ui.modal({ cls: 'tn-notice no-fit', title: '📌 Town Noticeboard',
+        html: `<p class="nb-head">Things to do in Dumpling Town</p><ul class="nb-list">${NB_ITEMS.map(([i, t]) => `<li><span class="nb-i">${i}</span><span>${t}</span></li>`).join('')}</ul>
+          <div class="nb-warn"><b>⚠️ WARNING</b>Avoid individuals wanting to play hide and seek. These are known troublemakers!</div>
+          <div class="tn-btns"><button class="btn primary" data-a="ok">Got it!</button></div>`,
+        onOpen(el, closeM) { el.querySelector('[data-a=ok]').onclick = () => { DG.audio.play('click'); closeM(); }; } });
+    }
+    const goNotice = () => goThen(NB.x + 20, NB.y + 6, () => { pet.flip = true; noticeModal(); });
+    function mayorWelcome() {
+      pet.flip = false; DG.audio.play('pop');
+      const m = npcs.find((n) => n.folk === 'mayorbao'); if (m) { m.say = 'Welcome to Dumpling Town!'; m.sayT = 2.5; }
+      faceModal(MAYOR, () => {}, '“Welcome to Dumpling Town! Check the noticeboard to find things to do.”', (el, closeM) => {
+        const body = el.querySelector('.tn-body');
+        body.innerHTML = '<div class="tn-btns"><button class="btn ghost" data-a="ok">Thanks, Mayor!</button><button class="btn primary" data-a="nb">📌 Read the noticeboard</button></div>';
+        body.querySelector('[data-a=ok]').onclick = () => { DG.audio.play('click'); closeM(); };
+        body.querySelector('[data-a=nb]').onclick = () => { DG.audio.play('click'); closeM(); goNotice(); };
+      });
+    }
+
+    const DRAFTY = { name: 'Drafty', type: 'gyoza', look: { color: 'sky', eyes: 'round', cheeks: 'freckles' }, accessory: 'glasses', x: 784, y: 371, size: PET_SIZE * 1.08, flip: false, say: '', sayT: 0, talk: 9 };
+    const CK_TABLE = { x: 808, y: 374 };
+    function drawDrafty() {
+      const D = DRAFTY, hop = Math.max(0, Math.sin(T * 1.3 + 2)) * 0.8;
+      drawDumpling(D, D.x, D.y, D.size, { accessory: D.accessory, stage: 1, hop, flip: D.flip, mood: D.sayT > 0 ? 'joy' : 'happy', blink: ((T + 0.9) % 3.9) < 0.12 });
+    }
+    function drawCkTable() { // a little round table with a checkers game laid out on it
+      const c = ctx, x = CK_TABLE.x, y = CK_TABLE.y; c.save();
+      c.fillStyle = 'rgba(90,55,30,0.2)'; c.beginPath(); c.ellipse(x, y, 11, 2.6, 0, 0, TAU); c.fill();
+      c.fillStyle = '#6a3e1f'; c.beginPath(); c.ellipse(x, y - 0.6, 5, 1.6, 0, 0, TAU); c.fill(); c.fillStyle = '#7a4a26'; c.fillRect(x - 1.6, y - 11, 3.2, 10.5);
+      c.fillStyle = '#7a4a26'; c.beginPath(); c.ellipse(x, y - 10.4, 13, 4.8, 0, 0, TAU); c.fill(); c.fillStyle = '#a8703c'; c.beginPath(); c.ellipse(x, y - 11.4, 13, 4.6, 0, 0, TAU); c.fill();
+      c.translate(x, y - 11.5); c.scale(1, 0.34); c.rotate(Math.PI / 4); const q = 1.55;
+      for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { c.fillStyle = (r + k) % 2 ? '#6e3b22' : '#f4dfbd'; c.fillRect((k - 4) * q, (r - 4) * q, q, q); }
+      [[0, 1], [0, 3], [1, 2], [1, 6], [2, 1], [2, 5]].forEach(([r, k]) => { c.fillStyle = '#e0544c'; c.beginPath(); c.arc((k - 3.5) * q, (r - 3.5) * q, 0.62, 0, TAU); c.fill(); });
+      [[7, 0], [7, 4], [6, 3], [6, 7], [5, 2], [4, 3]].forEach(([r, k]) => { c.fillStyle = '#fbf3e4'; c.beginPath(); c.arc((k - 3.5) * q, (r - 3.5) * q, 0.62, 0, TAU); c.fill(); });
+      c.restore();
+    }
+    const hitTable = (q) => Math.abs(q.x - CK_TABLE.x) < 15 && q.y > CK_TABLE.y - 18 && q.y < CK_TABLE.y + 4;
+    function draftyVisit() {
+      DG.audio.play('pop'); DRAFTY.say = 'Fancy a game?'; DRAFTY.sayT = 2;
+      const beaten = DG.state.checkersDay === todayKey();
+      faceModal(DRAFTY, () => {}, beaten ? '“You already beat me today! Fancy a friendly rematch? No coins this time, I just want my revenge!”' : '“Would you like to play checkers?”', (el, closeM) => {
+        const body = el.querySelector('.tn-body');
+        body.innerHTML = '<div class="tn-btns ck-lv"><button class="btn primary" data-lv="easy">🌱 Easy</button><button class="btn primary" data-lv="medium">🌿 Medium</button><button class="btn primary" data-lv="hard">🔥 Hard</button></div><div class="tn-btns"><button class="btn ghost" data-a="no">Maybe later</button></div>';
+        body.querySelector('[data-a=no]').onclick = () => { DG.audio.play('click'); closeM(); DRAFTY.say = 'The board will be here!'; DRAFTY.sayT = 2.2; };
+        body.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { DG.audio.play('click'); closeM(); const lv = b.dataset.lv; setTimeout(() => checkersGame(lv), 230); }));
+      });
+    }
+
+    /* checkers: you play the cream dumplings at the bottom and move first; Drafty plays red. Pieces move diagonally forward,
+       jump to capture (a capture must be taken when there is one, and a jump keeps going while it can), and a piece that
+       reaches the far side is crowned and can move both ways. Drafty looks one move ahead, with a little luck mixed in. */
+    const CK_RED = { base: '#f07a70', light: '#ffd9d2', line: '#b8463f', hex: 0xf07a70 };
+    let CK_SPR = null;
+    function ckSprites() { // the four pieces, drawn once
+      if (CK_SPR) return CK_SPR; CK_SPR = {};
+      [['me', false], ['red', true]].forEach(([k, red]) => [false, true].forEach((king) => {
+        const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+        x.fillStyle = 'rgba(60,30,15,0.28)'; x.beginPath(); x.ellipse(48, 80, 30, 9, 0, 0, TAU); x.fill();
+        x.fillStyle = red ? '#9c3a33' : '#c9ab84'; x.beginPath(); x.ellipse(48, 74, 33, 12, 0, 0, TAU); x.fill(); // a little plate under each dumpling
+        x.fillStyle = red ? '#d8564d' : '#efe0c8'; x.beginPath(); x.ellipse(48, 71, 33, 12, 0, 0, TAU); x.fill();
+        DG.draw.dumpling(x, { type: 'bao', x: 48, y: 76, size: 58, colors: red ? CK_RED : DG.STARTERS.bao.colors, stage: 1, shadow: false, mood: 'happy', accessory: king ? 'crown' : null, flip: red });
+        CK_SPR[k + (king ? 'K' : '')] = c;
+      }));
+      return CK_SPR;
+    }
+    function checkersGame(level) {
+      level = level || 'hard';
+      const N = 8, clone = (b) => b.map((row) => row.map((p) => p && { ...p })), inB = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
+      let B = []; for (let r = 0; r < N; r++) { B.push([]); for (let c = 0; c < N; c++) B[r].push((r + c) % 2 && r < 3 ? { red: true, king: false } : (r + c) % 2 && r > 4 ? { red: false, king: false } : null); }
+      const dirs = (p) => (p.king ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : p.red ? [[1, -1], [1, 1]] : [[-1, -1], [-1, 1]]);
+      const crowns = (p, r) => !p.king && (p.red ? r === N - 1 : r === 0);
+      function chains(b, r0, c0) { // every complete run of jumps for one piece
+        const res = [];
+        (function rec(bb, r, c, path, caps) {
+          const p = bb[r][c]; let any = false;
+          for (const [dr, dc] of dirs(p)) {
+            const r1 = r + dr, c1 = c + dc, r2 = r + 2 * dr, c2 = c + 2 * dc;
+            if (!inB(r2, c2) || !bb[r1][c1] || bb[r1][c1].red === p.red || bb[r2][c2]) continue;
+            any = true; const nb = clone(bb); nb[r][c] = null; nb[r1][c1] = null; const cr = crowns(p, r2); nb[r2][c2] = cr ? { ...p, king: true } : { ...p };
+            const P2 = [...path, [r2, c2]], C2 = [...caps, [r1, c1]];
+            if (cr) res.push({ from: [r0, c0], path: P2, caps: C2 }); else rec(nb, r2, c2, P2, C2); // being crowned ends the turn
+          }
+          if (!any && path.length) res.push({ from: [r0, c0], path, caps });
+        })(b, r0, c0, [], []);
+        return res;
+      }
+      function movesFor(b, red) {
+        const caps = [], steps = [];
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const p = b[r][c]; if (!p || p.red !== red) continue;
+          caps.push(...chains(b, r, c));
+          for (const [dr, dc] of dirs(p)) if (inB(r + dr, c + dc) && !b[r + dr][c + dc]) steps.push({ from: [r, c], path: [[r + dr, c + dc]], caps: [] }); }
+        return caps.length ? caps : steps;
+      }
+      function apply(b, m) {
+        const nb = clone(b), [r, c] = m.from, p = nb[r][c]; nb[r][c] = null; m.caps.forEach(([a, d]) => (nb[a][d] = null));
+        const [tr, tc] = m.path[m.path.length - 1]; if (crowns(p, tr)) p.king = true; nb[tr][tc] = p; return nb;
+      }
+      function worth(b) { // from Drafty's side: pieces, kings, a nudge for moving forward
+        let s = 0; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const p = b[r][c]; if (!p) continue; const v = p.king ? 2.6 : 1 + 0.04 * (p.red ? r : N - 1 - r); s += p.red ? v : -v; }
+        return s;
+      }
+      /* how Drafty plays: Hard looks at your best reply to every move he could make; Medium looks too but often slips up
+         or misjudges; Easy often just pushes a dumpling anywhere and doesn't see what you're planning */
+      const LV = { easy: { look: false, slip: 0.45, luck: 2.5 }, medium: { look: true, slip: 0.22, luck: 1.6 }, hard: { look: true, slip: 0, luck: 0.9 } }[level];
+      function aiMove() {
+        const ms = movesFor(B, true); if (!ms.length) return null;
+        if (Math.random() < LV.slip) return ms[Math.floor(Math.random() * ms.length)]; // a careless move
+        let best = -Infinity, pickM = null;
+        for (const m of ms) {
+          const nb = apply(B, m), rep = LV.look ? movesFor(nb, false) : [];
+          let v = LV.look ? (rep.length ? Math.min(...rep.map((m2) => worth(apply(nb, m2)))) : 99) : worth(nb) + (movesFor(nb, false).length ? 0 : 99);
+          v += Math.random() * LV.luck; // a little luck, so Drafty can be beaten
+          if (v > best) { best = v; pickM = m; }
+        }
+        return pickM;
+      }
+
+      const spr = ckSprites(); let sel = null, prefix = [], busy = false, over = false, last = null, quiet = 0, stop = false;
+      DG.ui.modal({ cls: 'tn-adopt no-fit ck-modal', title: `🏁 Checkers with Drafty <span class="ck-lvtag">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[level]}</span>`,
+        html: `<p class="ck-help">You're the <b>cream</b> dumplings and you go first. Tap one of yours, then tap where it should go. If you can jump a red dumpling, you must!</p>
+          <canvas class="ck-board" width="640" height="640" aria-label="Checkers board"></canvas><p class="ck-status"></p><div class="tn-btns ck-btns"></div>`,
+        onOpen(el, closeM) {
+          const cv = el.querySelector('.ck-board'), x = cv.getContext('2d'), st = el.querySelector('.ck-status'), btns = el.querySelector('.ck-btns');
+          const myMoves = () => movesFor(B, false);
+          const cands = () => (sel ? myMoves().filter((m) => m.from[0] === sel[0] && m.from[1] === sel[1] && prefix.every((q, i) => m.path[i] && m.path[i][0] === q[0] && m.path[i][1] === q[1])) : []);
+          const shown = () => { if (!sel || !prefix.length) return B; const m = cands()[0]; return apply(B, { from: m.from, path: prefix, caps: m.caps.slice(0, prefix.length) }); };
+          function draw() {
+            const Q = 80, b = shown(); x.clearRect(0, 0, 640, 640);
+            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { x.fillStyle = (r + c) % 2 ? '#9b6440' : '#f5e3c3'; x.fillRect(c * Q, r * Q, Q, Q); }
+            const mark = (r, c, col) => { x.fillStyle = col; x.fillRect(c * Q, r * Q, Q, Q); };
+            if (last) { mark(last.from[0], last.from[1], 'rgba(255,214,90,0.35)'); const t = last.path[last.path.length - 1]; mark(t[0], t[1], 'rgba(255,214,90,0.45)'); }
+            if (!busy && !over) { const forced = myMoves(); if (forced.length && forced[0].caps.length && !sel) forced.forEach((m) => mark(m.from[0], m.from[1], 'rgba(120,220,120,0.45)')); }
+            const cur = sel ? (prefix.length ? prefix[prefix.length - 1] : sel) : null;
+            if (cur) { x.strokeStyle = '#ffd34d'; x.lineWidth = 6; x.strokeRect(cur[1] * Q + 3, cur[0] * Q + 3, Q - 6, Q - 6); }
+            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const p = b[r][c]; if (p) x.drawImage(spr[(p.red ? 'red' : 'me') + (p.king ? 'K' : '')], c * Q - 8, r * Q - 14, 96, 96); }
+            if (cur) { const seen = new Set(); cands().forEach((m) => { const d = m.path[prefix.length]; if (!d || seen.has(d + '')) return; seen.add(d + ''); x.fillStyle = 'rgba(70,180,90,0.85)'; x.beginPath(); x.arc(d[1] * Q + Q / 2, d[0] * Q + Q / 2, 13, 0, TAU); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); }); }
+          }
+          const count = (red) => B.flat().filter((p) => p && p.red === red).length;
+          const status = (t) => { st.innerHTML = t; };
+          function finish(win, draw2) {
+            over = true; sel = null; draw();
+            if (draw2) { status('<b>It\'s a draw!</b> Neither of you could get ahead.'); DRAFTY.say = 'A draw! Rematch tomorrow?'; DRAFTY.sayT = 3; }
+            else if (win) {
+              const first = DG.state.checkersDay !== todayKey();
+              if (first) { DG.state.checkersDay = todayKey(); DG.addCoins(2); DG.save(); coinsChanged(); DG.audio.play('coin'); }
+              DG.audio.play('fanfare');
+              status(first ? '<b>You win!</b> 🎉 Drafty hands over <b>2 Dumpling Coins</b> 🪙' : '<b>You win again!</b> 🎉 (You\'ve had today\'s coins. Come back tomorrow for more!)');
+              DRAFTY.say = 'Well played! Same time tomorrow?'; DRAFTY.sayT = 3;
+            } else { DG.audio.play('sad'); status('<b>Drafty wins!</b> “King me! Good game!” Have another go any time.'); DRAFTY.say = 'Good game! Want a rematch?'; DRAFTY.sayT = 3; }
+            btns.innerHTML = '<button class="btn primary" data-a="done">' + (win ? 'Yay!' : 'Okay') + '</button>';
+            btns.querySelector('[data-a=done]').onclick = () => { DG.audio.play('click'); closeM(); };
+          }
+          function myTurn() {
+            busy = false; sel = null; prefix = [];
+            const ms = myMoves(); if (!ms.length) return finish(false);
+            status(ms[0].caps.length ? 'Your turn. <b>You must jump!</b>' : `Your turn. You: ${count(false)} · Drafty: ${count(true)}`); draw();
+          }
+          function played(m) {
+            quiet = m.caps.length ? 0 : quiet + 1; last = m; B = apply(B, m); sel = null; prefix = []; DG.audio.play(m.caps.length ? 'boing' : 'pop');
+            if (quiet >= 60) return finish(false, true);
+            return true;
+          }
+          function drafty() {
+            busy = true; status('Drafty is thinking… 🤔'); draw();
+            setTimeout(() => {
+              if (stop || over) return; const m = aiMove(); if (!m) return finish(true);
+              played(m); if (over) return; draw();
+              if (!movesFor(B, false).length) return finish(false);
+              myTurn();
+            }, 650 + Math.random() * 400);
+          }
+          cv.addEventListener('pointerdown', (e) => {
+            if (busy || over) return; e.preventDefault();
+            const R = cv.getBoundingClientRect(), c = Math.floor((e.clientX - R.left) / (R.width / N)), r = Math.floor((e.clientY - R.top) / (R.height / N)); if (!inB(r, c)) return;
+            if (sel) { // a destination?
+              const next = cands().filter((m) => m.path[prefix.length] && m.path[prefix.length][0] === r && m.path[prefix.length][1] === c);
+              if (next.length) {
+                prefix.push([r, c]); const done = next.find((m) => m.path.length === prefix.length);
+                if (done) { played(done); if (over) return; draw(); if (!movesFor(B, true).length) return finish(true); return drafty(); }
+                DG.audio.play('boing'); status('Keep jumping!'); return draw(); // more jumps to make with the same dumpling
+              }
+              if (prefix.length) return; // in the middle of a run of jumps: finish it first
+            }
+            const p = B[r][c];
+            if (p && !p.red) { if (myMoves().some((m) => m.from[0] === r && m.from[1] === c)) { sel = [r, c]; prefix = []; DG.audio.play('click'); } else { sel = null; status(myMoves()[0].caps.length ? '<b>You must jump!</b> Pick a dumpling that can jump.' : 'That dumpling can\'t move right now.'); } draw(); }
+            else { sel = null; draw(); }
+          });
+          btns.innerHTML = '<button class="btn ghost" data-a="quit">Give up</button>';
+          btns.querySelector('[data-a=quit]').onclick = () => { DG.audio.play('click'); closeM(); DRAFTY.say = 'Ha! I\'ll take that as a win!'; DRAFTY.sayT = 2.5; };
+          myTurn();
+          checkersGame._test = { get B() { return B; }, set B(v) { B = v; }, movesFor, apply, finish, myTurn, draw, aiMove };
+        }, onClose() { stop = true; } });
     }
 
     /* ----- the photo studio ----- */
@@ -747,7 +982,7 @@
       DG.draw.dumpling(c, { type: p0.type, look: p0.look, x: px, y: PHOTO.y + PHOTO.h - 22, size: P.size, stage: DG.stageIndex(), accessory: p0.accessory, trait: DG.traitShown(p0), t, mood: P.mood, shadow: false, hop: P.hop, rot: P.rot, flip: P.flip, squash: P.squash, run: P.run, blink: false });
       c.restore();
       c.strokeStyle = 'rgba(0,0,0,0.08)'; c.lineWidth = 1; c.strokeRect(PHOTO.x + 0.5, PHOTO.y + 0.5, PHOTO.w - 1, PHOTO.h - 1);
-      c.textAlign = 'center'; c.fillStyle = '#5a3a22'; c.font = '600 17px Fredoka, sans-serif'; c.fillText(`${p0.name} in Dumpling Town`, PHW / 2, PHOTO.y + PHOTO.h + 28);
+      c.textAlign = 'center'; c.fillStyle = '#5a3a22'; c.font = '600 17px Fredoka, sans-serif'; c.fillText('Dumpling Town', PHW / 2, PHOTO.y + PHOTO.h + 28);
       c.font = '500 11px Fredoka, sans-serif'; c.fillStyle = '#a0806a'; c.fillText(`📸 by Lulu · ${new Date().toLocaleDateString()}`, PHW / 2, PHOTO.y + PHOTO.h + 46);
     }
     /** Save a picture: on iPhone and iPad the share sheet opens, where "Save Image" puts it in Photos; elsewhere it downloads. */
@@ -1059,14 +1294,25 @@
 
     /* ---------- tapping: the dumpling, a building, the fountain, or anywhere to walk; drag to look around ---------- */
     let down = null;
-    cv.addEventListener('pointerdown', (e) => { DG.audio.unlock(); down = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false }; cv.setPointerCapture(e.pointerId); });
+    // looking around: the view follows your finger smoothly and glides on a little when you let go
+    let drag = null, glide = null; // drag: where the finger wants the camera; glide: the coast after letting go (world units / s)
+    const clampCam = (x, y) => { const hw = W / S / 2, hh = H / S / 2; return { x: Math.max(hw, Math.min(AW - hw, x)), y: Math.max(hh, Math.min(AH - hh, y)) }; };
+    cv.addEventListener('pointerdown', (e) => { DG.audio.unlock(); const c0 = clampCam(camX, camY); camX = c0.x; camY = c0.y; glide = null; down = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, hist: [] }; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => {
-      if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y;
-      if (Math.hypot(dx, dy) > 8) down.moved = true;
-      if (down.moved) { camX = down.cx - dx / S; camY = down.cy - dy / S; pan = performance.now(); }
+      if (!down) return; let dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) > 8) { down.moved = true; down.x = e.clientX; down.y = e.clientY; dx = 0; dy = 0; } // start from here: no jump
+      if (down.moved) {
+        drag = clampCam(down.cx - dx / S, down.cy - dy / S); pan = performance.now();
+        const t = performance.now(); down.hist.push({ t, x: drag.x, y: drag.y }); while (down.hist.length > 2 && t - down.hist[0].t > 90) down.hist.shift();
+      }
     });
+    const endDrag = () => {
+      const h = down && down.hist; drag = null;
+      if (h && h.length > 1) { const a = h[0], b = h[h.length - 1], ms = Math.max(16, b.t - a.t); glide = { vx: (b.x - a.x) / ms * 1000, vy: (b.y - a.y) / ms * 1000 }; if (Math.hypot(glide.vx, glide.vy) < 40) glide = null; }
+    };
+    cv.addEventListener('pointercancel', () => { endDrag(); down = null; });
     cv.addEventListener('pointerup', (e) => {
-      if (!down) return; const was = down; down = null; if (was.moved) return;
+      if (!down) return; const was = down; if (was.moved) endDrag(); down = null; if (was.moved) return;
       const r = cv.getBoundingClientRect(), q = toWorld(e.clientX - r.left, e.clientY - r.top), u = { x: q.x - SQ.x, y: q.y - SQ.y };
       if (Math.abs(q.x - pet.x) < petSize() * 0.6 && q.y < pet.y + 5 && q.y > pet.y - petSize() * 1.3) return hs && hs.step === 'scroll' ? showScroll() : petPet();
       if (comp && Math.abs(q.x - comp.x) < comp.size * 0.6 && q.y < comp.y + 5 && q.y > comp.y - comp.size * 1.3) return petComp();
@@ -1081,12 +1327,14 @@
       if (inBox(HB.fall, 0)) return tapHide('fall', 1730, 342, 'Just a bush.');
       if (inBox(HB.lbush, 0)) return tapHide('lbush', 745, 502, 'Just a bush.');
       if (inBox(HB.cott, 2)) return tapHide('cott', 196, 152, 'Pretty flowers!');
+      if (hitFolk(DRAFTY, q) || hitTable(q)) return goThen(CK_TABLE.x + 22, CK_TABLE.y + 2, () => { pet.flip = true; DRAFTY.flip = false; draftyVisit(); });
+      if (inBox(NB_BOX, 2)) return goNotice();
       if (hitFolk(GRANNY, q) || inBox(COTTAGE, 0)) return goThen(GRANNY_DOOR[0], GRANNY_DOOR[1], () => { pet.flip = false; grannyVisit(); });
       if (q.x > 1666 && q.x < 1712 && q.y > 298 && q.y < 342) return tapFall();
       if (q.x > 1775 && q.x < 1870 && q.y > 60 && q.y < 150 && tryPouch(2)) return;
       const nn = npcs.find((n) => Math.abs(q.x - n.x) < n.size * 0.6 && q.y < n.y + 5 && q.y > n.y - n.size * 1.3);
       if (nn) return greet(nn);
-      const bn = BENCHES.find((b) => Math.abs(q.x - b.x) < 26 && q.y > b.y - 20 && q.y < b.y + 12);
+      const bn = BENCHES.find((b) => Math.abs(q.x - b.x) < 28 && q.y > b.y - 20 && q.y < b.y + (b.back ? 26 : 12));
       if (bn) return sitOn(bn);
       const F = FOUNTAIN.box; if (u.x > F[0] && u.x < F[2] && u.y > F[1] && u.y < F[3]) return tryPouch(1) || walkTo(SQ.x + 610, SQ.y + 312, () => { pet.flip = false; pet.mood = 'love'; pet.moodT = 1.5; say(pick(['What a fountain!', 'Splish splash~', 'Make a wish! ✨']), 1.8); });
       const pl = PLACES.find((P) => u.x > P.box[0] && u.x < P.box[2] && u.y > P.box[1] && u.y < P.box[3]);
@@ -1176,18 +1424,25 @@
       }
     }
     /* the river and waterfalls: light streaks drifting downstream and water tumbling down the falls, kept inside the traced water */
-    let LAY = null, WET = null;
+    let LAY = null, WET = null, MASKC = null;
+    const LOWFX = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); // phones and tablets: lighter effects, 30 frames a second
     function drawWater(dt) {
       if (!(waterMask.complete && waterMask.naturalWidth)) return;
-      const [x0, y0, x1, y1] = WATER_BOX, Q = 2;
+      const [x0, y0, x1, y1] = WATER_BOX, Q = LOWFX ? 1.5 : 2;
       if (!LAY) { LAY = document.createElement('canvas'); LAY.width = (x1 - x0) * Q; LAY.height = (y1 - y0) * Q;
+        MASKC = document.createElement('canvas'); MASKC.width = LAY.width; MASKC.height = LAY.height; // the water's shape, scaled once (not every frame)
+        MASKC.getContext('2d').drawImage(waterMask, x0, y0, x1 - x0, y1 - y0, 0, 0, LAY.width, LAY.height);
         const mc = document.createElement('canvas'); mc.width = x1 - x0; mc.height = y1 - y0; const mx = mc.getContext('2d'); mx.drawImage(waterMask, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
         const md = mx.getImageData(0, 0, x1 - x0, y1 - y0).data; WET = new Uint8Array((x1 - x0) * (y1 - y0)); for (let i = 0; i < WET.length; i++) WET[i] = md[i * 4 + 3] > 128 ? 1 : 0; }
       const wet = (x, y) => { const ix = Math.floor(x - x0), iy = Math.floor(y - y0); return ix >= 0 && iy >= 0 && ix < x1 - x0 && iy < y1 - y0 && WET[iy * (x1 - x0) + ix] === 1; };
       const spot = () => { for (let k = 0; k < 40; k++) { const x = rand(x0, x1), y = rand(y0, y1); if (wet(x, y) && !inFall(x, y)) return [x, y]; } return null; };
       for (let k = 0; streaks.length < 70 && k < 80; k++) { const p = spot(); if (!p) break; const [x, y] = p; streaks.push({ x, y, t: 0, life: rand(1.4, 2.8), len: rand(4, 11), sp: rand(14, 26), w: rand(0.6, 1.2), wv: rand(0, 6) }); }
       for (let k = 0; glints.length < 24 && k < 40; k++) { const p = spot(); if (!p) break; const [x, y] = p; glints.push({ x, y, t: 0, life: rand(0.6, 1.4), r: rand(0.8, 1.6) }); }
-      const c = LAY.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, LAY.width, LAY.height);
+      // only the part of the river that's on screen gets drawn and trimmed
+      const v = view(), vx0 = Math.max(x0, Math.floor(v.x) - 2), vy0 = Math.max(y0, Math.floor(v.y) - 2), vx1 = Math.min(x1, Math.ceil(v.x + W / S) + 2), vy1 = Math.min(y1, Math.ceil(v.y + H / S) + 2);
+      const onScreen = vx1 > vx0 && vy1 > vy0;
+      const sx = Math.floor((vx0 - x0) * Q), sy = Math.floor((vy0 - y0) * Q), sw = Math.min(LAY.width - sx, Math.ceil((vx1 - vx0) * Q) + 1), sh = Math.min(LAY.height - sy, Math.ceil((vy1 - vy0) * Q) + 1);
+      const c = LAY.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; if (onScreen) c.clearRect(sx, sy, sw, sh);
       c.setTransform(Q, 0, 0, Q, -x0 * Q, -y0 * Q); c.lineCap = 'round';
       for (let i = streaks.length - 1; i >= 0; i--) {
         const st = streaks[i]; st.t += dt; const u = st.t / st.life; if (u >= 1 || inFall(st.x, st.y) || !wet(st.x, st.y)) { streaks.splice(i, 1); continue; }
@@ -1201,10 +1456,12 @@
         gl.x += 10 * dt; gl.y += 5 * dt; const r = gl.r * Math.sin(Math.PI * u) * 2.2; c.fillStyle = `rgba(255,255,255,${(0.9 * Math.sin(Math.PI * u)).toFixed(3)})`;
         c.beginPath(); c.moveTo(gl.x - r, gl.y); c.lineTo(gl.x, gl.y - r * 0.35); c.lineTo(gl.x + r, gl.y); c.lineTo(gl.x, gl.y + r * 0.35); c.closePath(); c.fill();
       }
-      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in';
-      c.drawImage(waterMask, x0, y0, x1 - x0, y1 - y0, 0, 0, LAY.width, LAY.height); c.globalCompositeOperation = 'source-over';
-      ctx.drawImage(LAY, x0, y0, x1 - x0, y1 - y0);
-      for (const F of FALLS) drawFall(F, dt);
+      if (onScreen && sw > 0 && sh > 0) {
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in';
+        c.drawImage(MASKC, sx, sy, sw, sh, sx, sy, sw, sh); c.globalCompositeOperation = 'source-over';
+        ctx.drawImage(LAY, sx, sy, sw, sh, x0 + sx / Q, y0 + sy / Q, sw / Q, sh / Q);
+      }
+      for (const F of FALLS) if (F.tr[0] + 30 > v.x && F.bl[0] - 30 < v.x + W / S && F.br[1] + 30 > v.y && F.tl[1] - 40 < v.y + H / S) drawFall(F, dt); // only when in view
     }
     const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     const inFall = (x, y) => FALLS.some((F) => x > Math.min(F.tl[0], F.bl[0]) - 3 && x < Math.max(F.tr[0], F.br[0]) + 3 && y > Math.min(F.tl[1], F.tr[1]) - 4 && y < Math.max(F.bl[1], F.br[1]) + 2);
@@ -1222,28 +1479,58 @@
       }
       return c;
     }
-    let SHEET_A = null, SHEET_B = null;
+    let SHEET_A = null;
+    /* the painted waterfall itself is set flowing: two copies of it, nudged downward and cross-faded in turn (so it never
+       jumps), cut to the water's own outline with soft edges; the lip and the very bottom stay put */
+    const FALL_R = 4; // canvas pixels per world unit
+    function fallMask(F) {
+      const xs = F.poly.map((q) => q[0]), ys = F.poly.map((q) => q[1]);
+      const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, x1 = Math.ceil(Math.max(...xs)) + 1, y1 = Math.ceil(Math.max(...ys)) + 1;
+      const w = (x1 - x0) * FALL_R, h = (y1 - y0) * FALL_R, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.beginPath(); F.poly.forEach((q, i) => (i ? x.lineTo((q[0] - x0) * FALL_R, (q[1] - y0) * FALL_R) : x.moveTo((q[0] - x0) * FALL_R, (q[1] - y0) * FALL_R))); x.closePath(); x.fill();
+      const d = x.getImageData(0, 0, w, h), a = new Float32Array(w * h); for (let k = 0; k < w * h; k++) a[k] = d.data[k * 4 + 3] / 255;
+      const blur = (src, r) => { // a soft edge: box blur across, then down
+        const t = new Float32Array(w * h), o = new Float32Array(w * h);
+        for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { let sum = 0, n = 0; for (let k = -r; k <= r; k++) { const q = xx + k; if (q >= 0 && q < w) { sum += src[yy * w + q]; n++; } } t[yy * w + xx] = sum / n; }
+        for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { let sum = 0, n = 0; for (let k = -r; k <= r; k++) { const q = yy + k; if (q >= 0 && q < h) { sum += t[q * w + xx]; n++; } } o[yy * w + xx] = sum / n; }
+        return o;
+      };
+      const m = blur(blur(a, 3), 3);
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+        const k = yy * w + xx, wy = y0 + yy / FALL_R, wx = x0 + xx / FALL_R, u = (wx - F.tl[0]) / Math.max(1, F.tr[0] - F.tl[0]);
+        const lipY = F.tl[1] + (F.tr[1] - F.tl[1]) * Math.max(0, Math.min(1, u)), botY = F.bl[1] + (F.br[1] - F.bl[1]) * Math.max(0, Math.min(1, u));
+        const v = (wy - lipY) / Math.max(1, botY - lipY), fade = Math.max(0, Math.min(1, (v - 0.04) / 0.16)) * Math.max(0, Math.min(1, (1.02 - v) / 0.14));
+        const al = Math.max(0, (m[k] - 0.15) / 0.85) * fade; d.data[k * 4] = d.data[k * 4 + 1] = d.data[k * 4 + 2] = 255; d.data[k * 4 + 3] = Math.round(al * 255);
+      }
+      x.clearRect(0, 0, w, h); x.putImageData(d, 0, 0);
+      const work = document.createElement('canvas'); work.width = w; work.height = h;
+      // the painting under the fall (the valley picture with the square's picture over it), with room above to slide down from
+      const PADY = 8, src = document.createElement('canvas'); src.width = w; src.height = h + PADY * FALL_R; const sx = src.getContext('2d');
+      const wide = img('town_wide.webp'), sqi = img('town_square.webp');
+      sx.save(); sx.scale(FALL_R, FALL_R); sx.translate(-x0, -(y0 - PADY));
+      sx.drawImage(wide, 0, 0, AW, AH); if (sqi) sx.drawImage(sqi, SQ.x, SQ.y, SQ.w, SQ.h); sx.restore();
+      return { x0, y0, w, h, PADY, mask: c, work, wx: work.getContext('2d'), src };
+    }
     function drawFall(F, dt) {
-      if (!SHEET_A) { SHEET_A = fallSheet(7, 46, 1.2, 3.4, 0.25, 0.6); SHEET_B = fallSheet(91, 30, 3, 8, 0.12, 0.3); }
+      if (!img('town_wide.webp') || !img('town_square.webp')) return;
+      if (!SHEET_A) SHEET_A = fallSheet(7, 40, 1, 2.6, 0.2, 0.45);
       if (!F.foam) { F.foam = []; F.spray = []; F.mist = []; F.rings = []; }
-      const w = Math.hypot(F.tr[0] - F.tl[0], F.tr[1] - F.tl[1]), h = Math.max(F.bl[1], F.br[1]) - F.tl[1], big = Math.min(1.4, w / 25);
-      ctx.save(); ctx.beginPath(); F.poly.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.clip();
-      // a frame running along the lip (u) and straight down (v), so the strands fall plumb while following the lip's tilt
-      ctx.transform((F.tr[0] - F.tl[0]) / 64, (F.tr[1] - F.tl[1]) / 64, 0, 1, F.tl[0], F.tl[1]);
-      const X0 = -48, XW = 192; // wider than the lip: the clip trims it to the water's outline
-      ctx.fillStyle = 'rgba(170,225,250,0.16)'; ctx.fillRect(X0, -4, XW, h + 8); // a cool blue body so the sheet reads as one stream
-      const sp = F.sp;
-      [[SHEET_B, sp * 0.8, 0.9, 1.6], [SHEET_A, sp * 1.15, 1, 1.25], [SHEET_A, sp * 1.6, 0.55, 1.7]].forEach(([S, v, al, sy], k) => { // slow broad sheets behind, quick fine strands in front
-        const tileH = 128 / sy * (h / 45), off = ((T * v + k * 37) % tileH);
-        ctx.globalAlpha = al; for (let y = off - tileH; y < h + 4; y += tileH) for (let x = X0; x < X0 + XW; x += 64) ctx.drawImage(S, k === 2 ? 20 : 0, 0, 64, 128, x, y, 64, tileH);
+      if (!F.M) F.M = fallMask(F);
+      const M = F.M, x = M.wx, h = Math.max(F.bl[1], F.br[1]) - F.tl[1], big = Math.min(1.4, Math.hypot(F.tr[0] - F.tl[0], F.tr[1] - F.tl[1]) / 25);
+      const L = 7, ph = (T * F.sp * 0.55 / L) % 1; // each copy slides L world units, then hands over to the other
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, M.w, M.h);
+      [[ph, 1 - Math.abs(2 * ph - 1)], [(ph + 0.5) % 1, Math.abs(2 * ph - 1)]].forEach(([p, wgt], k) => {
+        x.globalCompositeOperation = k ? 'lighter' : 'source-over'; x.globalAlpha = wgt; const off = p * L;
+        x.drawImage(M.src, 0, (M.PADY - off) * FALL_R, M.w, M.h, 0, 0, M.w, M.h);
       });
-      ctx.globalAlpha = 1;
-      const lip = ctx.createLinearGradient(0, 0, 0, h * 0.3); // smooth glassy water bending over the lip
-      lip.addColorStop(0, `rgba(255,255,255,${(0.55 + Math.sin(T * 2.3) * 0.08).toFixed(3)})`); lip.addColorStop(0.35, 'rgba(225,245,255,0.28)'); lip.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = lip; ctx.fillRect(X0, -4, XW, h * 0.3 + 4);
-      const bot = ctx.createLinearGradient(0, h * 0.7, 0, h); bot.addColorStop(0, 'rgba(255,255,255,0)'); bot.addColorStop(1, 'rgba(255,255,255,0.55)'); // churning white near the bottom
-      ctx.fillStyle = bot; ctx.fillRect(X0, h * 0.7, XW, h * 0.3 + 6);
-      ctx.restore();
+      x.globalAlpha = 1;
+      // a few fine glints running down the sheet
+      x.globalCompositeOperation = 'source-over'; x.save(); x.scale(FALL_R, FALL_R); x.translate(F.tl[0] - M.x0, F.tl[1] - M.y0); x.transform((F.tr[0] - F.tl[0]) / 64, (F.tr[1] - F.tl[1]) / 64, 0, 1, 0, 0);
+      const tileH = 128 * (h / 70), off = (T * F.sp * 1.1) % tileH; x.globalAlpha = 0.55;
+      for (let yy = off - tileH; yy < h + 4; yy += tileH) for (let xx = -64; xx < 128; xx += 64) x.drawImage(SHEET_A, xx, yy, 64, tileH);
+      x.restore(); x.globalAlpha = 1;
+      x.globalCompositeOperation = 'destination-in'; x.drawImage(M.mask, 0, 0); x.globalCompositeOperation = 'source-over';
+      ctx.drawImage(M.work, M.x0, M.y0, M.w / FALL_R, M.h / FALL_R);
       // white water boiling where it lands
       const fw = Math.hypot(F.br[0] - F.bl[0], F.br[1] - F.bl[1]), P = PUFF || (PUFF = puffSprite());
       if (Math.random() < dt * fw * 1.6) { const k = Math.random(), q = lerp(F.bl, F.br, k); F.foam.push({ x: q[0] + rand(-2, 2), y: q[1] + rand(-1, 3), vx: rand(-5, 5), t: 0, life: rand(0.6, 1.3), r: rand(2, 4.2) * big + 1 }); }
@@ -1254,10 +1541,10 @@
       for (let i = F.rings.length - 1; i >= 0; i--) { const g = F.rings[i]; g.t += dt; const u = g.t / g.life; if (u >= 1) { F.rings.splice(i, 1); continue; }
         ctx.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - u)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(g.x, g.y + u * 4, 2 + g.r * u, (2 + g.r * u) * 0.35, 0, 0, TAU); ctx.stroke(); }
       const blob = Math.sin(T * 5) * 0.5 + Math.sin(T * 8.3) * 0.3, mid = lerp(F.bl, F.br, 0.5); // a steady churning mound of white water
-      ctx.globalAlpha = 0.7; ctx.drawImage(P, mid[0] - fw * 0.65, mid[1] - 4 * big - blob, fw * 1.3, (8 + blob) * big); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.35; ctx.drawImage(P, mid[0] - fw * 0.6, mid[1] - 3 * big - blob, fw * 1.2, (6 + blob) * big); ctx.globalAlpha = 1;
       for (let i = F.foam.length - 1; i >= 0; i--) {
         const f = F.foam[i]; f.t += dt; const u = f.t / f.life; if (u >= 1) { F.foam.splice(i, 1); continue; }
-        const r = f.r * (0.6 + u * 0.9); ctx.globalAlpha = Math.sin(Math.PI * u) * 0.9; ctx.drawImage(P, f.x + f.vx * f.t - r, f.y - r * 0.8 - u * 2, r * 2, r * 1.6);
+        const r = f.r * (0.55 + u * 0.8); ctx.globalAlpha = Math.sin(Math.PI * u) * 0.6; ctx.drawImage(P, f.x + f.vx * f.t - r, f.y - r * 0.8 - u * 2, r * 2, r * 1.6);
       }
       for (let i = F.mist.length - 1; i >= 0; i--) { // soft mist drifting up the rocks
         const m = F.mist[i]; m.t += dt; const u = m.t / m.life; if (u >= 1) { F.mist.splice(i, 1); continue; }
@@ -1273,6 +1560,13 @@
     /* the fountain is drawn in narrow upright strips, each as deep as the rim's front edge in that column,
        so a dumpling walking round the side is hidden only by the bit of the fountain truly in front of it */
     let STRIPS = null;
+    // a fountain bench's backrest, cut from the square picture and laid over anyone sitting behind it
+    function drawBenchBack(im, bk) {
+      const k = im.naturalWidth / SQ.w; ctx.save(); ctx.beginPath();
+      bk.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+      const xs = bk.poly.map((p) => p[0]), ys = bk.poly.map((p) => p[1]), x0 = Math.min(...xs) - 1, y0 = Math.min(...ys) - 1, w = Math.max(...xs) - x0 + 2, h = Math.max(...ys) - y0 + 2;
+      ctx.drawImage(im, (x0 - SQ.x) * k, (y0 - SQ.y) * k, w * k, h * k, x0, y0, w, h); ctx.restore();
+    }
     function fountainStrips(im) {
       if (!STRIPS) {
         const B = FOUNTAIN.box, bw = B[2] - B[0], bh = B[3] - B[1], c = document.createElement('canvas'); c.width = bw; c.height = bh;
@@ -1354,8 +1648,11 @@
       if (!STRIPS) return false; const B = FOUNTAIN.box, lx = x - SQ.x - B[0];
       return STRIPS.some((st) => st.sx + 3 > lx - size * 0.45 && st.sx < lx + size * 0.45 && SQ.y + B[1] + st.base > y && SQ.y + B[1] + st.top < y - 3);
     }
+    let lastDraw = 0, camMove = 0, camPX = 0;
     function frame(now) {
       if (!open_) return;
+      if (LOWFX && now - lastDraw < 30 && !drag && !glide && camMove < 25) { raf = requestAnimationFrame(frame); return; } // 30 fps on phones: half the work, a much cooler phone
+      lastDraw = now;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (pet.walking) {
         let left = 85 * dt * (DG.fx.has('ginger') ? 1.6 : DG.fx.has('slow') ? 0.6 : 1);
@@ -1370,7 +1667,14 @@
       }
       updateNpcs(dt); updateComp(dt); updateSneak(dt); updateFolk2(dt); updateCookieFx(dt);
       if (pet.moodT > 0) pet.moodT -= dt; if (pet.sayT > 0) pet.sayT -= dt; if (pet.hop > 0) pet.hop = Math.max(0, pet.hop - dt * 2.5);
-      if (!pan || now - pan > 2500 || pet.walking) { camX += (pet.x - camX) * Math.min(1, dt * 3); camY += (pet.y - 60 - camY) * Math.min(1, dt * 3); }
+      if (drag) { const k = 1 - Math.exp(-dt * 22); camX += (drag.x - camX) * k; camY += (drag.y - camY) * k; } // follows the finger, minus the jitter
+      else if (glide) {
+        camX += glide.vx * dt; camY += glide.vy * dt; const c0 = clampCam(camX, camY); if (c0.x !== camX) glide.vx = 0; if (c0.y !== camY) glide.vy = 0; camX = c0.x; camY = c0.y;
+        const f = Math.exp(-dt * 4.5); glide.vx *= f; glide.vy *= f; pan = performance.now(); if (Math.hypot(glide.vx, glide.vy) < 8) glide = null;
+      } else if (!pan || now - pan > 2500 || pet.walking) {
+        const c0 = clampCam(pet.x, pet.y - 60), k = 1 - Math.exp(-dt * 2.6); camX += (c0.x - camX) * k; camY += (c0.y - camY) * k;
+      }
+      camMove = Math.abs(camX - camPX) / Math.max(dt, 0.001); camPX = camX;
 
       ctx.fillStyle = '#6bb347'; ctx.fillRect(0, 0, W, H);
       const v = view();
@@ -1392,19 +1696,23 @@
       ctx.restore();
       drawWater(dt); drawFlag(); drawSmoke(dt); drawBirds(dt);
       // everyone, nearest the bottom drawn last; the fountain stands among them
-      const list = npcs.map((n) => ({ y: n.y, draw: () => drawNpc(n) }));
+      const list = npcs.map((n) => ({ y: n.y, x: n.x, draw: () => drawNpc(n) }));
       list.push({ y: pet.y + (pet.sit ? 0.5 : 0), draw: drawPet });
       if (comp) list.push({ y: comp.y, draw: drawComp });
       if (!sneak.hidden && !sneak.gone) list.push({ y: sneak.y, draw: drawSneak });
-      for (const k in HB) list.push({ y: HB[k].y + HB[k].h - 2, draw: () => drawHide(HB[k]) });
+      for (const k in HB) list.push({ y: HB[k].y + HB[k].h - 2, x: HB[k].x + HB[k].w / 2, draw: () => drawHide(HB[k]) });
       if (hs && hs.step === 'scroll') list.push({ y: BROS[hs.who].pouch.float ? SQ.y + FOUNTAIN.box[3] + 1 : BROS[hs.who].pouch.y, draw: drawPouch });
-      list.push({ y: LULU.y, draw: drawLulu }, { y: PIERRE.y, draw: drawPierre }, { y: EASEL.y, draw: drawEasel }, { y: GRANNY.y, draw: drawGranny });
+      list.push({ y: LULU.y, x: LULU.x, draw: drawLulu }, { y: PIERRE.y, x: PIERRE.x, draw: drawPierre }, { y: EASEL.y, x: EASEL.x, draw: drawEasel }, { y: GRANNY.y, x: GRANNY.x, draw: drawGranny }, { y: DRAFTY.y, x: DRAFTY.x, draw: drawDrafty }, { y: CK_TABLE.y, x: CK_TABLE.x, draw: drawCkTable }, { y: NB.y, x: NB.x, draw: drawNoticeboard });
       if (jamPrints.length) list.push({ y: -1, draw: drawJam });
       list.push({ y: 9999, draw: drawLeaves });
       updateSpout(dt);
-      if (fnt) fountainStrips(fnt).forEach((st) => list.push(st));
-      list.push({ y: SQ.y + 200, draw: () => drawSpout(0) }, { y: SQ.y + FOUNTAIN.box[3], draw: () => drawSpout(1) });
-      list.sort((a1, b1) => a1.y - b1.y).forEach((it) => it.draw());
+      const vw = view(), vR = vw.x + W / S, vB = vw.y + H / S, FB = FOUNTAIN.box;
+      const fountainSeen = SQ.x + FB[2] > vw.x - 20 && SQ.x + FB[0] < vR + 20 && SQ.y + FB[3] > vw.y - 60 && SQ.y + FB[1] - 60 < vB;
+      LAMPS.forEach((L, i) => list.push({ y: L[4], x: L[0] + L[2] / 2, draw: () => { const im = img(`lamp${i}.webp`); if (im) ctx.drawImage(im, L[0], L[1], L[2], L[3]); } }));
+      if (square) BENCHES.forEach((b) => { if (b.back) list.push({ y: b.back.y, x: b.x, draw: () => drawBenchBack(square, b.back) }); });
+      if (fountainSeen) { if (fnt) fountainStrips(fnt).forEach((st) => list.push(st)); list.push({ y: SQ.y + 200, draw: () => drawSpout(0) }, { y: SQ.y + FOUNTAIN.box[3], draw: () => drawSpout(1) }); }
+      // anything well off screen is skipped (it would only be drawn where nobody can see it)
+      list.sort((a1, b1) => a1.y - b1.y).forEach((it) => { if (it.x != null && (it.x < vw.x - 70 || it.x > vR + 70 || it.y < vw.y - 20 || it.y > vB + 110)) return; it.draw(); });
       // anyone tucked behind the fountain still shows faintly through it, so you never lose your dumpling
       ctx.globalAlpha = 0.45; if (behindFountain(pet.x, pet.y, petSize())) drawPet(); if (comp && behindFountain(comp.x, comp.y, comp.size)) drawComp(); ctx.globalAlpha = 1;
       // hearts and speech
@@ -1412,7 +1720,7 @@
       if (pet.sayT > 0) bubble(pet.say, pet.x, pet.y - petSize() * 1.45, pet.sayT);
       if (comp && comp.sayT > 0) bubble(comp.say, comp.x, comp.y - comp.size * 1.45, comp.sayT, comp.name);
       for (const n of npcs) if (n.sayT > 0) bubble(n.say, n.x, n.y - n.size * 1.4, n.sayT, n.name);
-      for (const N of [LULU, PIERRE, GRANNY]) if (N.sayT > 0) bubble(N.say, N.x, N.y - N.size * 1.45, N.sayT, N.name);
+      for (const N of [LULU, PIERRE, GRANNY, DRAFTY]) if (N.sayT > 0) bubble(N.say, N.x, N.y - N.size * 1.45, N.sayT, N.name);
       if (sneak.sayT > 0 && bro() && !sneak.gone) { const hid = sneak.hidden && hs && hs.step !== 'scroll' ? BROS[hs.who].spots[hs.step - 1].hide : null;
         if (!sneak.hidden) bubble(sneak.say, sneak.x, sneak.y - PET_SIZE * 0.72 * 1.5, sneak.sayT, bro().name);
         else if (hid === 'barrel') bubble(sneak.say, BARREL.x + BARREL.w / 2, BARREL.y - 2, sneak.sayT);
@@ -1422,7 +1730,7 @@
       raf = requestAnimationFrame(frame);
     }
     loadWalk(() => { const s = nearestFree(pet.x, pet.y); if (s) { pet.x = s.x; pet.y = s.y; } makeNpcs(); makeComp(); placeSneak(); say(hs ? (hs.step === 'scroll' ? `I still need to solve ${BROS[hs.who].name}'s riddle!` : `Where is that ${BROS[hs.who].name}?`) : 'Dumpling Town! ✨', 2); });
-    DG.Town._test = { cookie: { force: (id) => (FORCE = id), grannyVisit, COOKIES, GRANNY, eatCookie, fortuneHint, jamPrints }, studio: { photoStudio, paintGame, easel, treeScore, LULU, PIERRE }, hsT: { sneak, meetSneak, tapSneak, tapHide, tapFall, tryPouch, showScroll, claimPouch, sneeze: () => sneeze, get: () => hs }, walkTo, pet, toWorld, sitOn, BENCHES, npcs: () => npcs, comp: () => comp, offerAdoption, visit, PLACES };
+    DG.Town._test = { cookie: { force: (id) => (FORCE = id), grannyVisit, COOKIES, GRANNY, eatCookie, fortuneHint, jamPrints }, studio: { photoStudio, paintGame, easel, treeScore, LULU, PIERRE }, hsT: { sneak, meetSneak, tapSneak, tapHide, tapFall, tryPouch, showScroll, claimPouch, sneeze: () => sneeze, get: () => hs }, walkTo, pet, toWorld, sitOn, BENCHES, checkers: () => checkersGame._test, DRAFTY, npcs: () => npcs, comp: () => comp, offerAdoption, visit, PLACES };
     raf = requestAnimationFrame(frame);
 
     function close() {
