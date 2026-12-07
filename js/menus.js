@@ -311,7 +311,7 @@
     };
     const items = () => {
       if (tab === 'outfits') return Object.entries(DG.OUTFITS).map(([id, x]) => ({ cat: 'outfits', id, name: x.name, price: x.price, own: inv.outfits.includes(id), art: `<canvas class="sh-cv" data-outfit="${id}" width="160" height="120"></canvas>` }));
-      if (tab === 'accessories') return Object.entries(DG.ACCESSORIES).map(([id, x]) => ({ cat: 'accessories', id, name: x.name, price: x.price, own: inv.accessories.includes(id), art: `<img src="${A(`img/col/a-${id}.webp`)}" alt="">` }));
+      if (tab === 'accessories') return Object.entries(DG.ACCESSORIES).filter(([, x]) => !x.award).map(([id, x]) => ({ cat: 'accessories', id, name: x.name, price: x.price, own: inv.accessories.includes(id), art: `<img src="${A(`img/col/a-${id}.webp`)}" alt="">` }));
       if (tab === 'toys') return Object.entries(DG.TOYS).filter(([, x]) => x.price > 0).map(([id, x]) => ({ cat: 'toys', id, name: x.name, price: x.price, own: inv.toys.includes(id), art: `<canvas class="sh-cv" data-toy="${id}" width="120" height="120"></canvas>` }));
       if (tab === 'decor') return Object.entries(DG.DECOR).filter(([, x]) => !x.award).map(([id, x]) => ({ cat: 'decor', id, name: x.name, price: x.price, own: inv.decor.includes(id),
         art: `<img src="${A(`img/r2_${id}.webp`)}" alt="">` }));
@@ -414,7 +414,7 @@
         const earned = p.trait && DG.TRAITS[p.trait] ? [{ id: '__trait', name: DG.TRAITS[p.trait].name, on: !p.traitOff, trait: true, look: { trait: p.trait, accessory: null, outfit: null } }] : [];
         return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(earned, Object.entries(DG.ACCESSORIES).map(([id, x]) => {
           const own = inv.accessories.includes(id);
-          return { id, name: own ? x.name : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
+          return { id, name: own ? x.name : x.award ? x.award : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
         }));
       }
       const key = { face: 'eyes', cheeks: 'cheeks', color: 'color' }[tab], table = { eyes: DG.EYES, cheeks: DG.CHEEKS, color: DG.LOOK_COLORS }[key];
@@ -491,7 +491,7 @@
             const it = items()[+b.dataset.k];
             if (it.locked) {
               const x = tab === 'outfits' ? DG.OUTFITS[it.id] : DG.ACCESSORIES[it.id];
-              DG.ui.toast(`🔒 ${x.icon} ${x.name} is in the Shop for 🪙${x.price}`); DG.audio.play('bad'); return;
+              DG.ui.toast(x.award ? `🔒 ${x.icon} ${x.name}: ${x.award}` : `🔒 ${x.icon} ${x.name} is in the Shop for 🪙${x.price}`); DG.audio.play('bad'); return;
             }
             if (it.trait) { p.traitOff = !p.traitOff; DG.audio.play('pop'); poke(); DG.save(); draw(); return; }
             if (tab === 'outfits') p.outfit = it.id || null;
@@ -686,7 +686,7 @@
             <div class="st-id">
               <h3 class="${p.name.length > 7 ? 'long' : ''} ${p.name.length > 10 ? 'xlong' : ''}">${ic('crown')}<span>${pname()}</span></h3>
               <p class="st-age">${DG.STAGES[si].name} · ${DG.fmtAge(DG.ageMs())}</p>
-              <div class="st-tags"><div class="st-pers"><span>${PICON}</span><div><small>Personality:</small><b>${DG.ui.esc(pers)}</b></div></div>
+              <div class="st-tags"><div class="st-pers"><span>${PICON}</span><div><small>Personality:</small><b>${DG.ui.esc(base)}</b></div></div>
                 <div class="st-medal"><span>👑</span><b>${DG.STAGES[si].name}</b></div></div>
             </div>
           </div>
@@ -694,7 +694,7 @@
           <div class="st-cards">
             <section class="st-card st-core"><h4 class="st-head"><span>💪</span>Core Stats</h4>
               ${DG.STAT_KEYS.map((k) => { const i = DG.STAT_INFO[k], v = Math.floor(eff[k]), d = mods[k] || 0;
-                return `<div class="st-row">${ic(k)}<span class="st-nm">${i.name}</span><span class="st-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%;background:${i.color}"></i></span><b class="${d > 0 ? 'st-up' : d < 0 ? 'st-down' : ''}" title="${d ? (d > 0 ? '+' : '') + d + ' right now' : ''}">${v}<small>/${cap}</small></b></div>`; }).join('')}
+                return `<div class="st-row st-tap" data-stat="${k}" role="button" tabindex="0" aria-label="${i.name}: what does it do?">${ic(k)}<span class="st-nm">${i.name}</span><span class="st-bar"><i style="width:${Math.min(100, (v / cap) * 100)}%;background:${i.color}"></i></span><b class="${d > 0 ? 'st-up' : d < 0 ? 'st-down' : ''}" title="${d ? (d > 0 ? '+' : '') + d + ' right now' : ''}">${v}<small>/${cap}</small></b></div><p class="st-tip" data-tip="${k}" hidden>${i.what || ''}</p>`; }).join('')}<p class="st-hint">👆 Tap a stat to see what it does</p>
               ${Object.keys(DG.fx.all()).map((k) => DG.fx.get(k)).filter((e) => e && e.label).map((e) => `<p class="st-fxnote">${e.icon || '✨'} <b>${e.label}</b>${e.until ? ` · ${Math.max(1, Math.ceil((e.until - Date.now()) / 60000))} min left` : ''}</p>`).join('')}
             </section>
             <section class="st-card st-battle"><h4 class="st-head"><span>⚔️</span>Battle Profile</h4>
@@ -715,6 +715,10 @@
         stop = DG.ui.previewLoop(el.querySelector('#st-pet'), (t) => ({ type: p.type, look: p.look, stage: si, size: 150, accessory: p.accessory, trait: DG.traitShown(p), shadow: false,
           mood: (t % 5) < 1.4 ? 'joy' : 'happy', blink: (t % 3.3) < 0.12, hop: Math.max(0, Math.sin(t * 2.5)) * 5, y: 176 }), 240, 200);
         el.querySelector('#st-close').onclick = () => { DG.audio.play('click'); close(); };
+        // tap a stat to see what it does (tap again, or another stat, to swap)
+        el.querySelectorAll('.st-tap').forEach((r) => { r.onclick = () => { DG.audio.play('click'); const tip = el.querySelector(`[data-tip=${r.dataset.stat}]`), open = tip.hidden;
+          el.querySelectorAll('.st-tip').forEach((t) => (t.hidden = true)); el.querySelectorAll('.st-tap').forEach((x) => x.classList.remove('on')); tip.hidden = !open; r.classList.toggle('on', open); };
+          r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.onclick(); } }; });
         // long names: shrink the text until the whole name fits (never cut it off)
         const shrink = (t, min) => { let fs = parseFloat(getComputedStyle(t).fontSize); while (t.scrollWidth > t.clientWidth + 1 && fs > min) { fs -= 1; t.style.fontSize = fs + 'px'; } };
         requestAnimationFrame(() => { shrink(el.querySelector('.st-ribbon h2'), 13); shrink(el.querySelector('.st-id h3 span'), 14); });

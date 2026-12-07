@@ -645,6 +645,8 @@
     town: [DOOR, [204, 1256], [222, 1276], [255, 1283], [290, 1282], [318, 1268], [345, 1244], [362, 1205], [353, 1165], [351, 1130], [365, 1106], [398, 1086], [425, 1070], [395, 1058], [350, 1054], [318, 1036], [308, 1004], [340, 976], [420, 966], [470, 972]],
     // out of the door and round into the garden
     yard: [DOOR, [204, 1256], [196, 1276], [168, 1284], [134, 1276]],
+    // the town route as far as the café, then up the lane past the swings into the meadow park
+    park: [DOOR, [204, 1256], [222, 1276], [255, 1283], [290, 1282], [318, 1268], [345, 1244], [362, 1205], [353, 1165], [351, 1130], [365, 1106], [398, 1086], [425, 1070], [395, 1058], [350, 1054], [318, 1036], [308, 1004], [340, 976], [400, 952], [440, 915], [452, 872], [440, 830], [410, 795], [365, 770], [310, 752], [255, 740]],
   };
   /** A smooth curve through the route's points, sampled every few pixels. */
   function smoothPath(pts) {
@@ -726,6 +728,7 @@
         </svg>
         <button class="tm-spot" data-go="town" aria-label="Go to Dumpling Town" style="left:calc(270 / 941 * 100%);top:calc(770 / 1672 * 100%);width:calc(500 / 941 * 100%);height:calc(300 / 1672 * 100%)"></button>
         <button class="tm-spot" data-go="yard" aria-label="Go to My Yard" style="left:calc(60 / 941 * 100%);top:calc(1080 / 1672 * 100%);width:calc(330 / 941 * 100%);height:calc(300 / 1672 * 100%)"></button>
+        <button class="tm-spot" data-go="park" aria-label="Go to Dumpling Park" style="left:calc(40 / 941 * 100%);top:calc(600 / 1672 * 100%);width:calc(400 / 941 * 100%);height:calc(205 / 1672 * 100%)"></button>
         <button class="tm-x" aria-label="Close the map"></button>
       </div></div>`;
     document.body.appendChild(wrap);
@@ -752,6 +755,7 @@
     };
     stage.querySelector('[data-go=town]').onclick = () => goTo('town', () => { if (DG.Town) DG.Town.open(); });
     stage.querySelector('[data-go=yard]').onclick = () => goTo('yard', () => { if (DG.Yard) DG.Yard.open(); });
+    stage.querySelector('[data-go=park]').onclick = () => goTo('park', () => { if (DG.Park) DG.Park.open(); });
     wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
     document.addEventListener('keydown', onKey);
     if (DG.audio) DG.audio.play('whoosh');

@@ -150,7 +150,7 @@
       { art: `<div class="tu-art tu-red">${img('e-attack-warning')}${img('e-dodge-chevron')}</div>`, t: 'Red glow = Dodge',
         p: 'A <b style="color:#e0342a">red</b> glow means a heavy attack that smashes through blocks. Tap 💨 <b>Dodge</b> to hop away. Dodging is tiring: you can do about three in a row, then it takes a few seconds to catch your breath.' },
       { art: `<div class="tu-art tu-sp"><span class="tu-orb" style="--oc:${orb[0]}">${img(orb[1])}</span><span class="tu-rune">〰</span></div>`, t: 'Special attacks',
-        p: 'When the meter says <b>SPECIAL READY</b>, tap a special button. Time stops: <b>trace the glowing rune</b> with your finger. A neater trace hits harder!' },
+        p: 'When the meter says <b>SPECIAL READY</b>, tap a special button. Time stops: <b>trace the glowing rune</b> in one swipe, without lifting your finger. A neater trace hits harder!' },
       { art: `<div class="tu-art tu-rival">${img('e-purple-tornado')}${img('e-block-shield')}</div>`, t: 'Rival specials',
         p: 'Your rival charges up specials too. When it glows <b style="color:#8a4be0">purple</b> with <b>SPECIAL — BLOCK!</b>, you can\'t dodge it, but tapping <b>Block</b> keeps your shield up and cuts the damage a lot.' },
       { art: `<div class="tu-art tu-mash"><span>💫</span><span class="tu-birds">🐦🐦</span></div>`, t: 'Don\'t just mash!',
@@ -186,7 +186,7 @@
       <li>🔴 When it turns <b>red</b> (<b>DODGE</b>), press <b>Dodge</b> (<kbd>Space</kbd>) to hop back out of reach. Dodging uses a big chunk of your yellow energy, and red attacks break through a block!</li>
       <li>✨ Answer correctly and you get a moment to <b>counter</b> for a critical hit. Pressing too early or the wrong button won't stop the attack.</li>
       <li>😵 Don't just mash! Rivals read button-mashing and <b>block</b> — a blocked hit leaves you <b>stumbling</b> for a second or two.</li>
-      <li>✍️ To cast a special, <b>trace its rune</b>: time stops, follow the glowing line from the dot. Neater tracing hits harder; a miss keeps your charge.</li>
+      <li>✍️ To cast a special, <b>trace its rune</b>: time stops, follow the glowing line from the dot in one swipe (lifting your finger ends it). Neater tracing hits harder; a miss keeps your charge.</li>
       <li>🌟 Your two specials${eq ? ` (<b>${eq}</b>)` : ''} use half of the charge meter (<kbd>L</kbd> / <kbd>I</kbd>). Change them under <b>✨ Specials</b>.</li>
     </ul>`;
   }
@@ -2087,9 +2087,11 @@
     const box = () => { const w = cv.clientWidth, h = cv.clientHeight, sz = Math.min(w * 0.78, h * 0.5); return { x: (w - sz) / 2, y: h * 0.48 - sz / 2, s: sz, w, h }; };
     tr.box = box;
     const pt = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    cv.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (tr.done) return; try { cv.setPointerCapture(e.pointerId); } catch (err) {} tr.down = true; tr.ink.push([pt(e)]); };
+    cv.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (tr.done) return; if (tr.ink.length) return; try { cv.setPointerCapture(e.pointerId); } catch (err) {} tr.down = true; tr.ink.push([pt(e)]); };
     cv.onpointermove = (e) => { if (!tr.down || tr.done) return; e.preventDefault(); tr.ink[tr.ink.length - 1].push(pt(e)); traceScore(tr); if (tr.cov >= 0.97 && tr.prec >= TRACE.prec) traceFinish(true); };
-    cv.onpointerup = cv.onpointercancel = (e) => { if (!tr.down) return; tr.down = false; traceScore(tr); if (tr.cov >= TRACE.need && tr.prec >= TRACE.prec) traceFinish(true); };
+    cv.onpointerup = cv.onpointercancel = (e) => { if (!tr.down) return; tr.down = false; // one continuous swipe: lifting your finger ends the trace
+      if (tr.ink[tr.ink.length - 1].length < 4) { tr.ink.length = 0; return; } // just a tap: no harm done, try again
+      traceScore(tr); traceFinish(tr.cov >= TRACE.need && tr.prec >= TRACE.prec); };
     ov.querySelector('.tr-x').onclick = (e) => { e.stopPropagation(); traceFinish(false, 'cancel'); };
     requestAnimationFrame(traceLoop);
   }
@@ -2686,7 +2688,7 @@
         <div class="a-cue" id="a-cue" role="status" aria-live="assertive"></div>
         <div class="a-taphint ${DG.state.settings.tapHintDone ? 'gone' : ''}" id="a-taphint"><img src="${btSrc('taphint')}" alt="${DG.ui.isTouch() ? 'Tap' : 'Click'} the opponent to attack!"><small>${DG.ui.isTouch() ? 'Tap the floor to move' : 'Click the floor to move'}</small></div>
         <div class="bt-trace" id="bt-trace" hidden role="dialog" aria-label="Trace the symbol to cast your special">
-          <div class="tr-head"><b class="tr-name"></b><span>Trace the <em class="tr-rune"></em> rune!</span></div>
+          <div class="tr-head"><b class="tr-name"></b><span>Trace the <em class="tr-rune"></em> rune in one swipe!</span></div>
           <canvas aria-hidden="true"></canvas>
           <div class="tr-foot"><span class="tr-time"><b class="tr-pct">0%</b></span><span class="tr-tip">Start at the glowing dot and follow the line</span><button class="tr-x" aria-label="Cancel">✕</button></div>
         </div>
@@ -2736,7 +2738,7 @@
       F[0].special = 0; // the special meter starts empty and fills from your hits
       F[0].sta = F[0].maxSta; // dodge energy starts full
       F[0].chargeMul = Math.max(0.8, 0.85 + (F[0].charge - 4) / 10); // Focus training (and snack / cozy bonuses) make each hit charge more
-      F[1].special = 0; F[1].tapMoves = (match.pvp && oDef.tapMoves ? oDef.tapMoves : DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too
+      F[1].special = 0; F[1].tapMoves = (match.pvp && oDef.tapMoves ? oDef.tapMoves : match.opp && match.opp.id === 'champion' ? ['brothbubble', 'bunslam'] : DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too (the Grand Bao Champion: Broth Bubble and his double Bun Slam)
       if (match.pvp) { F[1].sta = F[1].maxSta; F[1].chargeMul = 1; }
       if (!F[1].isPlayer) F[1].tint2d = DG.draw.mix('#' + new THREE.Color(F[1].hex).getHexString(), '#ffffff', 0.3);
       // feet at the art pack's anchors: you at (0.32, 0.50), the rival at (0.75, 0.51) of the plate

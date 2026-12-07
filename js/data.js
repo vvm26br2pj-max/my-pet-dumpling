@@ -20,11 +20,11 @@ window.DG = window.DG || {};
 
   DG.STAT_KEYS = ['strength', 'stamina', 'agility', 'defense', 'focus'];
   DG.STAT_INFO = {
-    strength: { name: 'Strength', icon: '💪', color: '#ff8f7d', game: 'ricesack' },
-    stamina:  { name: 'Stamina',  icon: '🔋', color: '#ffc75a', game: 'jumprope' },
-    agility:  { name: 'Agility',  icon: '💨', color: '#6fd3b5', game: 'hurdles' },
-    defense:  { name: 'Defense',  icon: '🛡️', color: '#7fb2ff', game: 'peadodge' },
-    focus:    { name: 'Focus',    icon: '🎯', color: '#c49bff', game: 'balance' },
+    strength: { name: 'Strength', icon: '💪', color: '#ff8f7d', game: 'ricesack', what: 'Makes your basic attacks hit harder. Train it with Tug o\' Dumpling.' },
+    stamina:  { name: 'Stamina',  icon: '🔋', color: '#ffc75a', game: 'jumprope', what: 'Gives you more health and more stamina in battle, and stamina refills faster. Train it with Dumpling Jump Rope.' },
+    agility:  { name: 'Agility',  icon: '💨', color: '#6fd3b5', game: 'hurdles', what: 'Lets you attack more often, move faster and dodge for less stamina. It also gives you a tiny bit longer to dodge or block. Train it with Chopstick Hurdles.' },
+    defense:  { name: 'Defense',  icon: '🛡️', color: '#7fb2ff', game: 'peadodge', what: 'Shrinks the damage from every hit you take and makes your blocks stronger. Train it with Pea Dodge.' },
+    focus:    { name: 'Focus',    icon: '🎯', color: '#c49bff', game: 'balance', what: 'Charges your special meter faster and shortens special attack cooldowns. Your needs also go down a little slower. Train it with Steamer Balance.' },
   };
 
   DG.MOVES = {
@@ -260,7 +260,7 @@ window.DG = window.DG || {};
     lantern:  { name: 'Paper Lantern',   icon: '🏮', price: 30 },
     lights:   { name: 'Fairy Lights',    icon: '✨', price: 40 },
     clock:    { name: 'Wall Clock',      icon: '🕰️', price: 20 },
-    painting: { name: 'Mountain Painting', icon: '🏞️', price: 25 },
+    painting: { name: 'Painting', icon: '🏞️', price: 25 },
     shelf:    { name: 'Bookshelf',       icon: '📚', price: 35 },
     fish:     { name: 'Fishbowl',        icon: '🐠', price: 35 },
     beanbag:  { name: 'Beanbag',         icon: '🛋️', price: 30 },

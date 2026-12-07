@@ -26,13 +26,14 @@ def embed_img(m):
     mime = {'webp': 'image/webp', 'png': 'image/png', 'jpg': 'image/jpeg', 'svg': 'image/svg+xml'}[path.suffix[1:]]
     return "url('data:%s;base64,%s')" % (mime, base64.b64encode(path.read_bytes()).decode())
 css = re.sub(r"url\('(\.\./img/[^']+)'\)", embed_img, css)
+css = re.sub(r"url\('\.\./fonts/([\w.-]+\.woff2)'\)", lambda m: "url('data:font/woff2;base64,%s')" % base64.b64encode((root / 'fonts' / m.group(1)).read_bytes()).decode(), css)
 html = re.sub(r'<link rel="stylesheet" href="css/style\.css\?v=\d+">', lambda m: '<style>\n' + esc_css(css) + '\n</style>', html)
 
 def inline(m):
     js = (root / m.group(1)).read_text(encoding='utf-8').replace('</script', '<\\/script')
     return '<script>\n' + esc_js(js) + '\n</script>'
 
-html = re.sub(r'<script src="(js/[a-z_]+\.js)\?v=\d+"></script>', inline, html)
+html = re.sub(r'<script src="(js/(?:lib/)?[a-z_.]+?\.js)\?v=\d+"></script>', inline, html)
 assert 'src="js/' not in html and 'css/style' not in html
 # images referenced from the page or scripts (e.g. src="img/title.webp?v=1") are embedded too
 def embed_ref(m):
@@ -50,6 +51,8 @@ html = re.sub(r"(['\"])img/([\w.-]+?\.(?:webp|png|jpg|svg))(?:\?v=\d+)?\1", lamb
 assets = {f'img/{p.name}': data_uri(p.name) for pat in ('rm_*.webp', 'bt_*.webp', 'ar_opp_*.webp', 'fd_*.webp', 'dc_*.webp', 'of_*.webp', 'cl_*.webp', 'sh_*.webp', 'ab_*.webp', 'st_*.webp', 'r2_*.webp', 'ch_*.webp') for p in sorted((root / 'img').glob(pat))}
 # the Coliseum battle art lives in img/col/ and is loaded by name at run time
 assets.update({f'img/town/{p.name}': data_uri(f'town/{p.name}') for p in sorted((root / 'img' / 'town').glob('*.*'))})
+assets.update({f'img/park/{p.name}': data_uri(f'park/{p.name}') for p in sorted((root / 'img' / 'park').glob('*.*'))})
+assets.update({f'img/climb/{p.stem}': data_uri(f'climb/{p.name}') for p in sorted((root / 'img' / 'climb').glob('*.*'))})  # the climb looks these up without the file ending
 assets.update({f'img/{p.name}': data_uri(p.name) for pat in ('town_*.*', 'tg2_*.*', 'yd_*.*') for p in sorted((root / 'img').glob(pat))})
 assets.update({f'img/col/{p.name}': data_uri(f'col/{p.name}') for p in sorted((root / 'img' / 'col').glob('*.webp'))})
 import json

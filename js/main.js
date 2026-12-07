@@ -79,3 +79,11 @@
   try { draw(); } catch (e) { /* not ready */ }
   window.addEventListener('orientationchange', () => setTimeout(() => { try { draw(); } catch (e) {} }, 100));
 })();
+
+/* press-and-hold shouldn't open the copy/save menu or drag pictures around (your saved photo and painting still can) */
+(function () {
+  const keep = (t) => t && t.closest && t.closest('input, textarea, [contenteditable="true"], .ph-out, .pt-done');
+  document.addEventListener('contextmenu', (e) => { if (!keep(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', (e) => { if (!keep(e.target)) e.preventDefault(); });
+  document.addEventListener('selectstart', (e) => { if (!keep(e.target)) e.preventDefault(); });
+})();

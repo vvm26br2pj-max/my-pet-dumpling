@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667, SQ = { x: 400, y: 131, w: 1220, h: 407 };
-  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=7`;
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=8`;
   const PET_SIZE = 26, VIEW_H = 667; // the whole valley's height fills the screen
   /** Your dumpling's size in town: a Large one is PET_SIZE, a Baby smaller, a Giant bigger. */
   const petSize = () => PET_SIZE * DG.stageScale() / 0.8;
@@ -138,7 +138,7 @@
     wrap.className = 'yd-wrap tn-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="Dumpling Town. Tap to walk; tap a building to visit it."></canvas>
       <div class="yd-top"><span class="yd-coins">🪙 <b>${DG.state.coins}</b></span></div>
-      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
+      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic" data-a="notice" aria-label="Open the Town Noticeboard"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_notice.webp']) || 'img/ic_notice.webp?v=1'}" alt=""><em class="yd-lbl">Noticeboard</em></button><button class="yd-ic" data-a="adopt" aria-label="Go to Dumpling Adoption"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_adopt.webp']) || 'img/ic_adopt.webp?v=1'}" alt=""><em class="yd-lbl">Adopt</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
     DG.audio.setTrack('walk');
@@ -1109,7 +1109,7 @@
         el.querySelector('.tn-body').innerHTML = `<img class="pt-done" alt="Your painting" src="${url}"><p class="hs-msg">Do you want to keep it and hang it up at home?</p>
           <div class="tn-btns"><button class="btn ghost" data-a="no">No</button><button class="btn primary" data-a="yes">Yes! 🖼️</button></div>`;
         el.querySelector('[data-a=no]').onclick = () => { DG.audio.play('click'); closeM(); PIERRE.say = 'Ah, a pity! Paint again anytime.'; PIERRE.sayT = 2.6; };
-        el.querySelector('[data-a=yes]').onclick = () => { DG.audio.play('coin'); DG.state.wallArt = url; DG.save(); closeM(); DG.ui.toast('🖼️ Your painting is hanging up in your room!', 'gold'); pet.hop = 1; pet.mood = 'joy'; pet.moodT = 2; };
+        el.querySelector('[data-a=yes]').onclick = () => { DG.audio.play('coin'); DG.state.wallArt = url; { const st = DG.state; st.inventory = st.inventory || {}; st.inventory.decor = st.inventory.decor || []; st.equipped = st.equipped || {}; st.equipped.decor = st.equipped.decor || []; if (!st.inventory.decor.includes('painting')) st.inventory.decor.push('painting'); if (!st.equipped.decor.includes('painting')) st.equipped.decor.push('painting'); } DG.save(); closeM(); DG.ui.toast('🖼️ Your painting is hanging up in your room!', 'gold'); pet.hop = 1; pet.mood = 'joy'; pet.moodT = 2; };
       });
     }
 
@@ -1342,6 +1342,8 @@
       walkTo(q.x, q.y);
     });
     wrap.querySelector('[data-a=home]').onclick = goHome;
+    wrap.querySelector('[data-a=notice]').onclick = () => noticeModal(); // straight to the noticeboard, no walking
+    wrap.querySelector('[data-a=adopt]').onclick = () => { if (leaving) return; DG.audio.play('click'); visit(PLACES.find((P) => P.id === 'adoption')); }; // walk over, then the adoption chat
     wrap.querySelector('[data-a=map]').onclick = () => { if (cantLeave()) return; DG.audio.play('click'); close(); if (DG.TownMap) DG.TownMap.open(); };
 
     /* ---------- drawing ---------- */

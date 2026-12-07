@@ -1248,12 +1248,15 @@
     return dirtCache[n];
   }
 
+  const coverEls = document.getElementsByClassName('yd-wrap');
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     doorOpen += (doorTarget - doorOpen) * Math.min(1, dt * 7);
-    try { update(dt); draw(); } catch (e) { console.error(e); }
+    // while a full-screen scene (the park, the town, the yard) covers home, keep the home ticking but do not draw it
+    const covered = coverEls.length > 0;
+    try { update(dt); if (!covered) draw(); } catch (e) { console.error(e); }
     hudAcc += dt;
-    if (hudAcc > 0.5) { hudAcc = 0; renderHud(); }
+    if (hudAcc > 0.5 && !covered) { hudAcc = 0; renderHud(); }
     raf = requestAnimationFrame(frame);
   }
 

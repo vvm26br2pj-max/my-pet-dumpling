@@ -80,7 +80,6 @@
       'I just saw a bird! A real one! In the sky!',
       'Today is the best day ever! Again!',
       'Let\'s be friends! We\'re friends now! Yay!',
-      'I love this town! I love that tree! I love you!',
     ] },
     mayorbao: { name: 'Mayor Bao', acc: 'tinyhat', home: 'hall', lines: [
       'As mayor, I declare this a very good square.',
