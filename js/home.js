@@ -1250,6 +1250,7 @@
 
   const coverEls = document.getElementsByClassName('yd-wrap');
   function frame(now) {
+    if (coverEls.length > 0 && now - last < 100) { raf = requestAnimationFrame(frame); return; } // hidden under the park, town or yard: ~10 quiet ticks a second
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     doorOpen += (doorTarget - doorOpen) * Math.min(1, dt * 7);
     // while a full-screen scene (the park, the town, the yard) covers home, keep the home ticking but do not draw it

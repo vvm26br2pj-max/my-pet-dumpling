@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667, SQ = { x: 400, y: 131, w: 1220, h: 407 };
-  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=8`;
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=10`;
   const PET_SIZE = 26, VIEW_H = 667; // the whole valley's height fills the screen
   /** Your dumpling's size in town: a Large one is PET_SIZE, a Baby smaller, a Giant bigger. */
   const petSize = () => PET_SIZE * DG.stageScale() / 0.8;
@@ -1344,7 +1344,7 @@
     wrap.querySelector('[data-a=home]').onclick = goHome;
     wrap.querySelector('[data-a=notice]').onclick = () => noticeModal(); // straight to the noticeboard, no walking
     wrap.querySelector('[data-a=adopt]').onclick = () => { if (leaving) return; DG.audio.play('click'); visit(PLACES.find((P) => P.id === 'adoption')); }; // walk over, then the adoption chat
-    wrap.querySelector('[data-a=map]').onclick = () => { if (cantLeave()) return; DG.audio.play('click'); close(); if (DG.TownMap) DG.TownMap.open(); };
+    wrap.querySelector('[data-a=map]').onclick = () => { if (cantLeave()) return; DG.audio.play('click'); if (DG.TownMap) DG.TownMap.open({ from: 'town', leave: close }); };
 
     /* ---------- drawing ---------- */
     function drawDumpling(o, x, y, size, opts) {

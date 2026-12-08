@@ -2385,7 +2385,8 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .yd-coins { margin-left: auto; pointer-events: auto; border-radius: 999px; padding: 7px 14px; font-weight: 800; color: #5a3a22; background: rgba(255, 250, 240, 0.95); box-shadow: 0 3px 0 rgba(120, 80, 40, 0.3); }
 .yd-picks { display: flex; flex-direction: column; gap: 8px; }
 .yd-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 2px solid #ecd3ad; border-radius: 16px; background: #fffaf2; font: inherit; color: #4a2c1a; cursor: pointer; text-align: left; }
-.yd-pick:disabled { opacity: 0.5; cursor: default; }
+.yd-pick:disabled, .yd-pick.off { opacity: 0.5; cursor: default; }
+.yd-buyhint { margin: 10px 0 2px; padding: 8px 12px; background: #fff3df; border: 2px solid #ecd3ad; border-radius: 14px; color: #5a3a22; font-size: 1.05em; font-weight: 600; text-align: center; line-height: 1.3; }
 .yd-pick:not(:disabled):active { transform: scale(0.98); }
 .yd-pick img { height: 46px; width: auto; flex: none; }
 .yd-pick.tree img { height: 64px; }
@@ -2394,7 +2395,19 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .yd-price { flex: none; font-weight: 800; color: #b06a00; }
 /* the map's My Yard spot (in the picture's 941 x 1672 pixels) */
 .tm-spot { position: absolute; border: 0; padding: 0; background: transparent; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.tm-spot:active { background: rgba(255, 255, 255, 0.2); }
+.tm-inner { container-type: inline-size; }
+.tm-home { position: absolute; pointer-events: none; border-radius: 8px; background: linear-gradient(#fd6676, #ee5263); color: #fff; font: 700 calc(24 / 941 * 100cqw) / 1 'Fredoka', sans-serif; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.tm-here { position: absolute; pointer-events: none; transform: translate(-50%, -100%); animation: tm-bob 1.4s ease-in-out infinite; z-index: 2; }
+.tm-here span { display: block; position: relative; background: linear-gradient(#fd6676, #ee5263); color: #fff; border: calc(4 / 941 * 100cqw) solid #fff; border-radius: 999px; padding: 0.25em 0.8em; white-space: nowrap;
+  font: 700 calc(24 / 941 * 100cqw) / 1.1 'Fredoka', sans-serif; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); }
+.tm-here span::after { content: ''; position: absolute; left: 50%; bottom: -0.5em; transform: translateX(-50%) rotate(45deg); width: 0.6em; height: 0.6em; background: #ee5263; border: inherit; border-top: 0; border-left: 0; }
+@keyframes tm-bob { 50% { transform: translate(-50%, calc(-100% - 4px)); } }
+.tm-pill { position: absolute; border-radius: 999px; pointer-events: none; transition: transform 0.08s, box-shadow 0.08s, background 0.08s; }
+.tm-spot:active .tm-pill { background: rgba(110, 70, 30, 0.13); box-shadow: inset 0 3px 7px rgba(80, 50, 20, 0.45); transform: translateY(1.5px) scale(0.985); }
+.tm-sub { position: absolute; pointer-events: none; background: #ffefc4; color: #5b4128; font: 600 calc(15.5 / 941 * 100cqw) / 1 'Fredoka', sans-serif; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.tm-soon { position: absolute; left: 50%; top: -6%; transform: translate(-50%, -100%); background: #fff8e8; color: #6b4423; border: 2px solid #c79a62; border-radius: 999px; padding: 0.3em 0.9em;
+  font: 700 calc(22 / 941 * 100cqw) 'Fredoka', sans-serif; white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); animation: tm-soon 1.6s ease-out forwards; pointer-events: none; }
+@keyframes tm-soon { 0% { opacity: 0; transform: translate(-50%, -80%) scale(0.8); } 12% { opacity: 1; transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
 .yd-dock { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 14px; pointer-events: none; }
 .yd-ic { pointer-events: auto; position: relative; width: 66px; height: 66px; padding: 8px; border: 0; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent;
   background: radial-gradient(circle at 50% 35%, #fffaf0, #f5e3c4); box-shadow: 0 4px 0 #d6b07a, 0 6px 14px rgba(60, 40, 10, 0.25); transition: transform 0.12s; }

@@ -31,7 +31,7 @@
     nails:   { name: 'Nails',          icon: '🔩', pack: 10, price: 10 },
     planks:  { name: 'Wood Plank',     icon: '🪵', pack: 1,  price: 10 },
     plastic: { name: 'Plastic Sheet',  icon: '<i class="mat-sheet" aria-hidden="true"></i>', pack: 1,  price: 10 },
-    stone:   { name: 'Stone Block',    icon: '🧱', pack: 1,  price: 20 },
+    stone:   { name: 'Stone Block',    icon: '🪨', pack: 1,  price: 20 },
   };
   /** Your stock of materials (kept with the yard in the save). */
   function materials() { const st = DG.state; st.yard = st.yard || {}; const m = st.yard.materials = st.yard.materials || {}; for (const k in MATERIALS) m[k] = m[k] || 0; return m; }
@@ -369,18 +369,23 @@
       const rows = Object.entries(BUILDS).map(([k, d]) => {
         const have = !!built[k], can = d.ready && !have && canBuild(d.need);
         const art = d.art ? `<img src="${ASSET(d.art + '.webp')}" alt="">` : '<span class="yd-soon">🚧</span>';
-        return `<button class="yd-pick tree" data-b="${k}" ${can ? '' : 'disabled'}>${art}
+        return `<button class="yd-pick tree${can ? '' : ' off'}" data-b="${k}">${art}
           <span class="yd-pick-t"><b>${d.name}</b><small>${have ? 'Built ✓' : needText(d.need)}</small></span>
           <span class="yd-price">${have ? '✓' : can ? 'Build' : ''}</span></button>`;
       }).join('');
       const stock = Object.entries(MATERIALS).map(([k, x]) => `<span>${x.icon} ${m[k]}</span>`).join('');
       DG.ui.modal({
         title: '🔨 Build something',
-        html: `<div class="yd-stock">${stock}</div><div class="yd-picks">${rows}</div><p class="fine">Buy materials at Building Supplies in Dumpling Town. They deliver!</p>`,
+        html: `<div class="yd-stock">${stock}</div><div class="yd-picks">${rows}</div><p class="yd-buyhint">🔨 Buy materials at <b>Building Supplies</b> in Dumpling Town. They deliver! 🚚</p>`,
         onOpen(el, close) {
           el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => {
             const k = b.dataset.b, d = BUILDS[k];
-            if (!canBuild(d.need)) { DG.ui.toast('Not enough materials!'); return; }
+            if (built[k]) { DG.ui.toast(`You already built the ${d.name}!`); return; }
+            if (!d.ready) { DG.ui.toast('Coming soon! 🚧'); return; }
+            if (!canBuild(d.need)) {
+              const miss = Object.entries(d.need).filter(([mk, n]) => m[mk] < n).map(([mk, n]) => { const x = n - m[mk]; return `${MATERIALS[mk].icon} ${x} more ${MATERIALS[mk].name}${x > 1 && !MATERIALS[mk].name.endsWith('s') ? 's' : ''}`; }).join(' + ');
+              DG.audio.play('pop'); DG.ui.toast(`You need ${miss}. Get them at Building Supplies in Dumpling Town!`); return;
+            }
             for (const [mk, n] of Object.entries(d.need)) m[mk] -= n;
             DG.save(); refresh(); close(); DG.audio.play('click');
             startBuild(k);
@@ -519,7 +524,7 @@
       walkTo(q.x, q.y);
     });
     wrap.querySelector('[data-a=home]').onclick = () => { DG.audio.play('click'); goHome(); };
-    wrap.querySelector('[data-a=map]').onclick = () => { DG.audio.play('click'); close(); if (DG.TownMap) DG.TownMap.open(); };
+    wrap.querySelector('[data-a=map]').onclick = () => { DG.audio.play('click'); if (DG.TownMap) DG.TownMap.open({ from: 'yard', leave: close }); };
     wrap.querySelector('[data-a=produce]').onclick = () => { DG.audio.play('click'); produceMenu(); };
     wrap.querySelector('[data-a=build]').onclick = () => { DG.audio.play('click'); buildMenu(); };
 

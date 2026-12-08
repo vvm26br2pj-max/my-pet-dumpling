@@ -21,7 +21,20 @@ Object.entries({
   'img/climb/hold_4': 'img/climb/hold_4.png?v=1',
   'img/climb/hold_5': 'img/climb/hold_5.png?v=1',
   'img/climb/rock': 'img/climb/rock.png?v=1',
+  'img/climb/wall': 'img/climb/wall.webp?v=1',
+  'img/climb/backdrop': 'img/climb/backdrop.webp?v=3',
+  'img/climb/cloud_A': 'img/climb/cloud_A.png?v=2',
+  'img/climb/cloud_C': 'img/climb/cloud_C.png?v=2',
+  'img/climb/cloud_s1': 'img/climb/cloud_s1.png?v=3',
+  'img/climb/cloud_s3': 'img/climb/cloud_s3.png?v=2',
+  'img/climb/cloud_s5': 'img/climb/cloud_s5.png?v=2',
+  'img/climb/top': 'img/climb/top.png?v=1',
+  'img/climb/flag_pole': 'img/climb/flag_pole.png?v=2',
+  'img/climb/flag_cloth': 'img/climb/flag_cloth.png?v=1',
 }).forEach(([k, v]) => { if (!window.DG_ASSETS[k]) window.DG_ASSETS[k] = v; });
+/* phones and tablets: the park and Footy draw at most 30 frames a second (Pickleball and Climb up to 60) (a 120Hz iPhone would otherwise draw 4x as often), which keeps the phone cool */
+window.DG = window.DG || {};
+DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 31 : 15; // ms between frames: ~30 fps on touch screens, ~60 elsewhere
 /* My Pet Dumpling: Pickleball with Pickles, on the park court. Everything here is drawn in code (art can replace it later).
    Court space: u runs across the court (-1 left sideline .. 1 right sideline), v runs away from you (0 your baseline,
    0.5 the net, 1 Pickles' baseline), h is height above the court. You serve with a tap (drop the ball) and a swipe;
@@ -395,7 +408,7 @@ Object.entries({
       const x = c.getContext('2d'); x.scale(dpr, dpr);
       if (bgImg.complete && bgImg.naturalWidth) {
         const { ox, oy, sc } = bgR, bw = BG.w * sc, bh = BG.h * sc;
-        if (oy > 0) { x.drawImage(bgImg, 0, 0, BG.w, 3, ox, 0, bw, oy + 1); }       // more sky above
+        if (oy > 0) { x.drawImage(bgImg, 300, 0, 40, 3, 0, 0, W, oy + 1); }       // more sky above: a clear patch of sky stretched across (the picture's top corners have bamboo in them)
         if (oy + bh < H) { x.drawImage(bgImg, 0, BG.h - 3, BG.w, 3, ox, oy + bh - 1, bw, H - oy - bh + 1); } // more grass below
         x.drawImage(bgImg, ox, oy, bw, bh);
       } else {
@@ -514,7 +527,7 @@ Object.entries({
       drawHud();
     }
     let raf = 0, last = performance.now(), alive = true;
-    function frame(now) { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G.phase !== 'intro' && G.phase !== 'over') step(dt); else G.t += dt; draw(); raf = requestAnimationFrame(frame); }
+    function frame(now) { if (!alive) return; if (now - last < (G.phase === 'intro' || G.phase === 'over' ? 95 : 15)) { raf = requestAnimationFrame(frame); return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G.phase !== 'intro' && G.phase !== 'over') step(dt); else G.t += dt; draw(); raf = requestAnimationFrame(frame); }
     raf = requestAnimationFrame(frame);
 
     /* ---------- start, finish and leaving ---------- */
@@ -660,7 +673,7 @@ Object.entries({
     function img(x, y) { const r = rowOf(y), l = geo.l0 + geo.ls * (r - geo.r0), rt = geo.x0r + geo.rs * (r - geo.r0), sx = (rt - l) / (2 * HW); return { c: l + (x + HW) * sx, r, sx }; }
     const cam = { x: 0, y: L / 2 }, camI = { x: 0, y: 0 };
     function resize() {
-      dpr = window.dgDpr ? window.dgDpr() : Math.min(2, window.devicePixelRatio || 1); groundCache = null;
+      dpr = window.dgDpr ? window.dgDpr() : Math.min(DG.PARK_GAP > 20 ? 1.5 : 2, window.devicePixelRatio || 1); groundCache = null;
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // about 23 metres across on a phone (the pitch is wider, so it scrolls sideways a little too), never showing past the picture
       Z = Math.max(Math.min(W / 23, H / 24) / img(0, L / 2).sx, W / geo.w, H / geo.h);
@@ -1250,7 +1263,7 @@ Object.entries({
     }
     let raf = 0, last = performance.now(), alive = true;
     // at most 60 frames a second (120Hz phones would otherwise draw twice as often), and only ~10 while a chat box is up
-    function frame(now) { if (!alive) return; if (now - last < (G.phase === 'intro' || G.phase === 'over' ? 95 : 15)) { raf = requestAnimationFrame(frame); return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G.phase !== 'intro' && G.phase !== 'over') step(dt); else G.t += dt; draw(dt); raf = requestAnimationFrame(frame); }
+    function frame(now) { if (!alive) return; if (now - last < (G.phase === 'intro' || G.phase === 'over' ? 95 : DG.PARK_GAP)) { raf = requestAnimationFrame(frame); return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G.phase !== 'intro' && G.phase !== 'over') step(dt); else G.t += dt; draw(dt); raf = requestAnimationFrame(frame); }
 
     /* ---------- start, finish and leaving ---------- */
     function begin() { G.score = [0, 0]; G.time = GAME_T; G.shots = [0, 0]; kickoff(0); }
@@ -1281,7 +1294,7 @@ Object.entries({
   DG.Soccer = { open, chat, MESSY, messyFace, drawMud, drawBallAt, pitchTemplate, ART };
 })(window.DG);
 
-/* My Pet Dumpling: Dumpling Climb with Alpine Al, by the climbing tower in Dumpling Park.
+/* My Pet Dumpling: Dumpling Climb with Alpine Arnold, by the climbing tower in Dumpling Park.
    Climb a tall rock wall, Frogger-style: an invisible grid COLS wide and ROWS tall, one hold at a time, past birds,
    falling rocks and crumbling holds. A top rope catches every fall. Three stars; reach the summit as fast as you can.
 
@@ -1585,8 +1598,8 @@ Object.entries({
   const img = (s) => { if (!s || !('art' in s)) return s; const a = s.art; return a && (a.getContext || (a.complete && a.naturalWidth)) ? a : s.fb; };
   const artReady = (s) => !s || !('art' in s) || !!(s.art && (s.art.getContext || (s.art.complete && s.art.naturalWidth)));
 
-  /* Alpine Al: a toasty soup dumpling in a green felt hat with a feather */
-  const AL = { name: 'Alpine Al', type: 'soup', look: { color: 'toast', eyes: 'round', cheeks: 'blush' } };
+  /* Alpine Arnold: a toasty soup dumpling in a green felt hat with a feather */
+  const AL = { name: 'Alpine Arnold', type: 'soup', look: { color: 'toast', eyes: 'round', cheeks: 'blush' } };
   function drawAlHat(c, x, y, size) { hatAt(c, x, y - size * 0.6, size / 2); }
   function hatAt(c, x, top, u) { // the felt hat, brim centred at (x, top)
     c.save(); c.translate(x, top);
@@ -1611,7 +1624,7 @@ Object.entries({
   const chat = (text, buttons) => DG.Pickleball.chat(text, buttons, { name: AL.name, face: alFace });
 
   /* Al's prize: his own hat, as an accessory your dumpling can wear (only from him, never in the shop) */
-  if (DG.ACCESSORIES && !DG.ACCESSORIES.alpine) DG.ACCESSORIES.alpine = { name: "Alpine Al's Hat", icon: '🏔️', price: 0, award: "Alpine Al's prize", tint: '#3f7a3a' };
+  if (DG.ACCESSORIES && !DG.ACCESSORIES.alpine) DG.ACCESSORIES.alpine = { name: "Alpine Arnold's Hat", icon: '🏔️', price: 0, award: "Alpine Arnold's prize", tint: '#3f7a3a' };
   DG.extraAcc = DG.extraAcc || {};
   DG.extraAcc.alpine = (ctx, u, g) => hatAt(ctx, 0, g.top * u + u * 0.1, u * 0.95);
   const hasHat = () => !!(DG.state && DG.state.inventory && DG.state.inventory.accessories && DG.state.inventory.accessories.includes('alpine'));
@@ -1622,7 +1635,7 @@ Object.entries({
     addStyle();
     const best = Object.values(DIFFS).map((d) => { const b = bestOf(d.id); return b ? `${d.name} ${b.time.toFixed(1)}s` : null; }).filter(Boolean);
     const text = again ? "“Which mountain now, ja?”"
-      : `“Guten Tag! I am Alpine Al. You vant to climb ze big wall, ja? I hold ze rope, you dodge ze birds, ze rocks and ze little ones on ze svings. Und not every hold vill take you up, so look for ze vay!”${best.length ? `<br><span style="font-size:.9em">Best: ${best.join(' · ')}</span>` : ''}`;
+      : `“Guten Tag! I am Alpine Arnold. You vant to climb ze big wall, ja? Ze rope is tied off at ze top, so you dodge ze birds, ze rocks and ze little ones on ze svings. Und not every hold vill take you up, so look for ze vay!”${best.length ? `<br><span style="font-size:.9em">Best: ${best.join(' · ')}</span>` : ''}`;
     const order = Object.keys(DIFFS), open = (id) => { const i = order.indexOf(id); return i === 0 || !!bestOf(id) || !!bestOf(order[i - 1]); };
     chat(text, Object.values(DIFFS).map((d, i) => ({ label: open(d.id) ? `${d.icon} ${d.name}` : `🔒 ${d.name}`, cls: open(d.id) ? 'primary' : 'dc-locked', on: () => {
       if (!open(d.id)) return chat(`“Ah ah ah! First you climb ze <b>${DIFFS[order[i - 1]].name}</b> vall to ze top, ja? Zen ze ${d.name} vall is yours.”`, [{ label: 'Ok!', on: () => invite(onPick, true) }]);
@@ -1688,7 +1701,7 @@ Object.entries({
       crumble(c, r) { sfx('block'); for (let i = 0; i < 14; i++) fx.push({ k: 'chip', x: c + rand(-0.3, 0.3), y: r + rand(-0.2, 0.2), vx: rand(-1.5, 1.5), vy: rand(0, 2), t: 0, L: rand(0.6, 1.1), s: rand(0.05, 0.12) }); },
       warn(c) { sfx('steam'); },
       drop() { sfx('whoosh'); },
-      fly(f) { sfx('good'); popText('+1 🦋', '#ffd6ec'); for (let i = 0; i < 10; i++) fx.push({ k: 'spark', x: f.c + rand(-0.2, 0.2), y: f.r + rand(-0.2, 0.2), vx: rand(-2, 2), vy: rand(-1, 2.5), t: 0, L: 0.7, s: 0.07 }); },
+      fly(f) { sfx('good'); popText('🦋 +1', '#ffd6ec'); for (let i = 0; i < 10; i++) fx.push({ k: 'spark', x: f.c + rand(-0.2, 0.2), y: f.r + rand(-0.2, 0.2), vx: rand(-2, 2), vy: rand(-1, 2.5), t: 0, L: 0.7, s: 0.07 }); },
       end(won) { setTimeout(() => finish(won), won ? 2600 : 900); if (won) { sfx('fanfare'); celebrate = 0; } },
     };
     function newGame() {
@@ -1702,7 +1715,7 @@ Object.entries({
     let W = 0, H = 0, dpr = 1, cw = 50, ch = 80, wallX = 0, wallW = 0, ds = 50, SPR = null, bgCv = null;
     const chunkCache = new Map(); let buildChunks = true;
     function resize() {
-      dpr = window.dgDpr ? window.dgDpr() : Math.min(2, window.devicePixelRatio || 1);
+      dpr = window.dgDpr ? window.dgDpr() : Math.min(DG.PARK_GAP > 20 ? 1.5 : 2, window.devicePixelRatio || 1);
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ch = clamp(H / 10.5, 56, 130);                     // about 10 rows on screen
       cw = Math.min((W - 44) / COLS, ch * 1.15);          // leave room for the progress bar
@@ -1717,9 +1730,32 @@ Object.entries({
     const Y = (r) => anchorY() - (r - cam) * ch;            // a row's middle on screen
 
     /* ---------- the backdrop: sky, mountains, lake and hills, rising into view as you climb ---------- */
+    /* the backdrop's clouds, cut out of the painting: they drift slowly across the sky, behind the mountains */
+    const CLOUDS = [['A', 80, 96, 6], ['C', 724, 18, 4.5], ['s1', 552, 54, 7.5], ['s3', 0, 146, 9], ['s5', 84, 100, 8]].map(([k, x, y, v]) => ({ k, x, y, v, im: null }));
+    const SKYLINE = [[0, 215], [60, 230], [170, 240], [255, 240], [275, 225], [300, 207], [315, 205], [345, 230], [360, 225], [400, 205], [440, 165], [470, 120], [500, 95], [515, 85], [530, 95], [560, 120], [590, 150], [605, 168], [625, 165], [640, 180], [665, 185], [690, 155], [715, 132], [740, 150], [760, 170], [790, 185], [810, 170], [840, 150], [865, 125], [885, 115], [900, 110]]; // the mountain tops, traced from the painting
+    function drawClouds(g, px, py, k) {
+      const t = performance.now() / 1000;
+      g.save(); g.beginPath(); g.moveTo(px - 10, py - 4000); SKYLINE.forEach(([x, y]) => g.lineTo(px + x * k, py + y * k)); g.lineTo(px + 910 * k, py - 4000); g.closePath(); g.clip();
+      for (const c of CLOUDS) {
+        if (!c.im) { const src = asset('cloud_' + c.k); if (!src) continue; c.im = Object.assign(new Image(), { src }); }
+        if (!c.im.complete || !c.im.naturalWidth) continue;
+        const w = c.im.naturalWidth, span = 900 + w + 60, x = ((c.x + c.v * t + w) % span + span) % span - w;
+        g.drawImage(c.im, px + x * k, py + c.y * k, w * k, c.im.naturalHeight * k);
+      }
+      g.restore();
+    }
+    let picImg; const backdropPic = () => { if (picImg === undefined) { const src = asset('backdrop'); picImg = src ? Object.assign(new Image(), { src }) : null; } return picImg; };
     function makeBackdrop() {
       const BH = Math.round(H * 1.7), c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(BH * dpr);
       const g = c.getContext('2d'); g.scale(dpr, dpr); const hz = BH * 0.56, R = rng(77);
+      const pic = backdropPic();
+      if (pic && pic.complete && pic.naturalWidth) { // the painted valley: its far shore sits on the horizon, extra sky above and meadow below
+        const iw = pic.naturalWidth, ih = pic.naturalHeight, k = Math.max(W / iw, (BH * 0.72) / ih), dw = iw * k, dh = ih * k, top = hz - ih * 0.4 * k;
+        g.fillStyle = '#6aadf5'; g.fillRect(0, 0, W, top + 1); // its own sky blue above
+        g.drawImage(pic, (W - dw) / 2, top, dw, dh);
+        if (top + dh < BH) g.drawImage(pic, 0, ih - 2, iw, 2, (W - dw) / 2, top + dh - 1, dw, BH - top - dh + 1);
+        return { c, BH, hz, ok: true, px: (W - dw) / 2, py: top, pk: dw / 900 }; // where the picture sits (it is 900 px wide), for the drifting clouds
+      }
       const sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, '#6fb9ee'); sky.addColorStop(0.7, '#a9dcf5'); sky.addColorStop(1, '#e4f4f6'); g.fillStyle = sky; g.fillRect(0, 0, W, hz + 2);
       g.fillStyle = 'rgba(255,244,200,0.9)'; g.beginPath(); g.arc(W * 0.78, hz * 0.3, Math.min(W, H) * 0.07, 0, TAU); g.fill();
       g.fillStyle = 'rgba(255,244,200,0.25)'; g.beginPath(); g.arc(W * 0.78, hz * 0.3, Math.min(W, H) * 0.13, 0, TAU); g.fill();
@@ -1737,6 +1773,7 @@ Object.entries({
 
     /* ---------- the wall, drawn in chunks of five rows and kept (rock, moss, flowers, ledges, trees and ordinary holds) ---------- */
     const CH_ROWS = 5;
+    let faceImg; const wallFace = () => { if (faceImg === undefined) { const src = asset('wall'); faceImg = src ? Object.assign(new Image(), { src }) : null; } return faceImg; };
     function chunk(k) {
       if (chunkCache.has(k)) { const v = chunkCache.get(k); chunkCache.delete(k); chunkCache.set(k, v); return v; }
       const r0 = k * CH_ROWS, top = r0 + CH_ROWS - 0.5, hpx = CH_ROWS * ch, c = document.createElement('canvas');
@@ -1749,7 +1786,14 @@ Object.entries({
       const base = g.createLinearGradient(wallX, 0, wallX + wallW, 0); base.addColorStop(0, '#a88a68'); base.addColorStop(0.5, '#c4a681'); base.addColorStop(1, '#a08262');
       const REF = DG.Climb.ref || {};
       g.save(); if (REF.greenOnly) g.globalAlpha = 0; g.fillStyle = base; g.fill(); g.clip();
-      for (let r = r0 - 1; r <= r0 + CH_ROWS; r++) { // rock plates, cracks, strata, moss
+      const face = wallFace(); let faceDrawn = false;
+      if (face && face.complete && face.naturalWidth) { // the painted rock face, repeating seamlessly up the wall
+        const k = (wallW + 60) / face.naturalWidth, tileH = face.naturalHeight * k, x0 = wallX - 30;
+        let y = ((top * ch) % tileH) - tileH; while (y > 0) y -= tileH;
+        for (; y < hpx; y += tileH) g.drawImage(face, x0, y, wallW + 60, tileH);
+        faceDrawn = true;
+      }
+      if (!faceDrawn) for (let r = r0 - 1; r <= r0 + CH_ROWS; r++) { // (stand-in while the picture loads) rock plates, cracks, strata, moss
         const R = rng(r * 9173 + 11), y = yOf(r);
         for (let i = 0; i < 9; i++) {
           const px = wallX - 10 + R() * (wallW + 20), py = y + (R() - 0.5) * ch, w = cw * (0.8 + R() * 1.6), h = ch * (0.4 + R() * 0.6);
@@ -1770,31 +1814,13 @@ Object.entries({
       g.fillStyle = sh; if (!REF.rockOnly) g.fillRect(0, 0, W, hpx); g.restore(); g.globalAlpha = REF.greenOnly ? 0 : 1;
       g.strokeStyle = 'rgba(70,45,25,0.6)'; g.lineWidth = 2; g.beginPath(); for (let r = r0 - 1; r <= r0 + CH_ROWS + 1; r += 0.5) g.lineTo(edge(Math.floor(r * 2), -1), yOf(r)); g.stroke();
       g.beginPath(); for (let r = r0 - 1; r <= r0 + CH_ROWS + 1; r += 0.5) g.lineTo(edge(Math.floor(r * 2), 1), yOf(r)); g.stroke();
-      // greenery beside the wall: trees at the bottom, bushes and hanging vines higher up
-      g.globalAlpha = REF.rockOnly ? 0 : 1;
-      for (let r = r0 - 1; r <= r0 + CH_ROWS; r++) {
-        const R = rng(r * 4561 + 3), y = yOf(r);
-        for (const side of [-1, 1]) {
-          const ex = side < 0 ? wallX - 8 : wallX + wallW + 8;
-          if (r <= 6) { // tall trees by the foot of the wall
-            if (r % 3 === 0) { const tx = ex + side * (20 + R() * 30), s = ch * (1 + R() * 0.4);
-              g.fillStyle = '#7a5230'; g.fillRect(tx - s * 0.08, y - s * 0.2, s * 0.16, s * 1.2);
-              for (let j = 0; j < 6; j++) { g.fillStyle = j % 2 ? '#4f9a3e' : '#3f8a34'; g.beginPath(); g.arc(tx + (R() - 0.5) * s, y - s * 0.4 + (R() - 0.5) * s * 0.8, s * (0.35 + R() * 0.2), 0, TAU); g.fill(); } }
-          } else if (R() < 0.5) { // a bush clinging to the edge
-            const bx = ex + side * R() * 10, s = cw * (0.35 + R() * 0.35);
-            for (let j = 0; j < 5; j++) { g.fillStyle = j % 2 ? '#5aa547' : '#468f39'; g.beginPath(); g.arc(bx + side * R() * s * 0.6, y + (R() - 0.5) * s, s * (0.35 + R() * 0.25), 0, TAU); g.fill(); }
-            if (R() < 0.4) { g.fillStyle = pick(['#ffd1e3', '#fff', '#ffe680']); g.beginPath(); g.arc(bx + side * s * 0.3, y - s * 0.2, 2.6, 0, TAU); g.fill(); }
-          }
-          if (R() < 0.35) { g.strokeStyle = '#4f8f3a'; g.lineWidth = 2; g.beginPath(); const vx = ex - side * (6 + R() * 18); g.moveTo(vx, y - ch * 0.5); g.bezierCurveTo(vx + 8, y - ch * 0.2, vx - 8, y, vx + side * 3, y + ch * 0.35); g.stroke(); // a vine
-            for (let j = 0; j < 4; j++) { g.fillStyle = '#6cb64c'; g.beginPath(); g.ellipse(vx + (j % 2 ? 5 : -5), y - ch * 0.4 + j * ch * 0.2, 4, 2.4, j % 2 ? 0.6 : -0.6, 0, TAU); g.fill(); } }
-        }
-      }
       // ledges and holds
       g.globalAlpha = 1; if (REF.rockOnly || REF.greenOnly) { chunkCache.set(k, c); return c; }
       for (let r = r0 - 1; r <= r0 + CH_ROWS; r++) {
         if (r < 0 || r >= ROWS) continue; const row = S.course.rows[r], y = yOf(r);
         if (row.ledge) drawLedge(g, y, r); else for (let c = 0; c < COLS; c++) if (row.holds[c] && !row.crumbly[c]) drawHold(g, c, y, row.look[c]);
       }
+      if (!faceDrawn && wallFace()) return c; // the rock picture is still loading: draw this chunk again next frame
       if (!SPR.hold.every(artReady)) return c; // (drawn with stand-ins while the art loads: draw it again next frame)
       chunkCache.set(k, c); if (chunkCache.size > 5) chunkCache.delete(chunkCache.keys().next().value);
       return c;
@@ -1804,8 +1830,6 @@ Object.entries({
       g.fillStyle = 'rgba(40,25,10,0.28)'; g.beginPath(); g.ellipse((x0 + x1) / 2, ty + th + 4, (x1 - x0) * 0.5, th * 0.5, 0, 0, TAU); g.fill();
       g.fillStyle = '#9b7b58'; g.beginPath(); g.moveTo(x0, ty); for (let i = 0; i <= 10; i++) g.lineTo(lerp(x0, x1, i / 10), ty + th + (R() - 0.3) * 4); g.lineTo(x1, ty); g.closePath(); g.fill();
       g.fillStyle = '#c3a37c'; g.fillRect(x0, ty - 3, x1 - x0, 6);
-      for (let i = 0; i < 30; i++) { const gx = lerp(x0, x1, R()); g.fillStyle = i % 3 ? '#5fae45' : '#4a963a'; g.beginPath(); g.moveTo(gx - 4, ty); g.lineTo(gx, ty - 6 - R() * 7); g.lineTo(gx + 4, ty); g.fill(); }
-      for (let i = 0; i < 5; i++) { const fx0 = lerp(x0 + 10, x1 - 10, R()); g.fillStyle = pick(['#fff', '#ffd1e3', '#ffe680', '#c9b6ff']); g.beginPath(); g.arc(fx0, ty - 6, 2.6, 0, TAU); g.fill(); }
     }
     function holdPos(c, y, lk) { return { x: X(c) + lk.dx * cw, y: y + lk.dy * ch * 0.6 }; }
     function drawHold(g, c, y, lk, spr, shakeX) {
@@ -1829,7 +1853,7 @@ Object.entries({
       return { x, y: y + s * 0.4, s, rot, hop, reach, mood, back, swing, t };
     }
     function drawRope(cp) {
-      const ax = wallX + wallW / 2, ay = Y(SUMMIT + 1.6), hx = cp.x, hy = cp.y - cp.s * 0.32 - cp.hop;
+      const ax = wallX + wallW / 2, ay = Y(SUMMIT + 0.75), hx = cp.x, hy = cp.y - cp.s * 0.32 - cp.hop;
       const taut = S.p.state === 'dangle' || S.p.state === 'fall' ? 1 : S.p.state === 'regrip' ? 0.5 : 0;
       const slack = (1 - taut) * (cw * 0.35 + Math.sin(S.t * 1.3) * cw * 0.05) + rope.x;
       g2.strokeStyle = '#1f4fa8'; g2.lineWidth = Math.max(2, cp.s * 0.055); g2.lineCap = 'round';
@@ -1845,13 +1869,10 @@ Object.entries({
       if (cp.back && P.state !== 'fall' && P.state !== 'dangle') { const a = Math.sin(S.t * 1.5) * 0.15; hand(-1, (cp.reach * (P.lastDx < 0 ? 1 : 0.3)) + a); hand(1, (cp.reach * (P.lastDx > 0 ? 1 : 0.3)) - a); }
       g2.save(); g2.translate(cp.x, cp.y - cp.hop); g2.rotate(cp.rot); g2.translate(-cp.x, -(cp.y - cp.hop));
       DG.draw.dumpling(g2, Object.assign({ type: pet.type }, pet, { x: cp.x, y: cp.y - cp.hop, size: cp.s, t: S.t, back: cp.back, shadow: false, mood: cp.mood, blink: (S.t % 3.3) < 0.12, stage: DG.stageIndex ? DG.stageIndex() : 1 }));
-      // the harness: a waist belt with a belay loop, and leg loops
+      // the harness: a waist belt with a belay loop
       const u = cp.s / 2, by = cp.y - cp.hop - cp.s * 0.3;
       g2.strokeStyle = '#2f6fd6'; g2.lineWidth = Math.max(2, u * 0.12); g2.lineCap = 'round';
       g2.beginPath(); g2.ellipse(cp.x, by, u * 0.92, u * 0.2, 0, 0.05 * Math.PI, 0.95 * Math.PI); g2.stroke();
-      g2.strokeStyle = '#1c4594'; g2.lineWidth = Math.max(1.5, u * 0.09);
-      g2.beginPath(); g2.ellipse(cp.x - u * 0.38, cp.y - cp.hop - u * 0.12, u * 0.3, u * 0.12, 0.2, 0.1 * Math.PI, 1.05 * Math.PI); g2.stroke();
-      g2.beginPath(); g2.ellipse(cp.x + u * 0.38, cp.y - cp.hop - u * 0.12, u * 0.3, u * 0.12, -0.2, -0.05 * Math.PI, 0.9 * Math.PI); g2.stroke();
       g2.fillStyle = '#c9ced6'; g2.strokeStyle = '#6b7280'; g2.lineWidth = Math.max(1, u * 0.04); g2.beginPath(); g2.ellipse(cp.x, by + u * 0.15, u * 0.1, u * 0.14, 0, 0, TAU); g2.fill(); g2.stroke(); // carabiner
       g2.restore(); g2.globalAlpha = 1;
     }
@@ -1867,9 +1888,10 @@ Object.entries({
       const sx = shake > 0 ? Math.sin(S.t * 80) * shake * 10 : 0; shake = Math.max(0, shake - dt);
       g.save(); g.translate(sx, 0);
       // backdrop
-      if (!bgCv) bgCv = makeBackdrop();
+      if (!bgCv || (!bgCv.ok && backdropPic() && backdropPic().complete)) bgCv = makeBackdrop(); // (drawn again once the picture has loaded)
       const prog = clamp((cam - 1.4) / (SUMMIT + 1.2), 0, 1), hzScreen = lerp(H * 0.12, H * 0.6, prog);
-      g.drawImage(bgCv.c, 0, hzScreen - bgCv.hz, W, bgCv.BH); if (hzScreen - bgCv.hz > 0) { g.fillStyle = '#6fb9ee'; g.fillRect(0, 0, W, hzScreen - bgCv.hz + 1); }
+      g.drawImage(bgCv.c, 0, hzScreen - bgCv.hz, W, bgCv.BH); if (hzScreen - bgCv.hz > 0) { g.fillStyle = bgCv.ok ? '#6aadf5' : '#6fb9ee'; g.fillRect(0, 0, W, hzScreen - bgCv.hz + 1); }
+      if (bgCv.ok) drawClouds(g, bgCv.px, hzScreen - bgCv.hz + bgCv.py, bgCv.pk);
       // the summit: a grassy top and a flag
       const topY = Y(SUMMIT) + ch * 0.28;
       // wall chunks on screen
@@ -1878,7 +1900,7 @@ Object.entries({
         const cc = chunk(k), yTop = Y(k * CH_ROWS + CH_ROWS - 0.5); g.drawImage(cc, 0, yTop, W, CH_ROWS * ch);
       }
       if (Y(0) < H + ch) { g.fillStyle = '#5aa547'; g.fillRect(0, Y(0) + ch * 0.45, W, H); } // the ground under the wall
-      if (topY > -ch * 2 && topY < H + ch) drawSummit(g, topY);
+      if (topY > -ch * 3 && topY < H + ch * 2) drawSummit(g, topY);
       g2 = g;
       // crumbly holds (alive: they shake under you and shed grit)
       const r0 = Math.max(0, Math.floor(rBot)), r1 = Math.min(ROWS - 1, Math.ceil(rTop));
@@ -1901,7 +1923,7 @@ Object.entries({
         g.globalAlpha = 0.25; g.fillStyle = '#000'; g.beginPath(); g.ellipse(x + 4, y + s * 0.5, s * 0.25, s * 0.07, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
         g.drawImage(im, x - s / 2, y - s * 0.43, s, s * 0.86);
       });
-      // Al, belaying at the bottom
+      // Arnold, cheering you on from the bottom
       if (Y(0) < H + ch * 2) drawAlBelay(g);
       // rope, then you
       const cp = climberPos(); if (S.p.state !== 'win') drawRope(cp); drawClimber(cp);
@@ -1950,30 +1972,43 @@ Object.entries({
       const px = wallX + (ln.cx + 0.5) * cw, py = Y(r + 2.7), x = wallX + (sx + 0.5) * cw, lift = (1 - Math.sqrt(Math.max(0, 1 - ((sx - ln.cx) / (ln.A + 1.8)) ** 2))) * ch * 0.6, y = Y(r) + ch * 0.12 - lift;
       g.fillStyle = '#7a5230'; g.beginPath(); g.ellipse(px, py, cw * 0.22, ch * 0.08, 0, 0, TAU); g.fill(); g.fillStyle = '#9aa3ad'; g.beginPath(); g.arc(px, py, 4, 0, TAU); g.fill(); // the bolt it hangs from
       const s = ds * 0.78, seatY = y - s * 0.05;
-      g.strokeStyle = '#c9a26a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(px, py); g.lineTo(x - s * 0.38, seatY); g.moveTo(px, py); g.lineTo(x + s * 0.38, seatY); g.stroke();
+      const hy = seatY - s * 0.14; // where the rope clips onto its harness
+      g.strokeStyle = '#1f4fa8'; g.lineWidth = Math.max(2, s * 0.055); g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(x, hy); g.stroke(); // the same rope as yours
+      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = Math.max(1, s * 0.02); g.setLineDash([4, 5]); g.stroke(); g.setLineDash([]);
       g.fillStyle = 'rgba(40,25,10,0.22)'; g.beginPath(); g.ellipse(x + 8, y + 6, s * 0.4, s * 0.12, 0, 0, TAU); g.fill();
       DG.draw.dumpling(g, { type: k[0], look: { color: k[1], eyes: 'sparkle', cheeks: 'blush' }, x, y: seatY, size: s, t: S.t, stage: 0, mood: 'joy', flip: v < 0, rot: -v * 0.25, shadow: false, blink: (S.t % 2.9) < 0.1 });
-      g.fillStyle = '#b07a3e'; g.strokeStyle = '#6e4a22'; g.lineWidth = 1.5; g.beginPath(); g.rect(x - s * 0.45, seatY - 2, s * 0.9, 5); g.fill(); g.stroke(); // the seat
+      // its harness: a waist belt and a clip, tilting with the swing
+      const u = s / 2; g.save(); g.translate(x, seatY); g.rotate(-v * 0.25); g.translate(-x, -seatY);
+      g.strokeStyle = '#2f6fd6'; g.lineWidth = Math.max(2, u * 0.12); g.beginPath(); g.ellipse(x, seatY - s * 0.12, u * 0.92, u * 0.2, 0, 0.05 * Math.PI, 0.95 * Math.PI); g.stroke();
+      g.fillStyle = '#c9ced6'; g.strokeStyle = '#6b7280'; g.lineWidth = Math.max(1, u * 0.04); g.beginPath(); g.ellipse(x, seatY - s * 0.12 + u * 0.15, u * 0.1, u * 0.14, 0, 0, TAU); g.fill(); g.stroke();
+      g.restore();
       if (Math.abs(v) > 0.92 && Math.floor(S.t * 2 + ln.ph) % 3 === 0) { g.font = `700 ${Math.round(s * 0.32)}px Fredoka, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(60,35,15,0.6)'; g.lineWidth = 3; g.strokeText('Wheee!', x, seatY - s * 1.05); g.fillText('Wheee!', x, seatY - s * 1.05); }
     }
-    function drawSummit(g, topY) { // the grassy top of the wall, and a flag planted by the finish
-      const x0 = wallX - 16, x1 = wallX + wallW + 16, cx = (x0 + x1) / 2;
-      g.fillStyle = '#4f9a3e'; g.beginPath(); g.moveTo(x0 - 8, topY - 2); g.quadraticCurveTo(cx, topY - ch * 0.5, x1 + 8, topY - 2); g.lineTo(x1 + 8, topY + 4); g.lineTo(x0 - 8, topY + 4); g.fill();
-      g.fillStyle = '#62b552'; g.beginPath(); g.moveTo(x0 - 8, topY - 2); g.quadraticCurveTo(cx, topY - ch * 0.42, x1 + 8, topY - 2); g.quadraticCurveTo(cx, topY - ch * 0.2, x0 - 8, topY - 2); g.fill();
-      const R = rng(4242); for (let i = 0; i < 14; i++) { const fx0 = lerp(x0 + 10, x1 - 10, R()), k = (fx0 - cx) / (x1 - cx), fy0 = topY - ch * 0.42 * (1 - k * k) + 2; g.fillStyle = pick(['#fff', '#ffd1e3', '#ffe680', '#c9b6ff']); g.beginPath(); g.arc(fx0, fy0, 2.6, 0, TAU); g.fill(); }
-      const P = S.p, side = P.c >= COLS - 2 ? -1 : 1, fx = X(P.state === 'win' ? P.c : 4) + side * cw * 0.95, fy = topY - ch * 0.08;
-      const up = P.state === 'win' ? clamp(celebrate / 0.8, 0.25, 1) : 0.25, pole = ch * 1.5, wv = Math.sin(S.t * 5) * 4, fh = ch * 0.4;
-      g.strokeStyle = '#7a5230'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - pole); g.stroke();
-      g.fillStyle = '#f5c534'; g.beginPath(); g.arc(fx, fy - pole, 4, 0, TAU); g.fill();
-      const ft = fy - pole * (0.35 + 0.6 * up) + 4; // the flag runs up the pole when you win
-      g.fillStyle = '#e8463c'; g.beginPath(); g.moveTo(fx, ft); g.quadraticCurveTo(fx + ch * 0.4, ft + wv, fx + ch * 0.75, ft + fh * 0.45); g.quadraticCurveTo(fx + ch * 0.4, ft + fh * 0.55 - wv, fx, ft + fh); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(fx + ch * 0.26, ft + fh * 0.48, fh * 0.16, 0, TAU); g.fill();
-      if (P.state !== 'win') { g.fillStyle = '#6b7280'; g.beginPath(); g.arc(cx, Y(SUMMIT + 1.6), 5, 0, TAU); g.fill(); } // the rope's anchor
+    let topImg, poleImg, clothImg; const climbPic = (k) => { const src = asset(k); return src ? Object.assign(new Image(), { src }) : null; };
+    function drawSummit(g, topY) { // the painted clifftop crowning the wall, and the flag in the middle of it
+      if (topImg === undefined) { topImg = climbPic('top'); poleImg = climbPic('flag_pole'); clothImg = climbPic('flag_cloth'); }
+      const P = S.p, rim = Y(SUMMIT + 0.5); // the wall's top edge
+      const ok = (im) => im && im.complete && im.naturalWidth;
+      if (ok(topImg)) { const w = wallW + 60, h = w * topImg.naturalHeight / topImg.naturalWidth; g.drawImage(topImg, wallX - 30, rim - h * 0.34, w, h); }
+      if (ok(poleImg) && ok(clothImg)) {
+        const k = (ch * 1.75) / 530, pw = poleImg.naturalWidth * k, ph = poleImg.naturalHeight * k; // pole and cloth share one scale (they're cut from one picture)
+        const cx = wallX + wallW / 2, base = rim + ch * 0.04, poleX = cx - 62 * k; // the pole's middle sits at cx (62 px into its picture); its stone base stands on the clifftop
+        g.drawImage(poleImg, poleX, base - ph, pw, ph);
+        const up = P.state === 'win' ? clamp(celebrate / 1.2, 0, 1) : 0, e = 1 - (1 - up) * (1 - up); // the flag runs up the pole when you win
+        const cwid = clothImg.naturalWidth * k, chei = clothImg.naturalHeight * k, lowY = base - ph * 0.5, highY = base - ph + 90 * k;
+        const ty = lerp(lowY, highY, e), lx = cx - 22 * k; // its clamps wrap the pole
+        const SL = 24, sw = clothImg.naturalWidth / SL; // a gentle ripple: strips that wave more the further they are from the pole
+        for (let i = 0; i < SL; i++) {
+          const f = i / SL, dy = Math.sin(S.t * 5 - f * 6) * f * chei * 0.09, sq = 1 - Math.cos(S.t * 5 - f * 6) * f * 0.03;
+          g.drawImage(clothImg, i * sw, 0, sw + 0.6, clothImg.naturalHeight, lx + i * sw * k * sq, ty + dy, sw * k * sq + 0.6, chei);
+        }
+      }
+      if (P.state !== 'win') { g.fillStyle = '#6b7280'; g.beginPath(); g.arc(wallX + wallW / 2, Y(SUMMIT + 0.75), 5, 0, TAU); g.fill(); } // the rope's anchor
     }
+
+
     function drawAlBelay(g) {
       const x = X(0) + cw * 0.15, y = Y(0) + ch * 0.36, s = ds * 1.05, t = S.t;
-      const ax = wallX + wallW / 2, ay = Y(SUMMIT + 1.6);
-      g.strokeStyle = '#1f4fa8'; g.lineWidth = Math.max(2, s * 0.05); if (S.p.state !== 'win') { g.beginPath(); g.moveTo(x + s * 0.3, y - s * 0.45); g.lineTo(ax, ay); g.stroke(); } // the other end of your rope
       const cheer = S.p.state === 'win' || (S.p.state === 'climb' && S.p.mt < 1 && S.p.r < 4);
       DG.draw.dumpling(g, { type: AL.type, look: AL.look, x, y, size: s, t, stage: 1, mood: S.p.state === 'dangle' ? 'sad' : cheer ? 'joy' : 'happy', hop: cheer ? Math.abs(Math.sin(t * 6)) * 3 : 0, blink: (t % 3.6) < 0.12, flip: false });
       drawAlHat(g, x, y, s);
@@ -2026,6 +2061,7 @@ Object.entries({
     let raf = 0, last = performance.now(), alive = true;
     function frame(now) {
       if (!alive || paused) return;
+      if (now - last < 15) { raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       S.step(dt); rope.x += (rope.kick * cw * 0.5 - rope.x) * Math.min(1, dt * 8); rope.kick *= Math.exp(-dt * 5);
       draw(dt); hud();
@@ -2044,7 +2080,7 @@ Object.entries({
         const nb = !best || t < best.time;
         if (nb) { let b = DG.state.climbBest; if (!b || b.time) b = DG.state.climbBest = b && b.time ? { medium: b } : {}; b[diff] = { time: Math.round(t * 10) / 10, stars: S.stars, flies: S.flies }; lines.push('🏆 New best time!'); }
         else lines.push(`Best: ${best.time.toFixed(1)}s`);
-        if (diff === 'alpine' && all && !hasHat()) { DG.state.inventory.accessories.push('alpine'); prize = "<br><b>🎩 You won Alpine Al's Hat!</b> Wear it from the Closet."; }
+        if (diff === 'alpine' && all && !hasHat()) { DG.state.inventory.accessories.push('alpine'); prize = "<br><b>🎩 You won Alpine Arnold's Hat!</b> Wear it from the Closet."; }
         if (DG.addNeeds) DG.addNeeds({ happiness: 8 });
       } else {
         coins = Math.round((2 + S.flies) * D.pay); lines = [`You made it ${Math.round((S.p.r / SUMMIT) * 100)}% of ze vay up`, `🦋 ${S.flies} of ${S.course.flies.length} butterflies`];
@@ -2110,7 +2146,7 @@ Object.entries({
   const WALL = { x: 1600, bottom: 334, top: 196, box: [1468, 78, 1732, 332] };
   const COURT = [[320, 333], [513, 312], [685, 372], [473, 408]];
   const PICKLES_AT = { x: 590, y: 398 }; // Pickles waits by the court with a paddle
-  const AL_AT = { x: 1652, y: 340 }; // Alpine Al waits by the climbing tower with a coil of rope
+  const AL_AT = { x: 1652, y: 340 }; // Alpine Arnold waits by the climbing tower with a coil of rope
   const MESSY_AT = { x: 1540, y: 438 }; // Messy hangs about on the football pitch with a ball
   const GAZEBO = [168, 196, 357, 340];
   const FALL = [196, 386, 300, 462];
@@ -2137,8 +2173,11 @@ Object.entries({
     };
     im.src = ASSET('park_walk.png');
   }
+  // the grass just above the bridge sits under the bridge rail's cut-out, so anyone standing there vanishes: keep off it
+  const NOWALK = [OCC.find((o) => o.base === 530).poly];
   function free(x, y) {
     if (!walk) return false;
+    if (NOWALK.some((poly) => inPoly(x, y, poly))) return false;
     const ix = Math.round(x * walk.kx), iy = Math.round(y * walk.ky);
     if (ix < 0 || iy < 0 || ix >= walk.W || iy >= walk.H) return false;
     return !!walk.w[iy * walk.W + ix];
@@ -2211,7 +2250,7 @@ Object.entries({
     wrap.className = 'yd-wrap tn-wrap pk-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="The park. Tap to walk; tap the swings, slide, zipline, climbing wall, benches or ball to play."></canvas>
       <div class="yd-top"><span class="yd-coins">🪙 <b>${DG.state.coins}</b></span></div>
-      <div class="yd-dock"><button class="yd-ic" data-a="pickle" aria-label="Play pickleball with Pickles"><img src="${ASSET('ic_pickle.webp')}" alt=""><em class="yd-lbl">Pickleball</em></button><button class="yd-ic" data-a="climb" aria-label="Climb with Alpine Al"><img src="${ASSET('ic_climb.webp')}" alt=""><em class="yd-lbl">Climb</em></button><button class="yd-ic" data-a="footy" aria-label="Play soccer with Messy"><img src="${ASSET('ic_footy.webp')}" alt=""><em class="yd-lbl">Soccer</em></button><button class="yd-ic" data-a="home" aria-label="Go home"><img src="data:image/webp;base64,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" alt=""><em class="yd-lbl">Home</em></button></div>`;
+      <div class="yd-dock"><button class="yd-ic" data-a="pickle" aria-label="Play pickleball with Pickles"><img src="${ASSET('ic_pickle.webp')}" alt=""><em class="yd-lbl">Pickleball</em></button><button class="yd-ic" data-a="climb" aria-label="Climb with Alpine Arnold"><img src="${ASSET('ic_climb.webp')}" alt=""><em class="yd-lbl">Climb</em></button><button class="yd-ic" data-a="footy" aria-label="Play soccer with Messy"><img src="${ASSET('ic_footy.webp')}" alt=""><em class="yd-lbl">Soccer</em></button><button class="yd-ic" data-a="home" aria-label="Go home"><img src="data:image/webp;base64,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" alt=""><em class="yd-lbl">Home</em></button></div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
     if (DG.audio && DG.audio.setTrack) DG.audio.setTrack('walk');
@@ -2219,7 +2258,7 @@ Object.entries({
 
     let W = 0, H = 0, S = 1;
     function resize() {
-      const dpr = window.dgDpr ? window.dgDpr() : (window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1); // at most 2× (a 3× iPhone would paint over twice the pixels for no visible gain)
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.max(W / AW, H / VIEW_H); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -2603,7 +2642,7 @@ Object.entries({
       });
     }
 
-    /* ---------- Alpine Al and Dumpling Climb ---------- */
+    /* ---------- Alpine Arnold and Dumpling Climb ---------- */
     const CL = DG.Climb, al = { x: AL_AT.x, y: AL_AT.y, flip: true, say: '', sayT: 0, ph: rand(0, 6), nextT: 7, size: PET_SIZE * 1.0 };
     const hitAl = (q) => Math.abs(q.x - al.x) < al.size * 0.75 && q.y < al.y + 6 && q.y > al.y - al.size * 1.9;
     function drawAl() {
@@ -2655,8 +2694,9 @@ Object.entries({
     let lastDraw = 0, camMove = 0, camPX = 0;
     function frame(now) {
       if (!open_) return;
-      if (paused) { raf = requestAnimationFrame(frame); return; }
-      if (LOWFX && now - lastDraw < 30 && !drag && !glide && camMove < 25) { raf = requestAnimationFrame(frame); return; }
+      if (paused) { raf = 0; setTimeout(() => { if (open_) raf = requestAnimationFrame(frame); }, 250); return; } // a game covers the park: just check back now and then
+      const still = !drag && !glide && !pet.walking && !pet.act && camMove < 2; // nothing of yours moving: the scenery can tick over slower
+      if (LOWFX && now - lastDraw < (still ? 45 : 30) && !drag) { raf = requestAnimationFrame(frame); return; }
       lastDraw = now;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (pet.walking) {
@@ -2684,18 +2724,20 @@ Object.entries({
 
       ctx.fillStyle = '#7cc04f'; ctx.fillRect(0, 0, W, H);
       const v = view();
-      ctx.save(); ctx.scale(S, S); ctx.translate(-v.x, -v.y); ctx.imageSmoothingQuality = 'high';
+      ctx.save(); ctx.scale(S, S); ctx.translate(-v.x, -v.y); ctx.imageSmoothingQuality = 'medium';
       if (bgOk()) {
-        ctx.drawImage(bg, 0, 0, AW, AH);
-        drawStream(dt); drawFall(dt);
+        { const kx = bg.naturalWidth / AW, ky = bg.naturalHeight / AH, vx0 = Math.max(0, Math.floor(v.x)), vy0 = Math.max(0, Math.floor(v.y)), vw = Math.min(AW - vx0, Math.ceil(W / S) + 2), vh = Math.min(AH - vy0, Math.ceil(H / S) + 2);
+          ctx.drawImage(bg, vx0 * kx, vy0 * ky, vw * kx, vh * ky, vx0, vy0, vw, vh); } // only the part on screen
+        const vR = v.x + W / S, vB = v.y + H / S, seen = (x, y, m) => x > v.x - m && x < vR + m && y > v.y - m && y < vB + m + 60; // only draw what's on screen (or nearly)
+        drawStream(dt); if (seen(230, 420, 80)) drawFall(dt);
         // everyone, nearest the bottom drawn last; the painted things you can walk behind stand among them
         const list = [];
-        if (!pet.act) list.push({ y: pet.sit ? pet.sit.box[3] + 1 : pet.y, draw: drawPet });
-        for (const f of friends) list.push({ y: f.y, draw: () => { const walking = f.path.length; drawDumpling(f, f.x, f.y, f.size, { stage: 1, hop: walking ? Math.abs(Math.sin(T * 9 + f.ph)) * 2.6 : Math.max(0, Math.sin(T * 1.6 + f.ph)) * 1.2, flip: f.flip, mood: f.sayT > 0 ? 'joy' : 'happy', run: walking ? T * 12 + f.ph : null, blink: ((T + f.ph) % 4) < 0.12 }); } });
-        list.push({ y: ball.y, draw: drawBall }, { y: pk.y, draw: drawPickles }, { y: mz.y, draw: drawMessy }, { y: al.y, draw: drawAl });
+        if (!pet.act) list.push({ x: pet.x, y: pet.sit ? pet.sit.box[3] + 1 : pet.y, draw: drawPet });
+        for (const f of friends) list.push({ x: f.x, y: f.y, draw: () => { const walking = f.path.length; drawDumpling(f, f.x, f.y, f.size, { stage: 1, hop: walking ? Math.abs(Math.sin(T * 9 + f.ph)) * 2.6 : Math.max(0, Math.sin(T * 1.6 + f.ph)) * 1.2, flip: f.flip, mood: f.sayT > 0 ? 'joy' : 'happy', run: walking ? T * 12 + f.ph : null, blink: ((T + f.ph) % 4) < 0.12 }); } });
+        list.push({ x: ball.x, y: ball.y, draw: drawBall }, { x: pk.x, y: pk.y, draw: drawPickles }, { x: mz.x, y: mz.y, draw: drawMessy }, { x: al.x, y: al.y, draw: drawAl });
         if (!(pet.act && pet.act.kind === 'zip')) list.push({ y: 300, draw: () => drawZipSeat(zipSeat.x, zipSeat.swing) });
-        OCC.forEach((o) => list.push({ y: o.base, draw: () => drawOcc(o) }));
-        list.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+        OCC.forEach((o) => { occCut(o); const b = o.box; if (b[0] + b[2] > v.x - 10 && b[0] < vR + 10 && b[1] + b[3] > v.y - 10 && b[1] < vB + 10) list.push({ y: o.base, draw: () => drawOcc(o) }); });
+        list.filter((it) => it.x == null || seen(it.x, it.y, 90)).sort((a, b) => a.y - b.y).forEach((it) => it.draw());
         if (pet.act) drawAct();
       }
       for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt; if (s.t > 1.4) { sparks.splice(i, 1); continue; } s.vy += 160 * dt; s.x += s.vx * dt; s.y += s.vy * dt; ctx.globalAlpha = Math.min(1, (1.4 - s.t) * 2); ctx.fillStyle = s.c; ctx.fillRect(s.x - 1.2, s.y - 1.2, 2.4, 2.4); }
@@ -2710,7 +2752,7 @@ Object.entries({
       for (const f of friends) if (f.sayT > 0) bubble(f.say, f.x, f.y - f.size * 1.4, f.sayT, f.name);
       if (pk.sayT > 0) bubble(pk.say, pk.x, pk.y - pk.size * 1.4, pk.sayT, "Pickles");
       if (mz.sayT > 0) bubble(mz.say, mz.x, mz.y - mz.size * 1.4, mz.sayT, 'Messy');
-      if (al.sayT > 0) bubble(al.say, al.x, al.y - al.size * 1.7, al.sayT, 'Alpine Al');
+      if (al.sayT > 0) bubble(al.say, al.x, al.y - al.size * 1.7, al.sayT, 'Alpine Arnold');
       ctx.restore();
       raf = requestAnimationFrame(frame);
     }
