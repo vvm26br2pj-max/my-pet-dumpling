@@ -47,7 +47,7 @@
   /* ======================= GAMES ======================= */
   /* ---------- Steamer Balance on phones: your kitchen picture, with steam, the waterfall, and the plank drawn on top ---------- */
   const SB = {};
-  if (typeof Image !== 'undefined') { SB.bg = new Image(); SB.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/sb_bg.webp']) || 'img/sb_bg.webp?v=2'; }
+  if (typeof Image !== 'undefined') { SB.bg = new Image(); SB.bg.src = (window.DG_ASSETS && window.DG_ASSETS['img/sb_bg.webp']) || 'img/sb_bg.webp?v=5'; }
   const sbReady = () => SB.bg && SB.bg.complete && SB.bg.naturalWidth;
   /** Picture pixels (857 x 1750) to play-area units: fills the width, centred up and down. */
   function sbMap() {
@@ -78,7 +78,7 @@
       for (let i = 1; i < e.length; i++) if (y <= e[i][0]) { const k = (y - e[i - 1][0]) / (e[i][0] - e[i - 1][0]); return e[i - 1][1] + (e[i][1] - e[i - 1][1]) * k; }
       return e[e.length - 1][1]; };
     ctx.save(); ctx.beginPath(); ctx.moveTo(LE[0][1], LE[0][0]); RE.forEach(([y, x]) => ctx.lineTo(x, y)); for (let i = LE.length - 1; i >= 0; i--) ctx.lineTo(LE[i][1], LE[i][0]); ctx.closePath(); ctx.clip();
-    const off = (t * 0.6) % 1, sh = ctx.createLinearGradient(0, 464, 0, 564);
+    const off = (((t * 0.6) % 1) + 1) % 1, sh = ctx.createLinearGradient(0, 464, 0, 564); // (t can be negative while warming up)
     sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(Math.max(0, off - 0.15), 'rgba(255,255,255,0)'); sh.addColorStop(off, 'rgba(235,248,255,0.18)');
     sh.addColorStop(Math.min(1, off + 0.15), 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sh; ctx.fillRect(470, 464, 90, 100); ctx.lineCap = 'round';
@@ -123,6 +123,33 @@
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-r * 0.2, -r * 0.3, r * 0.18, r * 0.1, -0.6, 0, TAU); ctx.fill();
     ctx.restore();
   }
+  /** The steam gust's arrow: soft, drifting strands of steam that gather into an arrowhead (drawn pointing right). */
+  function wispArrow(k) {
+    ctx.save(); ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const strand = (y0, w, a, ph, x0) => { // one strand: faint and thin at the tail, bright at the head
+      const gr = ctx.createLinearGradient(x0, 0, 66, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.7})`); gr.addColorStop(1, `rgba(255,255,255,${a})`);
+      ctx.strokeStyle = gr; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0);
+      ctx.bezierCurveTo(x0 + 40, y0 - 9 + Math.sin(T * 4 + ph) * 5, 20, y0 * 0.3 + 7 + Math.sin(T * 5 + ph) * 4, 66, 0); ctx.stroke();
+    };
+    strand(0, 9, 0.95, 0, -60); strand(-10, 4, 0.6, 1.7, -44); strand(9, 4, 0.55, 3.1, -50); strand(-3, 2.5, 0.45, 4.4, -70);
+    const head = (o, w, a) => { // the arrowhead, in a few soft overlapping strokes
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = w; ctx.beginPath();
+      ctx.moveTo(40 + o, -27 + Math.sin(T * 6) * 2); ctx.quadraticCurveTo(58 + o, -10, 70 + o, 0); ctx.quadraticCurveTo(58 + o, 10, 40 + o, 27 - Math.sin(T * 6) * 2); ctx.stroke();
+    };
+    head(0, 9, 0.95); head(-7, 4, 0.45); head(5, 3, 0.35);
+    ctx.restore();
+  }
+  /** A little butterfly, for the bubbles in Steamer Balance. */
+  function sbFly(x, y, r, gold) {
+    const fl = 0.6 + 0.4 * Math.abs(Math.sin(T * 9 + x));
+    ctx.save(); ctx.translate(x, y); ctx.lineWidth = r * 0.08;
+    [-1, 1].forEach((sd) => { ctx.save(); ctx.scale(sd * fl, 1);
+      ctx.fillStyle = gold ? '#ffb21a' : '#ffd84a'; ctx.strokeStyle = gold ? '#b86a00' : '#b8860b';
+      ctx.beginPath(); ctx.ellipse(r * 0.45, -r * 0.3, r * 0.5, r * 0.4, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = gold ? '#ffd35c' : '#ffe98a'; ctx.beginPath(); ctx.ellipse(r * 0.38, r * 0.35, r * 0.3, r * 0.3, 0.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); });
+    ctx.fillStyle = '#4a2a3a'; DG.roundRect(ctx, -r * 0.09, -r * 0.5, r * 0.18, r, r * 0.09); ctx.fill();
+    ctx.restore();
+  }
   /** One frame of Steamer Balance in the kitchen. */
   function drawKitchen(g, G0) {
     const { px, py, L, art: m } = G0, R = L * 1.077, s = m.s;
@@ -147,16 +174,16 @@
     ctx.fillStyle = '#d8231f'; ctx.beginPath(); ctx.arc(0, top + face * 0.55, 11 * s, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(-3.5 * s, top + face * 0.55 - 3.5 * s, 3.5 * s, 0, TAU); ctx.fill();
     g.stars.forEach((st) => { // stars in little glass bubbles, floating above the plank
-      const sy = top - 62 * s + Math.sin(T * 3 + st.bob) * 6 * s, sx = st.x * L, r = (st.gold ? 44 : 38) * s;
+      const sy = top - (st.high ? 200 : 62) * s + Math.sin(T * 3 + st.bob) * 6 * s, sx = st.x * L, r = (st.gold ? 34 : 30) * s;
       ctx.globalAlpha = Math.min(1, st.life * 1.5) * (st.life < 0.8 ? 0.5 + 0.5 * Math.abs(Math.sin(T * 12)) : 1);
       const bg2 = ctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r); bg2.addColorStop(0, st.gold ? 'rgba(255,230,140,0.55)' : 'rgba(255,245,210,0.35)'); bg2.addColorStop(1, 'rgba(255,255,255,0.12)');
       ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.5 * s; ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(sx, sy, r * 0.72, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
-      sbStar(sx, sy, r * 0.62, st.gold);
+      sbFly(sx, sy, r * 0.6, st.gold);
       ctx.globalAlpha = 1;
     });
-    if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: top + 6 * s, size: 150 * s, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
+    if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: top + 6 * s, hop: (g.airH || 0) * 240 * s, size: 150 * s, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
     ctx.restore();
     if (g.fallT > 0) { const k = 1.2 - g.fallT; DG.draw.dumpling(ctx, petOpts({ x: px + g.fallDir * (R + k * 120), y: py - 16 + k * k * 400, size: 150 * s, mood: 'dizzy', rot: k * 6 * g.fallDir, shadow: false })); }
     if (g.gust) {
@@ -164,9 +191,10 @@
       ctx.save(); ctx.globalAlpha = g.gust.hit ? Math.max(0, 1 - (g.gust.t - 0.9) * 2) : 0.5 + 0.5 * Math.abs(Math.sin(T * 10));
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(ax - dir * i * 16 + dir * k * 30, ay + Math.sin(T * 6 + i) * 6, 16 - i * 2, 0, TAU); ctx.fill(); }
-      ctx.translate(px, py - 170); ctx.scale(dir, 1);
-      ctx.fillStyle = '#5aa8ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(-50, -12); ctx.lineTo(20, -12); ctx.lineTo(20, -28); ctx.lineTo(55, 0); ctx.lineTo(20, 28); ctx.lineTo(20, 12); ctx.lineTo(-50, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.translate(px, py - 170); ctx.scale(dir, 1); // a white arrow showing which way the steam will push
+      ctx.lineCap = 'round'; ctx.shadowColor = 'rgba(120,180,255,0.7)'; ctx.shadowBlur = 14;
+      wispArrow(1);
+      ctx.shadowBlur = 0;
       ctx.restore();
       if (!g.gust.hit) { ctx.font = '800 20px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText('💨 Steam gust!', px, py - 210); ctx.fillStyle = '#3a78d0'; ctx.fillText('💨 Steam gust!', px, py - 210); }
     }
@@ -363,14 +391,18 @@
   const GAMES = {
     /* ---------- 1. Jump rope: stamina ---------- */
     jumprope: {
-      name: 'Dumpling Jump Rope', stat: 'stamina', icon: '🪢', duration: 35,
+      name: 'Dumpling Jump Rope', stat: 'stamina', icon: '🪢', duration: 35, lives: true,
+      crash: { title: '💫 Out of stars!', text: (n) => `${n} tripped on the rope 3 times, so this run earns no rewards. Try again — no extra energy needed.` },
       desc: 'Jump as the rope swings under your feet. Chain jumps to build a score multiplier!',
-      how: '<b>Tap</b> or <b>swipe up</b> just before the rope reaches your feet. When the marker on the timing bar is in the <b style="color:#2a9d6f">green zone</b>, jump! The dark center is a <b>perfect</b> jump.',
+      how: '<b>Tap</b> or <b>swipe up</b> just before the rope reaches your feet. When the marker on the timing bar is in the <b style="color:#2a9d6f">green zone</b>, jump! The dark center is a <b>perfect</b> jump. 🦋 <b>Butterflies</b> sometimes flutter in over your head: land a <b>perfect</b> jump on that swing to catch one! You have <b>3 stars</b>: trip 3 times and the round earns no rewards.',
       keys: { Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'jump' },
       gestures: { tap: 'jump', up: 'jump' },
       create(d) {
         const g = { period: [1.7, 1.45, 1.25][d], minP: [1.05, 0.88, 0.72][d], ph: 0.4, air: 0.5, jumpT: -1, t: 0, seed: Math.random() * 6,
-          passes: 0, ok: 0, perfect: 0, streak: 0, mult: 1, score: 0, stumble: 0, land: 0 };
+          passes: 0, ok: 0, perfect: 0, streak: 0, mult: 1, score: 0, stumble: 0, land: 0, fly: null, flies: 0, fliesSeen: 0, flyIn: 2, trips: 0, dead: false, safeK: -1 };
+        // Hard: the rope surges faster and slower as it turns
+        const surge = () => d === 2 ? 1 + 0.2 * Math.sin(g.t * 0.85 + g.seed) + 0.08 * Math.sin(g.t * 2.3 + g.seed * 3) : 1;
+        if (d === 2) { g.period = 1.15; g.minP = 0.66; }
         /* The rope doesn't keep a perfectly even beat: it drifts a little faster and slower, so the moment it reaches
            your feet (and the green zone on the timing bar) slides around. The drift grows as the round goes on. */
         const feetAt = () => {
@@ -390,29 +422,58 @@
           if (g.land > 0) g.land -= dt;
           if (g.stumble > 0) g.stumble -= dt;
           g.t += dt;
-          g.ph += dt / g.period;
+          g.ph += dt / (g.period / surge());
+          // a butterfly flutters in, hovers overhead halfway between two swings, then flies off
+          if (g.fly && g.t > g.fly.tc + 0.9) g.fly = null;
           const k = Math.floor(g.ph - feetAt());
           if (k > g.k) { // the rope just swept under the dumpling's feet
             g.k = k;
-            if (g.stumble > 0) return;
+            const P = g.period / surge();
+            const fly = g.fly && g.fly.k === k ? g.fly : null; // the butterfly waiting on this swing
+            if (!g.fly && --g.flyIn <= 0 && k + 1 > g.safeK) { g.fly = { k: k + 1, t0: g.t, tc: g.t + P, side: Math.random() < 0.5 ? -1 : 1, got: false }; g.fliesSeen++; g.flyIn = 2 + Math.floor(Math.random() * 3); }
+            if (g.stumble > 0 || k <= g.safeK) return; // just tripped: this swing goes by harmlessly
             g.passes++;
             const gy = ground();
             if (g.jumpT >= 0) {
               g.ok++; g.streak++;
               g.mult = 1 + Math.min(3, Math.floor(g.streak / 4) * 0.5);
               const perfect = Math.abs(g.jumpT - g.air / 2) < g.air * 0.2;
-              if (perfect) { g.perfect++; DG.state.counters.perfectJumps++; sfx('perfect'); pop('Perfect!', '#2a9d6f', W / 2, gy - 250); }
+              if (perfect) { g.perfect++; DG.state.counters.perfectJumps++; sfx('perfect'); pop('Perfect!', '#2a9d6f', W / 2, gy - 250);
+                if (fly) { fly.got = true; g.flies++; g.score += Math.round(15 * g.mult); sfx('coin'); pop('🦋 Butterfly!', '#e0a800', W / 2, gy - 330); } }
               else { sfx('good'); pop('Nice!', '#e8a33a', W / 2, gy - 250); }
               g.score += Math.round(10 * g.mult * (perfect ? 1.5 : 1));
             } else {
-              g.streak = 0; g.mult = 1; g.stumble = 0.8; sfx('bad'); pop('Oops! Tripped!', '#e8607a', W / 2, gy - 250);
+              g.streak = 0; g.mult = 1; g.stumble = Math.min(0.8, P * 0.85); g.safeK = k + 1; sfx('bad'); g.trips++; // the next swing can't trip you again
+              pop(g.trips >= 3 ? 'Out of stars!' : 'Tripped! −⭐', '#e8607a', W / 2, gy - 250);
+              if (g.trips >= 3) g.dead = true;
             }
           }
         };
         const ground = () => (PT && jrReady() ? jrMap().y(1424) : PT ? H - Math.max(70, H * 0.17) : H - 45);
         g.perf = () => g.ok / Math.max(8, g.passes);
-        g.hud = () => `Jumps <b>${g.ok}</b> · ⭐<b>${g.perfect}</b>`;
-        g.summary = () => `${g.ok}/${g.passes} jumps cleared · ${g.perfect} perfect`;
+        g.hud = () => `Butterflies <b>${g.flies}</b> · ⭐<b>${g.perfect}</b>`;
+        g.summary = () => `${g.ok}/${g.passes} jumps cleared · ${g.perfect} perfect · ${g.flies}/${g.fliesSeen} 🦋 · ${3 - g.trips} ⭐ left`;
+        const drawStars = () => { // 3 stars, bottom left on the floor: one goes dark each time you trip
+          const y = H - 44; ctx.fillStyle = 'rgba(255,255,255,0.88)'; DG.roundRect(ctx, 10, y - 20, 128, 40, 20); ctx.fill();
+          for (let i = 0; i < 3; i++) DG.draw.sparkle(ctx, 34 + i * 38, y, 14, i < 3 - g.trips ? '#ffc93c' : 'rgba(150,130,110,0.35)');
+        };
+        /** the butterfly, in picture coordinates (cx, gy: where you stand) */
+        const drawFly = (cx, gy, sc) => {
+          const f = g.fly; if (!f) return;
+          const top = gy - 320 * sc, k = Math.min(1, (g.t - f.t0) / Math.max(0.01, f.tc - f.t0));
+          let x, y, a = 1;
+          if (g.t <= f.tc) { const e = 1 - (1 - k) * (1 - k); x = cx + f.side * 460 * sc * (1 - e); y = top - 60 * sc * (1 - e) + Math.sin(g.t * 9) * 8 * sc; }
+          else { const o = (g.t - f.tc) / 0.9; x = cx - f.side * 380 * sc * o; y = top - 300 * sc * o; a = 1 - o; if (f.got) { x = cx; y = top - 120 * sc * o; } }
+          const fl = 0.55 + 0.45 * Math.abs(Math.sin(g.t * 14)), z = 2.2 * sc;
+          ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(x, y); ctx.scale(z, z);
+          if (f.got) { DG.draw.sparkle(ctx, 0, -14, 10, '#ffd84a'); }
+          [-1, 1].forEach((sd) => { ctx.save(); ctx.scale(sd * fl, 1);
+            ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.ellipse(8, -6, 10, 8, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.ellipse(7, 7, 6, 6, 0.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); });
+          ctx.fillStyle = '#4a2a3a'; DG.roundRect(ctx, -2, -10, 4, 20, 2); ctx.fill();
+          ctx.restore();
+        };
         /** Jump Rope in the cherry-blossom garden: picture coordinates throughout. */
         const drawGarden = () => {
           const m = jrMap(), now = performance.now() / 1000, dt = Math.min(0.05, g.fxLast ? now - g.fxLast : 0); g.fxLast = now;
@@ -450,6 +511,7 @@
           DG.draw.dumpling(ctx, petOpts({ x: cx, y: gy, size: 175, hop: jh, mood: g.stumble > 0 ? 'dizzy' : jh > 0 ? 'joy' : 'happy', shadow: false,
             squash: g.land > 0 ? 0.15 : g.stumble > 0 ? 0.12 : 0, rot: g.stumble > 0 ? Math.sin(T * 20) * 0.1 : 0 }));
           if (front) { rope(); hands(); }
+          drawFly(cx, gy, 1);
           ctx.save(); ctx.translate(0, -96); jrPetals(g.garden, dt); ctx.restore();
           // the timing bar, where the picture has it; if the top of the picture is cropped off (wider screens: iPads, some phones),
           // it drops down so it always sits just inside the top of the screen
@@ -469,7 +531,7 @@
           ctx.restore();
         };
         g.draw = () => {
-          if (PT && jrReady()) return drawGarden();
+          if (PT && jrReady()) { drawGarden(); drawStars(); return; }
           const cx = W / 2, gy = ground();
           sky('#ffe3c8', '#fff6ea', gy);
           ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(W - 90, PT ? 170 : 100, 34, 0, TAU); ctx.fill();
@@ -517,6 +579,7 @@
           DG.draw.dumpling(ctx, petOpts({ x: cx, y: gy, size: 100, hop: jh, mood: g.stumble > 0 ? 'dizzy' : jh > 0 ? 'joy' : 'happy',
             squash: g.land > 0 ? 0.15 : g.stumble > 0 ? 0.12 : 0, rot: g.stumble > 0 ? Math.sin(T * 20) * 0.1 : 0 }));
           if (front) { rope(); hands(); }
+          drawFly(cx, gy, 0.55);
           // timing bar: the green zone sits just before the moment the rope reaches your feet, and drifts with the rope
           const bw = Math.min(400, W - 70), bx = cx - bw / 2, by = PT ? 40 : 28;
           const air = airFor(), okStart = Tc - air / g.period, ideal = Tc - air / 2 / g.period, pw = (air * 0.2) / g.period;
@@ -532,6 +595,7 @@
           ctx.font = '600 13px Fredoka, sans-serif'; ctx.fillStyle = '#c4505f'; ctx.textAlign = 'center';
           ctx.fillText('feet ↑', Math.min(bx + bw - 18, fx), by + 55);
           if (g.mult > 1) { ctx.font = '700 30px Fredoka, sans-serif'; ctx.fillStyle = '#ff8f3f'; ctx.fillText(`x${g.mult} combo`, cx, by + 95); }
+          drawStars();
         };
         return g;
       },
@@ -602,7 +666,7 @@
       create(d) {
         tugLoad();
         const AW = 2000, AH = 667, PX0 = 832, OX0 = 1168, RX0 = 1000, FEET = 528, SIZE = 98, WIN = 777; // win: you back over the red finish line (x≈55); lose: they back over the blue one (x≈1945)
-        const K = [0.13, 0.115, 0.1][d], OPP = [24, 31, 38][d], YANK = [42, 38, 34][d];
+        const K = [0.13, 0.115, 0.1][d], OPP = [24, 31, 44][d], YANK = [42, 38, 32][d]; // Hard: a stronger rival, smaller yanks
         const kinds = ['bao', 'gyoza', 'soup'], mine = DG.pet().type, rival = pick(kinds.filter((k) => k !== mine)) || 'gyoza';
         const g = { t: 0, off: 0, offS: 0, mom: 0, kind: 'neutral', phaseT: 2.4, next: Math.random() < 0.6 ? 'yours' : 'theirs', warn: null,
           wins: 0, losses: 0, yanks: 0, digs: 0, slips: 0, score: 0, digT: 0, slipT: 0, yankT: 0, cheerT: 0, effort: 0, oppEffort: 0,
@@ -674,7 +738,7 @@
             if (g.phaseT <= 0) {
               if (g.kind === 'neutral') {
                 g.kind = g.next; g.warn = null;
-                g.phaseT = g.kind === 'yours' ? 3 + Math.random() * 1.5 : (2.6 + Math.random() * 1.2) * [0.9, 1, 1.1][d];
+                g.phaseT = g.kind === 'yours' ? 3 + Math.random() * 1.5 : (2.6 + Math.random() * 1.2) * [0.9, 1, 1.25][d];
                 const at = sp(PX0 + g.offS, FEET - SIZE * 1.9);
                 pop(g.kind === 'yours' ? 'Your momentum! Flick ⬅' : 'Their momentum! Swipe ⬇', g.kind === 'yours' ? '#e0453a' : '#2f7be0', W / 2, Math.max(at.y, H * 0.3));
                 sfx(g.kind === 'yours' ? 'special' : 'click');
@@ -934,7 +998,7 @@
           g.r = r; g.c = c; g.hopT = 0.16; sfx('pop');
           if (g.gold && g.gold.r === r && g.gold.c === c) {
             const { C, ox, oy } = geo();
-            g.golds++; g.score += 15; sfx('coin'); pop('✨ +15', '#d6a100', ox + c * C + C / 2, oy + r * C - 10); g.gold = null; g.goldT = 1.6 + Math.random() * 1.6;
+            g.golds++; g.score += 1; sfx('coin'); pop('✨ +1 golden pea', '#d6a100', ox + c * C + C / 2, oy + r * C - 10); g.gold = null; g.goldT = 1.6 + Math.random() * 1.6;
           }
         };
         const hurt = (px, py) => {
@@ -980,7 +1044,7 @@
           }
         };
         g.perf = () => clamp((g.waves ? (0.8 * g.dodged) / g.waves : 0) + 0.2 * Math.min(1, g.golds / 6), 0, 1);
-        g.hud = () => `Dodged <b>${g.dodged}/${g.waves}</b> · ✨<b>${g.golds}</b>`;
+        g.hud = () => `Dodged <b>${g.dodged}/${g.waves}</b> · Golden peas <b>${g.golds}</b>`;
         g.summary = () => `${g.dodged} of ${g.waves} waves dodged · ${g.golds} golden peas`;
         const pea = (x, y, r, gold) => {
           ctx.fillStyle = gold ? '#f2c230' : '#7ccf5a'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
@@ -1112,11 +1176,12 @@
 
     /* ---------- 5. Steamer balance: focus ---------- */
     balance: {
-      name: 'Steamer Balance', stat: 'focus', icon: '⭐', duration: 35, drag: true, tilt: true,
-      desc: 'Balance on a wobbly steamer lid, stay near the middle and collect floating stars.',
-      how: '<b>Hold your finger down and slide it</b> left or right to shuffle. Grab the ⭐ stars that float beside you on the lid (gold stars near the edge are worth more), stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. Falling off costs points. Focus charges your special moves faster and shortens their cooldowns in battle, and keeps your needs from dropping as fast!',
-      keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' },
-      gestures: {},
+      name: 'Steamer Balance', stat: 'focus', icon: '⭐', duration: 35, drag: true, tilt: true, lives: true,
+      crash: { title: '💫 Fell off three times!', text: (n) => `${n} fell off the steamer 3 times, so this round doesn't count and earns no rewards. Try again — no extra energy needed.` },
+      desc: 'Balance on a wobbly steamer lid, stay near the middle and catch the butterflies in bubbles.',
+      how: '<b>Hold your finger down and slide it</b> left or right to shuffle. <b>Tap</b> or <b>swipe up</b> to jump. Catch the 🦋 butterflies in bubbles beside you on the lid . A 💨 steam gust launches you into the air, so you can catch the butterfly up high!, stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. You have <b>3 stars</b>: each fall costs one, and 3 falls ends the round. Focus charges your special moves faster and shortens their cooldowns in battle, and keeps your needs from dropping as fast!',
+      keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' },
+      gestures: { tap: 'jump', up: 'jump' },
       create(d) {
         const g = { t: 0, x: 0, vx: 0, ang: 0, amp: [0.16, 0.22, 0.28][d], falls: 0, fallT: 0, stars: [], starT: 0.8, spawned: 0,
           got: 0, center: 0, score: 0, ph: Math.random() * 6, steer: 0, tilt: 0, zone: [0.26, 0.2, 0.15][d],
@@ -1125,7 +1190,10 @@
           if (PT && sbReady()) { const m = sbMap(); return { px: m.x(428), py: m.y(899), L: (375 * m.s) / 1.077, art: m }; }
           return { px: W / 2, py: PT ? H * 0.56 : 300, L: PT ? W * 0.39 : 260 };
         };
-        g.press = () => {};
+        g.press = (id) => { // a little hop of your own: the lid can't tip you while you're up
+          if (id !== 'jump' || g.airT != null || g.fallT > 0) return;
+          g.airT = 0; g.airDur = 0.6; g.airScale = 0.42; sfx('jump');
+        };
         g.update = (dt, hd) => {
           g.t += dt;
           const w = 1 + g.t / 60, f = 1 + g.t / 120; // the wobble grows and quickens as the round goes on
@@ -1133,34 +1201,53 @@
           g.starT -= dt;
           if (g.starT <= 0) {
             g.starT = [1.5, 1.3, 1.1][d];
-            const edge = Math.random() < 0.35, x = (Math.random() < 0.5 ? -1 : 1) * (edge ? 0.62 + Math.random() * 0.25 : 0.15 + Math.random() * 0.4);
+            // every butterfly must be catchable: a new one never appears too far from the one before it that's still waiting
+            const prev = g.stars.filter((q) => !q.high).slice(-1)[0];
+            let edge, x;
+            for (let k = 0; k < 20; k++) { edge = Math.random() < 0.35; x = (Math.random() < 0.5 ? -1 : 1) * (edge ? 0.62 + Math.random() * 0.25 : 0.15 + Math.random() * 0.4); if (!prev || Math.abs(x - prev.x) <= 0.7) break; }
+            if (prev && Math.abs(x - prev.x) > 0.7) x = prev.x + Math.sign(x - prev.x) * 0.7;
             g.stars.push({ x, gold: edge, life: [3.2, 2.7, 2.2][d], max: [3.2, 2.7, 2.2][d], bob: Math.random() * 6 });
             g.spawned++;
           }
           // steam gusts: a warning arrow, then a shove
           if (g.gust) {
             g.gust.t += dt;
-            if (g.gust.t > 0.9 && !g.gust.hit) { g.gust.hit = true; g.vx += g.gust.dir * [2.2, 2.8, 3.4][d]; sfx('whoosh'); g.gusts++; }
+            if (g.gust.t > 0.9 && !g.gust.hit) {
+              g.gust.hit = true; sfx('whoosh'); g.gusts++;
+              if (g.fallT > 0) { g.vx += g.gust.dir * [3.0, 3.8, 4.6][d]; }
+              else { // up into the air, still blown the one way; a butterfly waits at the top of the jump
+                g.vx = g.vx * 0.5 + g.gust.dir * [1.55, 1.95, 2.35][d]; g.airT = 0; g.airDur = 0.85; g.airScale = 0.65;
+                const peak = clamp(g.x + g.vx * 0.3, -0.85, 0.85);
+                g.stars.push({ x: peak, high: true, gold: true, life: 1.6, max: 1.6, bob: Math.random() * 6 }); g.spawned++;
+              }
+            }
             if (g.gust.t > 1.4) { g.gust = null; g.gustT = [5.5, 4.2, 3.2][d] * (0.75 + Math.random() * 0.5); }
           } else if (g.t > 3 && (g.gustT -= dt) <= 0) g.gust = { dir: Math.random() < 0.5 ? -1 : 1, t: 0 };
           g.stars.forEach((s) => (s.life -= dt));
           g.stars = g.stars.filter((s) => s.life > 0);
           if (g.fallT > 0) { g.fallT -= dt; if (g.fallT <= 0) { g.x = 0; g.vx = 0; } return; }
           const inp = clamp((hd.right ? 1 : 0) - (hd.left ? 1 : 0) + g.steer + g.tilt, -1, 1);
+          if (g.airT != null) { // flying: the lid's tilt can't move you, and you can only steer a little
+            g.airT += dt; g.airH = Math.sin(Math.PI * Math.min(1, g.airT / g.airDur)) * (g.airScale || 1);
+            g.vx += inp * 3 * dt; g.vx *= Math.max(0, 1 - 1.8 * dt); g.x += g.vx * dt;
+            if (g.airT >= g.airDur) { g.airT = null; g.airH = 0; g.land = 0.15; sfx('pop'); }
+          } else {
           g.vx += (Math.sin(g.ang) * 9 + inp * 4.8) * dt;
           g.vx *= Math.max(0, 1 - 1.8 * dt);
           g.x += g.vx * dt;
           if (Math.abs(g.x) < g.zone) { g.center += dt; g.score += dt * 2; }
+          }
           const { px, py, L } = geo();
           for (let i = g.stars.length - 1; i >= 0; i--) {
             const st = g.stars[i];
-            if (Math.abs(st.x - g.x) < 0.1) { g.stars.splice(i, 1); g.got++; const v = st.gold ? 20 : 10; g.score += v; pop(`+${v} ⭐`, st.gold ? '#d68a00' : '#e8a33a', px + g.x * L, py - 120); sfx('coin'); }
+            const air = g.airH || 0, reach = st.high ? (air > 0.5 && Math.abs(st.x - g.x) < 0.17) : (air < 0.3 && Math.abs(st.x - g.x) < 0.1);
+            if (reach) { g.stars.splice(i, 1); g.got++; g.score += 1; pop('+1 🦋', st.gold ? '#d68a00' : '#e0a800', px + g.x * L, py - 120 - air * 200); sfx('coin'); }
           }
-          if (Math.abs(g.x) > 1.06) { g.falls++; g.fallT = 1.2; g.fallDir = Math.sign(g.x); g.score = Math.max(0, g.score - 15); pop('Whoops! Fell off! −15', '#e8607a'); sfx('bad'); }
+          if (g.airT == null && Math.abs(g.x) > 1.06) { g.falls++; g.fallT = 1.2; g.fallDir = Math.sign(g.x); pop(g.falls >= 3 ? 'Out of stars!' : 'Whoops! Fell off! −⭐', '#e8607a'); sfx('bad'); if (g.falls >= 3) g.dead = true; }
         };
         g.perf = () => clamp((0.6 * g.got) / Math.max(1, g.spawned) + (0.4 * g.center) / Math.max(1, g.t) + 0.1 - g.falls * 0.1, 0, 1);
-        g.hud = () => `⭐<b>${g.got}</b> · Falls <b>${g.falls}</b>`;
-        g.summary = () => `${g.got} stars · ${Math.round(g.center)}s centered · ${g.falls} falls`;
+        g.hud = () => `🦋<b>${g.got}</b> · ${'⭐'.repeat(Math.max(0, 3 - g.falls))}<span style="opacity:.25;filter:grayscale(1)">${'⭐'.repeat(Math.min(3, g.falls))}</span>`;
+        g.summary = () => `${g.got} butterflies · ${Math.round(g.center)}s centered · ${Math.max(0, 3 - g.falls)} ⭐ left`;
         g.draw = () => {
           const G0 = geo();
           if (G0.art) return drawKitchen(g, G0);
@@ -1194,15 +1281,15 @@
           ctx.fillStyle = '#d4a86a'; ctx.fillRect(-R, 4, R * 2, 12);
           ctx.fillStyle = 'rgba(80,200,140,0.45)'; ctx.fillRect(-g.zone * L, -6, g.zone * 2 * L, 10);
           g.stars.forEach((s) => { // stars float just above the lid, right where the dumpling walks
-            const sy = 6 - 12 * Math.sqrt(Math.max(0, 1 - ((s.x * L) / R) ** 2)) - 42 + Math.sin(T * 3 + s.bob) * 5;
+            const sy = 6 - 12 * Math.sqrt(Math.max(0, 1 - ((s.x * L) / R) ** 2)) - (s.high ? 130 : 42) + Math.sin(T * 3 + s.bob) * 5;
             ctx.globalAlpha = Math.min(1, s.life * 1.5) * (s.life < 0.8 ? 0.5 + 0.5 * Math.abs(Math.sin(T * 12)) : 1);
             if (s.gold) { ctx.fillStyle = 'rgba(255,200,60,0.3)'; ctx.beginPath(); ctx.arc(s.x * L, sy, 22, 0, TAU); ctx.fill(); }
-            DG.draw.sparkle(ctx, s.x * L, sy, s.gold ? 22 : 18, s.gold ? '#ffb31a' : '#ffd84d');
+            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(s.x * L, sy, 20, 0, TAU); ctx.fill(); sbFly(s.x * L, sy, s.gold ? 14 : 12, s.gold);
             ctx.globalAlpha = 1;
           });
           ctx.fillStyle = '#c4553e'; ctx.beginPath(); ctx.arc(0, -8, 6, 0, TAU); ctx.fill();
           const lidY = 6 - 12 * Math.sqrt(Math.max(0, 1 - ((g.x * L) / R) ** 2));
-          if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: lidY, size: 84, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
+          if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: lidY, hop: (g.airH || 0) * 140, size: 84, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
           ctx.restore();
           if (g.fallT > 0) {
             const k = 1.2 - g.fallT;
@@ -1213,9 +1300,9 @@
             ctx.save(); ctx.globalAlpha = g.gust.hit ? Math.max(0, 1 - (g.gust.t - 0.9) * 2) : 0.5 + 0.5 * Math.abs(Math.sin(T * 10));
             ctx.fillStyle = 'rgba(255,255,255,0.9)';
             for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(ax - dir * i * 16 + dir * k * 30, ay + Math.sin(T * 6 + i) * 6, 16 - i * 2, 0, TAU); ctx.fill(); }
-            ctx.translate(px, py - 150); ctx.scale(dir, 1);
-            ctx.fillStyle = '#5aa8ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(-50, -12); ctx.lineTo(20, -12); ctx.lineTo(20, -28); ctx.lineTo(55, 0); ctx.lineTo(20, 28); ctx.lineTo(20, 12); ctx.lineTo(-50, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
+            ctx.translate(px, py - 150); ctx.scale(dir, 1); // wisps of steam (same look as the kitchen)
+            ctx.lineCap = 'round'; ctx.shadowColor = 'rgba(120,180,255,0.7)'; ctx.shadowBlur = 12;
+            wispArrow(0.88); ctx.shadowBlur = 0;
             ctx.restore();
             if (!g.gust.hit) { ctx.font = '800 20px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#3a78d0'; ctx.fillText('💨 Steam gust!', px, py - 190); }
           }
@@ -1264,19 +1351,18 @@
     peadodge: '<img src="img/tg_peadodge.webp?v=1" alt="">',
     balance: '<img src="img/tg_balance.webp?v=1" alt="">',
   };
+  // stat badges, drawn in code so they stay sharp at any size
+  const chip = (k, icon, name) => `<span class="tg-chip tg-chip-${k}"><i>${icon}</i><b>${name}</b></span>`;
   const TG_CHIP = {
-    stamina: '<img class="tg-chipimg" src="img/tg_chip_stamina.webp?v=1" alt="Stamina">',
-    agility: '<img class="tg-chipimg" src="img/tg_chip_agility.webp?v=1" alt="Agility">',
-    strength: '<img class="tg-chipimg" src="img/tg_chip_strength.webp?v=1" alt="Strength">',
-    defense: '<img class="tg-chipimg" src="img/tg_chip_defense.webp?v=1" alt="Defense">',
-    focus: '<img class="tg-chipimg" src="img/tg_chip_focus.webp?v=1" alt="Focus">',
+    stamina: chip('stamina', '⚡', 'Stamina'), agility: chip('agility', '⭐', 'Agility'), strength: chip('strength', '🏋️', 'Strength'),
+    defense: chip('defense', '🛡️', 'Defense'), focus: chip('focus', '🎯', 'Focus'),
   };
   const HOUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 L12 3 L21 11" fill="none" stroke="#e0603a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 10 V20 H18.5 V10" fill="#ffd9a8" stroke="#a8582e" stroke-width="2" stroke-linejoin="round"/><rect x="10" y="13.5" width="4" height="6.5" fill="#c4553e"/></svg>';
   const BOLT = '<svg class="bolt" viewBox="0 0 16 22" aria-hidden="true"><path d="M10 1 L2 13 H8 L6 21 L14 8 H8 Z" fill="#ffd23a" stroke="#e8a21a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   const LOCK = '<svg class="lock" viewBox="0 0 16 18" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2" fill="#b49a82"/><path d="M5 8 V5.5 a3 3 0 0 1 6 0 V8" fill="none" stroke="#b49a82" stroke-width="2.2"/></svg>';
 
   let menuPick = 0; // which game card the menu shows (kept while you play)
-  const ASSET_V = { 'tg2_tile_ricesack.webp': 2, 'tg2_pic_ricesack.webp': 2, 'tg2_tile_jumprope.webp': 2, 'tg2_pic_jumprope.webp': 2, 'tg2_tile_hurdles.webp': 2, 'tg2_pic_hurdles.webp': 2, 'tg2_tile_balance.webp': 2, 'tg2_pic_balance.webp': 2 }; // bump when a picture is replaced, so phones don't show the old one
+  const ASSET_V = { 'tg2_bg.webp': 3, 'tg2_card.webp': 3, 'tg2_tile_ricesack.webp': 2, 'tg2_pic_ricesack.webp': 2, 'tg2_tile_jumprope.webp': 2, 'tg2_pic_jumprope.webp': 2, 'tg2_tile_hurdles.webp': 2, 'tg2_pic_hurdles.webp': 2, 'tg2_tile_balance.webp': 2, 'tg2_pic_balance.webp': 2 }; // bump when a picture is replaced, so phones don't show the old one
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/${f}`]) || `img/${f}?v=${ASSET_V[f] || 1}`;
   const CHEV = (d) => `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="${d < 0 ? 'M17 4 L6 16 L17 28' : 'M7 4 L18 16 L7 28'}" fill="none" stroke="#f08a2c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const SPARK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0 Z" fill="#ffc93a" stroke="#f2a51a" stroke-width="0.8"/></svg>';
@@ -1330,7 +1416,7 @@
   /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
     phase = 'menu'; cancelAnimationFrame(raf); g = null; DG.audio.homeTrack();
-    const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), ids = Object.keys(GAMES);
+    const p = DG.pet(), si = DG.stageIndex(), cap = DG.statCap(), ids = ['hurdles', 'jumprope', 'peadodge', 'ricesack', 'balance'].filter((k) => GAMES[k]); // the order on the Training Grounds
     menuPick = Math.max(0, Math.min(ids.length - 1, menuPick));
     root.classList.remove('playing');
     root.innerHTML = `
@@ -1338,7 +1424,7 @@
         <canvas class="tg2-wf" width="${TGWF.w * 4}" height="${TGWF.h * 4}" aria-hidden="true"></canvas>
         <button class="tg2-home" id="t-home" aria-label="Home"></button>
         <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
-        <p class="tg2-info"><span>Once a day per game: <b>Easy +1 · Medium +1.5 · Hard +2</b><br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
+        <p class="tg2-info"><span>Once a day per game: <b>Easy +1 · Medium +2 · Hard +3</b><br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
         <button class="tg2-arrow l" data-step="-1" aria-label="Previous game">${CHEV(-1)}</button>
         <div class="tg2-tiles">${ids.map((id, k) => `<button class="tg2-tile" data-k="${k}" aria-label="${GAMES[id].name}"><img src="${ASSET(`tg2_tile_${id}.webp`)}" alt=""></button>`).join('')}</div>
         <button class="tg2-arrow r" data-step="1" aria-label="Next game">${CHEV(1)}</button>
@@ -1441,7 +1527,10 @@
     el.addEventListener('pointermove', (e) => {
       if (!down || e.pointerId !== down.id) return;
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
-      if (def && def.drag && g) { g.steer = clamp(dx / 50, -1, 1); return; }
+      if (def && def.drag && g) {
+        if (!down.fired && dy < -40 && -dy > Math.abs(dx) * 1.2) { down.fired = true; gesture('up'); } // a quick swipe up: jump
+        if (!down.fired || Math.abs(dx) > 30) g.steer = clamp(dx / 50, -1, 1); return;
+      }
       if (def && def.strokes && g) { // long swipes: the game hears every bit of movement, and how fast it is
         const now = performance.now(), sdx = e.clientX - down.lx, sdy = e.clientY - down.ly, sdt = Math.max(4, now - down.lt);
         down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
@@ -1548,6 +1637,9 @@
     DG.unlock('firstTrain');
     if (DG.state.counters.perfectJumps >= 10) DG.unlock('tenPerfect');
     if (Object.keys(GAMES).every((k) => DG.state.counters.gamesTried[k])) DG.unlock('allTraining');
+    if (gameId === 'hurdles' && diff === 2 && !g.dead && g.flies >= HurdleCourse.butterflies) DG.unlock('allButterflies'); // every butterfly on Hard: +25 coins
+    if (gameId === 'jumprope' && diff === 2 && !g.dead && g.fliesSeen > 0 && g.flies >= g.fliesSeen) DG.unlock('ropeButterflies'); // every butterfly on Hard: +25 coins
+    if (gameId === 'balance' && diff === 2 && g.spawned > 0 && g.got >= g.spawned - g.stars.length) DG.unlock('balanceButterflies'); // every butterfly on Hard (the ones still floating at the end don't count): +25 coins
     DG.audio.play(tier === 2 ? 'levelup' : 'fanfare');
     DG.draw.confetti(parts, W / 2, H / 2, tier === 2 ? 60 : 25);
     const titles = ['Nice effort! 💪', 'Good work! 🌟', 'GREAT job! 🏅'];
@@ -1567,6 +1659,13 @@
         <button class="btn" id="t-menu">Other games</button>
         <button class="btn ghost" id="t-homeb">🏠 Home</button>
       </div></div>`;
+    if (res.gain > 0) { // today's skill points, stamped across the screen in bright colours
+      const COLS = ['#ff4d6d', '#ff9f1c', '#ffd23f', '#3bceac', '#4ea8de', '#9b5de5'];
+      const word = `+${res.gain} ${st.name}`;
+      const stamp = document.createElement('div'); stamp.className = 't-stamp';
+      stamp.innerHTML = `<span>${[...word].map((ch, i) => ch === ' ' ? ' ' : `<i style="color:${COLS[i % COLS.length]}">${DG.ui.esc(ch)}</i>`).join('')}</span>`;
+      ov.appendChild(stamp); setTimeout(() => sfx('pop'), 350); setTimeout(() => stamp.remove(), 2600);
+    }
     requestAnimationFrame(() => setTimeout(() => { const b = ov.querySelector('#t-resbar'); if (b) b.style.width = (res.after / res.cap) * 100 + '%'; }, 60));
     ov.querySelector('#t-again').onclick = () => {
       if (DG.pet().needs.energy < DIFFS[diff].cost) { DG.ui.toast('😴 Too tired for another round. Time for a nap!'); return; }

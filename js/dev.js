@@ -7,6 +7,7 @@
  * (The older keyboard-only panel, Ctrl+Shift+D, lives in menus.js devPanel() and main.js; remove those too.)
  */
 (function (DG) {
+  DG.IAP_TEST = true; // coin packs in the shop give coins for free while testing (goes away with this file)
   const H = DG.HOUR, D = DG.DAY;
   const pet = () => DG.pet();
   const refresh = () => {

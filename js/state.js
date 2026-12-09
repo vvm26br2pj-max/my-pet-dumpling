@@ -411,7 +411,7 @@
     const a = DG.ACHIEVEMENTS[id]; if (!a) return false;
     DG.state.achievements[id] = DG.now();
     DG.addCoins(a.coins);
-    if (DG.ui) DG.ui.toast(`${a.icon} Achievement: <b>${a.name}</b> · +${a.coins} 🪙`, 'gold');
+    if (DG.ui) DG.ui.toast(`${a.icon} Achievement: <b>${a.name}</b> · +${a.coins} <i class="dcoin"></i>`, 'gold');
     if (DG.audio) DG.audio.play('fanfare');
     DG.save();
     return true;
@@ -420,8 +420,8 @@
   /* ---------- Stats & training ---------- */
   DG.statCap = (stageIdx) => DG.STAGES[stageIdx == null ? DG.stageIndex() : stageIdx].cap;
   DG.trained = (k) => DG.pet().stats[k] - DG.STARTERS[DG.pet().type].base[k];
-  /** Each training game can raise its skill once a day (per dumpling): Easy +1, Medium +1.5, Hard +2. Training gives no coins. */
-  DG.TRAIN_GAIN = [1, 1.5, 2];
+  /** Each training game can raise its skill once a day (per dumpling): Easy +1, Medium +2, Hard +3. Training gives no coins. */
+  DG.TRAIN_GAIN = [1, 2, 3];
   DG.trainedToday = function (gameId) {
     const p = DG.pet(), d = p && p.trainDay;
     return !!(d && d.date === today() && d.games.includes(gameId));

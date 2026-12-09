@@ -248,7 +248,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'yd-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="My Yard. Tap to walk; tap a plot or tree spot to grow something."></canvas>
-      <div class="yd-top"><span class="yd-coins">🪙 <b>0</b></span></div>
+      <div class="yd-top"><span class="yd-coins"><i class="dcoin"></i> <b>0</b></span></div>
       <div class="yd-dock">
         <button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button>
         <button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button>
@@ -299,11 +299,11 @@
         const what = isTree ? `Grows in ${fmt(d.grow)}, then ${d.yield} ${PRODUCE[d.fruit].name.toLowerCase()} every ${fmt(d.refruit)}` : `Grows in ${fmt(d.grow)} · ${PLOTS[idx].cols * PLOTS[idx].rows} to pick`;
         return `<button class="yd-pick ${isTree ? 'tree' : ''}" data-k="${k}" ${can ? '' : 'disabled'}>${art}
           <span class="yd-pick-t">${isTree ? `<b>${d.name}</b>` : ''}<small>${what}</small></span>
-          <span class="yd-price">🪙${d.price}</span></button>`;
+          <span class="yd-price"><i class="dcoin"></i>${d.price}</span></button>`;
       }).join('');
       DG.ui.modal({
         title: isTree ? '🌳 Plant a fruit tree' : '🌱 What should we grow?',
-        html: `<div class="yd-picks">${rows}</div><p class="fine">You have 🪙${DG.state.coins}. Plants keep growing while you're away.</p>`,
+        html: `<div class="yd-picks">${rows}</div><p class="fine">You have <i class="dcoin"></i>${DG.state.coins}. Plants keep growing while you're away.</p>`,
         onOpen(el, close) {
           el.querySelectorAll('.yd-pick').forEach((b) => (b.onclick = () => {
             const k = b.dataset.k, d = defs[k];
@@ -344,7 +344,7 @@
       const close = DG.ui.modal({
         title: '🧺 Your produce',
         html: ids.length ? `<div class="yd-picks">${ids.map((k) => { const d = PRODUCE[k]; return `<div class="yd-pick yd-prod">${art(k)}
-            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')} · sells for 🪙${d.value} each</small></span>
+            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')} · sells for <i class="dcoin"></i>${d.value} each</small></span>
             <span class="yd-acts"><button class="btn small" data-eat="${k}">Eat</button><button class="btn small primary" data-sell="${k}">Sell all</button></span></div>`; }).join('')}</div>`
           : '<p>Your basket is empty. Grow something in the plots, then pick it when it sparkles ✨</p>',
         onOpen(el, cl) {
@@ -807,7 +807,7 @@
         if (q.dust) { if (q.t > 0.9) { pops.splice(i, 1); continue; } ctx.fillStyle = `rgba(240,225,195,${(0.7 * (1 - q.t / 0.9)).toFixed(3)})`; ctx.beginPath(); ctx.arc(q.x, q.y - q.t * 20, 6 + q.t * 14, 0, TAU); ctx.fill(); continue; }
         if (q.t > 1.6) { pops.splice(i, 1); continue; }
         ctx.globalAlpha = Math.min(1, (1.6 - q.t) * 2); ctx.font = '800 18px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#fff';
-        ctx.strokeText(q.text, q.x, q.y - q.t * 30); ctx.fillStyle = q.color; ctx.fillText(q.text, q.x, q.y - q.t * 30); ctx.globalAlpha = 1;
+        DG.coinText(ctx, q.text, q.x, q.y - q.t * 30, (t, x, y) => { ctx.strokeText(t, x, y); ctx.fillStyle = q.color; ctx.fillText(t, x, y); }); ctx.globalAlpha = 1;
       }
       ctx.restore();
       raf = requestAnimationFrame(frame);

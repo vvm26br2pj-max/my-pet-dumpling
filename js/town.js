@@ -137,7 +137,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'yd-wrap tn-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="Dumpling Town. Tap to walk; tap a building to visit it."></canvas>
-      <div class="yd-top"><span class="yd-coins">🪙 <b>${DG.state.coins}</b></span></div>
+      <div class="yd-top"><span class="yd-coins"><i class="dcoin"></i> <b>${DG.state.coins}</b></span></div>
       <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic" data-a="notice" aria-label="Open the Town Noticeboard"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_notice.webp']) || 'img/ic_notice.webp?v=1'}" alt=""><em class="yd-lbl">Noticeboard</em></button><button class="yd-ic" data-a="adopt" aria-label="Go to Dumpling Adoption"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_adopt.webp']) || 'img/ic_adopt.webp?v=1'}" alt=""><em class="yd-lbl">Adopt</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
@@ -256,9 +256,9 @@
             const m = Y.materials();
             body.innerHTML = `<div class="tn-shop">${Object.entries(M).map(([k, x]) => `
               <div class="tn-item"><span class="tn-ico">${x.icon}</span><span class="tn-it"><b>${x.pack > 1 ? x.pack + ' ' : ''}${x.name}${x.pack > 1 ? '' : ''}</b><small>You have ${m[k]}</small></span>
-              <button class="btn primary small" data-buy="${k}" ${DG.state.coins >= x.price ? '' : 'disabled'}>🪙${x.price}</button></div>`).join('')}</div>
+              <button class="btn primary small" data-buy="${k}" ${DG.state.coins >= x.price ? '' : 'disabled'}><i class="dcoin"></i>${x.price}</button></div>`).join('')}</div>
               <div class="tn-recipes"><b>What they build</b>${Object.values(Y.BUILDS).map((d) => `<span>${d.name}: ${Y.needText(d.need)}</span>`).join('')}</div>
-              <p class="fine" style="text-align:center">You have 🪙${DG.state.coins}</p>`;
+              <p class="fine" style="text-align:center">You have <i class="dcoin"></i>${DG.state.coins}</p>`;
             body.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
               const x = M[b.dataset.buy]; if (!DG.spend(x.price)) { DG.ui.toast('Not enough Dumpling Coins!'); DG.audio.play('bad'); return; }
               Y.materials()[b.dataset.buy] += x.pack; DG.save(); DG.audio.play('coin'); coinsChanged();
@@ -271,7 +271,7 @@
       cafe() {
         keeperSays('cafe', 'Bonjour! A coffee, perhaps?', 2.5); DG.audio.play('pop');
         shopModal('cafe', '<b>Monsieur Dumpling · Café Dumpling</b><p>Would you like a coffee for <b>3 Dumpling Coins</b>? It\'ll give you a little energy boost, no?</p>', (el, closeM) => {
-          el.querySelector('.tn-body').innerHTML = '<div class="tn-btns"><button class="btn ghost" data-a="no">Non, merci</button><button class="btn primary" data-a="yes">Oui! ☕ 🪙3</button></div>';
+          el.querySelector('.tn-body').innerHTML = '<div class="tn-btns"><button class="btn ghost" data-a="no">Non, merci</button><button class="btn primary" data-a="yes">Oui! ☕ <i class="dcoin"></i>3</button></div>';
           el.querySelector('[data-a=no]').onclick = () => { DG.audio.play('click'); closeM(); keeperSays('cafe', 'Another time, mon ami!', 2); };
           el.querySelector('[data-a=yes]').onclick = () => {
             if (!DG.spend(3)) { DG.ui.toast('Not enough Dumpling Coins!'); DG.audio.play('bad'); return; }
@@ -284,7 +284,7 @@
       bakers() {
         keeperSays('bakers', 'Welcome to The Baker\'s Arms!', 2.5); DG.audio.play('pop');
         shopModal('bakers', '<b>Innkeeper Rosie · The Baker\'s Arms</b><p>Would you like to stay for <b>20 Dumpling Coins</b>? You\'ll wake up with every need filled, and feeling strong: <b>+5 to all battle stats</b> for 20 minutes!</p>', (el, closeM) => {
-          el.querySelector('.tn-body').innerHTML = '<div class="tn-btns"><button class="btn ghost" data-a="no">No, thanks</button><button class="btn primary" data-a="yes">Yes, stay 🛏️ 🪙20</button></div>';
+          el.querySelector('.tn-body').innerHTML = '<div class="tn-btns"><button class="btn ghost" data-a="no">No, thanks</button><button class="btn primary" data-a="yes">Yes, stay 🛏️ <i class="dcoin"></i>20</button></div>';
           el.querySelector('[data-a=no]').onclick = () => { DG.audio.play('click'); closeM(); };
           el.querySelector('[data-a=yes]').onclick = () => {
             if (!DG.spend(20)) { DG.ui.toast('Not enough Dumpling Coins!'); DG.audio.play('bad'); return; }
@@ -596,14 +596,14 @@
       const back = hs.taken || 0, B = BROS[hs.who]; DG.addCoins(back + 10);
       DG.state.hsRound = hs.who + 1; hs = null; DG.state.hideSeek = null; DG.save(); coinsChanged();
       DG.audio.play('coin'); setTimeout(() => DG.audio.play('good'), 300); pet.hop = 1; pet.mood = 'joy'; pet.moodT = 2;
-      DG.ui.toast(`🪙 You got your ${back} Dumpling Coins back, plus 10 more!`, 'gold');
+      DG.ui.toast(`<i class="dcoin"></i> You got your ${back} Dumpling Coins back, plus 10 more!`, 'gold');
       say('Found them! 🎉', 2.2);
       const N = bro(); // the next brother turns up by the fountain
       if (N) setTimeout(() => { placeSneak(); for (let i = 0; i < 8; i++) puffs.push({ x: sneak.x + rand(-7, 7), y: sneak.y - rand(0, 16), t: 0, life: rand(0.5, 0.9), r: rand(4, 8) }); sneak.psst = 1.5; }, 2500);
     }
     /** No leaving town while one of them still has your coins. */
     function cantLeave() {
-      if (!hs) return false;
+      return false; // you can leave now: the Dumpling Police bring your coins back (see DG.policeReturn)
       DG.audio.play('bad'); DG.ui.toast('You can\'t leave Dumpling Town until you get your coins back!');
       say(hs.step === 'scroll' ? 'I need to solve the riddle first!' : `I have to find ${BROS[hs.who].name} first!`, 2); return true;
     }
@@ -865,7 +865,7 @@
               const first = DG.state.checkersDay !== todayKey();
               if (first) { DG.state.checkersDay = todayKey(); DG.addCoins(2); DG.save(); coinsChanged(); DG.audio.play('coin'); }
               DG.audio.play('fanfare');
-              status(first ? '<b>You win!</b> 🎉 Drafty hands over <b>2 Dumpling Coins</b> 🪙' : '<b>You win again!</b> 🎉 (You\'ve had today\'s coins. Come back tomorrow for more!)');
+              status(first ? '<b>You win!</b> 🎉 Drafty hands over <b>2 Dumpling Coins</b> <i class="dcoin"></i>' : '<b>You win again!</b> 🎉 (You\'ve had today\'s coins. Come back tomorrow for more!)');
               DRAFTY.say = 'Well played! Same time tomorrow?'; DRAFTY.sayT = 3;
             } else { DG.audio.play('sad'); status('<b>Drafty wins!</b> “King me! Good game!” Have another go any time.'); DRAFTY.say = 'Good game! Want a rematch?'; DRAFTY.sayT = 3; }
             btns.innerHTML = '<button class="btn primary" data-a="done">' + (win ? 'Yay!' : 'Okay') + '</button>';
@@ -1273,7 +1273,7 @@
     /** Back in town: a little reaction from your dumpling too. */
     function afterCookie(ck) {
       pet.mood = ck.mood; pet.moodT = 2.2; pet.hop = ck.good ? 1 : 0;
-      say({ honey: 'Mmm, honey!', ginger: 'Zoom zoom!', fortune: 'A fortune!', lucky: 'Coins! 🪙', burnt: '*cough cough*', salt: 'Bleh! Salty!', heavy: 'Oof...', butter: 'My crumb!', wafer: 'Aww, it crumbled.', jam: 'Sticky!', tummy: 'Ooh, my tummy...', crust: 'Hrrngh! Got it!' }[ck.id] || 'Yum!', 2);
+      say({ honey: 'Mmm, honey!', ginger: 'Zoom zoom!', fortune: 'A fortune!', lucky: 'Coins!', burnt: '*cough cough*', salt: 'Bleh! Salty!', heavy: 'Oof...', butter: 'My crumb!', wafer: 'Aww, it crumbled.', jam: 'Sticky!', tummy: 'Ooh, my tummy...', crust: 'Hrrngh! Got it!' }[ck.id] || 'Yum!', 2);
       GRANNY.say = ck.good ? 'Come back tomorrow, dear!' : 'Sorry, dear!'; GRANNY.sayT = 2.4;
       if (ck.id === 'jam') jamPrints.length = 0;
     }
@@ -1736,6 +1736,7 @@
     raf = requestAnimationFrame(frame);
 
     function close() {
+      if (hs) { hs = null; DG.policeReturn(900); } // left town while a brother still had your coins
       DG._townFriend = null; // home now: your new friend lives in the house
       DG.fx.leaveTown(); // the Ginger Snap's zip only lasts for this visit
       open_ = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
@@ -1744,4 +1745,23 @@
     }
   }
   DG.Town = { open };
+
+  /** You left town (or the game) while one of the hide-and-seek brothers still had your coins: the Dumpling Police
+      find them and bring them back. The game is called off, so that brother starts again from his invite next time
+      (brothers you've already caught stay caught). */
+  DG.policeReturn = (delay) => {
+    const h = DG.state && DG.state.hideSeek; if (!h) return false;
+    const back = h.taken || 0, who = (['Sneaky', 'Stealthy', 'Shifty'])[h.who] || 'A hide-and-seeker';
+    DG.state.hideSeek = null; if (back) DG.addCoins(back); DG.save();
+    setTimeout(() => {
+      DG.audio.play('coin');
+      DG.ui.modal({ title: '🚓 Dumpling Police Department', html: `<p>Good news! Our officers found your lost coins.</p>
+          <p style="font-size:1.15em;margin:10px 0"><b><i class="dcoin"></i> ${back} Dumpling Coins</b> have been returned to you.</p>
+          <p style="opacity:.8">${who} has been given a stern talking-to… but you might spot him back in town.</p>
+          <div style="display:flex;justify-content:center;margin-top:12px"><button class="btn primary pd-ok">Thank you, officers!</button></div>`,
+        onOpen(el, close) { el.querySelector('.pd-ok').onclick = () => close(); } });
+      if (DG.Home && DG.Home.renderHud) DG.Home.renderHud();
+    }, delay || 0);
+    return true;
+  };
 })(window.DG);

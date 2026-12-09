@@ -217,6 +217,14 @@ window.DG = window.DG || {};
     wizard:   { name: 'Wizard Robe',     icon: '🔮', price: 70, hat: true, desc: 'A starry robe and pointy hat.' },
     hawaii:   { name: 'Aloha Shirt',     icon: '🌺', price: 50, acc: 'shades', desc: 'A flowery shirt and cool shades.' },
   };
+  /* Dumpling Coins for real money: App Store in-app purchases (product ids must match the ones set up in App Store Connect) */
+  DG.COIN_PACKS = [
+    { id: 'coins_100',  coins: 100,  price: '$0.99' },
+    { id: 'coins_300',  coins: 300,  price: '$2.99' },
+    { id: 'coins_500',  coins: 500,  price: '$4.99' },
+    { id: 'coins_1000', coins: 1000, price: '$8.99', tag: 'Best value' },
+  ];
+  DG.SHOW_OUTFITS = false; // outfits are kept in the code but not offered in the Shop or Closet (and not drawn) for now
   DG.ACCESSORIES = {
     bow:      { name: 'Pink Bow',        icon: '🎀', price: 15, starter: true, tint: '#ff8fb4' },
     tinyhat:  { name: 'Tiny Top Hat',    icon: '🎩', price: 15, tint: '#7c7590' },
@@ -302,6 +310,9 @@ window.DG = window.DG || {};
     party:        { name: 'Party Time',         icon: '🎂', desc: 'Share a Celebration Cake.', coins: 5 },
     firstTrain:   { name: 'Warm-Up',            icon: '🏋️', desc: 'Finish a training session.', coins: 5 },
     tenPerfect:   { name: 'Ten Perfect Jumps',  icon: '🪢', desc: 'Land 10 perfect jumps in Jump Rope.', coins: 15 },
+    allButterflies: { name: 'Butterfly Master', icon: '🦋', desc: 'Catch every butterfly in Chopstick Hurdles on Hard.', coins: 25 },
+    balanceButterflies: { name: 'Butterfly Balancer', icon: '🦋', desc: 'Catch every butterfly in Steamer Balance on Hard.', coins: 25 },
+    ropeButterflies: { name: 'Butterfly Skipper', icon: '🦋', desc: 'Catch every butterfly in Dumpling Jump Rope on Hard.', coins: 25 },
     allTraining:  { name: 'Well-Rounded',       icon: '🌈', desc: 'Try all five training games.', coins: 15 },
     firstWin:     { name: 'First Arena Win',    icon: '🏆', desc: 'Win an arena battle.', coins: 20 },
     champion:     { name: 'Steamer Champion',   icon: '👑', desc: 'Defeat every arena opponent.', coins: 100 },

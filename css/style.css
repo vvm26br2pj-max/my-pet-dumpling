@@ -1697,7 +1697,7 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .fd-buy { display: inline-flex; align-items: center; gap: 5px; padding: 4px 16px; border-radius: 999px; font: inherit; font-weight: 800; font-size: 1em; color: #4a2c1a; cursor: pointer;
   background: linear-gradient(180deg, #fffdf7, #f2e6d2); border: 2px solid #e6d2b2; box-shadow: 0 2px 0 #d7bf99; }
 .fd-buy:disabled { opacity: 0.55; cursor: default; }
-.fd-coin { display: inline-block; width: 1.05em; height: 1.05em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff, #b9c0c9 45%, #6d7682); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+.fd-coin { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; background: url("../img/coin.webp?v=3") center / contain no-repeat; }
 .fd-coin.big { width: 1.4em; height: 1.4em; }
 .fd-free { padding: 3px 18px; border-radius: 8px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #5fc35a, #2f9a37); box-shadow: 0 2px 0 #23772a; text-shadow: 0 1px 0 rgba(0, 60, 0, 0.5); transform: rotate(-3deg); }
 .fd-free::before, .fd-free::after { content: '✨'; margin: 0 4px; font-size: 0.8em; }
@@ -2726,3 +2726,31 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 .st-hint { margin: 6px 0 0; font-size: 0.68em; font-weight: 600; opacity: 0.6; text-align: center; white-space: normal; }
 .st-tip { font-size: 0.7em; }
+
+/* coin packs in the shop */
+.sh-coins { display: flex; align-items: center; justify-content: center; }
+.sh-coins .sh-ico { width: 46px; height: 46px; }
+.sh-coins .sh-ico + .sh-ico { margin-left: -24px; }
+.sh-buy.sh-real { background: linear-gradient(#5fc46a, #3f9e4a); color: #fff; }
+
+/* the Dumpling Coin: one picture everywhere */
+.dcoin { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; background: url("../img/coin.webp?v=3") center / contain no-repeat; }
+
+/* "+2 Strength" stamped over the training results */
+.t-stamp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+.t-stamp span { font: 800 clamp(40px, 13vw, 72px)/1 Fredoka, sans-serif; white-space: nowrap; transform: rotate(-8deg) scale(1); opacity: 0;
+  animation: t-stamp 2.6s cubic-bezier(.2,.9,.3,1.2) .3s forwards; }
+.t-stamp i { font-style: normal; display: inline-block; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; text-shadow: 0 4px 0 rgba(90,50,30,.35), 0 0 18px rgba(255,255,255,.8); }
+@keyframes t-stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(3); } 14% { opacity: 1; transform: rotate(-8deg) scale(.92); } 22% { transform: rotate(-8deg) scale(1.06); }
+  30%, 80% { opacity: 1; transform: rotate(-8deg) scale(1); } 100% { opacity: 0; transform: rotate(-8deg) scale(1.08) translateY(-30px); } }
+
+/* stat badges on the Training Grounds cards (sharp, drawn in CSS) */
+.tg-chip { height: 100%; display: inline-flex; align-items: center; gap: 0.3em; padding: 0 0.9em 0 0.55em; border-radius: 999px; font-size: 3.6cqw; white-space: nowrap;
+  background: linear-gradient(180deg, var(--c1), var(--c2)); box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -3px 0 rgba(0,0,0,0.12), 0 2px 4px rgba(90,60,30,0.25); }
+.tg-chip i { font-style: normal; font-size: 1.15em; filter: drop-shadow(0 1px 0 rgba(0,0,0,0.2)); }
+.tg-chip b { font: 800 1em/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: 0.14em var(--c3); paint-order: stroke fill; letter-spacing: 0.01em; }
+.tg-chip-agility  { --c1: #8fdcb8; --c2: #5cbf93; --c3: #2e8a63; }
+.tg-chip-defense  { --c1: #93c3fb; --c2: #5c97ea; --c3: #2f62b3; }
+.tg-chip-focus    { --c1: #d3acfe; --c2: #a573ec; --c3: #6e3fb5; }
+.tg-chip-stamina  { --c1: #dbe894; --c2: #afc853; --c3: #6f8a1e; }
+.tg-chip-strength { --c1: #f9b386; --c2: #ee8247; --c3: #b4501c; }

@@ -58,7 +58,7 @@
       DG.save();
       if (DG.Home) DG.Home.renderHud();
       const msg = el.querySelector('#wk-msg');
-      msg.innerHTML = `<b>${early ? 'Back home!' : 'What a lovely walk!'}</b> 💖 +${happy} happiness · ⚡ −${energyCost} energy${res.coins ? ` · 🪙 +${res.coins}` : ''}${res.splashes ? ` · 💦 ${res.splashes} muddy splash${res.splashes > 1 ? 'es' : ''}` : ''}
+      msg.innerHTML = `<b>${early ? 'Back home!' : 'What a lovely walk!'}</b> 💖 +${happy} happiness · ⚡ −${energyCost} energy${res.coins ? ` · <i class="dcoin"></i> +${res.coins}` : ''}${res.splashes ? ` · 💦 ${res.splashes} muddy splash${res.splashes > 1 ? 'es' : ''}` : ''}
         <br><small>🌼 ${res.flowers} flowers sniffed · 👋 ${res.friends} friends met · 🦋 ${res.butterflies} butterflies</small>`;
       el.querySelector('.modal-btns .btn').textContent = 'Go home 🏠';
       DG.audio.play(early ? 'good' : 'fanfare');
@@ -217,7 +217,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.85)'; DG.roundRect(ctx, 20, 16, 240, 16, 8); ctx.fill();
       ctx.fillStyle = '#7fd8a6'; DG.roundRect(ctx, 20, 16, Math.max(16, 240 * prog), 16, 8); ctx.fill();
       ctx.font = '600 13px Fredoka, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = night ? '#fff' : '#5a4636';
-      ctx.fillText(`🪙 ${res.coins}   🌼 ${res.flowers}   👋 ${res.friends}`, 272, 29);
+      DG.coinText(ctx, `🪙 ${res.coins}   🌼 ${res.flowers}   👋 ${res.friends}`, 272, 29, (t, x, y) => ctx.fillText(t, x, y));
     }
     return close;
   }

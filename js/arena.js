@@ -61,7 +61,7 @@
           <header class="ar-top">
             <button class="ar-pill" id="a-home"><span aria-hidden="true">🏠</span> Home</button>
             <h2 class="ar-pill ar-title"><span aria-hidden="true">🏟️</span> Steamer Arena</h2>
-            <div class="ar-pill ar-coins"><span aria-hidden="true">🪙</span> <b>${st.coins}</b></div>
+            <div class="ar-pill ar-coins"><span aria-hidden="true"><i class="dcoin"></i></span> <b>${st.coins}</b></div>
           </header>
         </div>
         ${hasThree ? '' : '<p class="note warn">The 3D arena needs the three.js library, which loads from the internet. Please connect once and reload the page.</p>'}
@@ -89,7 +89,7 @@
             <button class="ar-arrow r" data-step="1" aria-label="Next opponent">›</button>
           </div>
           <div class="ar-dots">${DG.OPPONENTS.map((o, i) => `<button class="ar-dot" data-k="${i}" aria-label="Opponent ${i + 1}"></button>`).join('')}</div>
-          <p class="ar-fine">Win to unlock the next challenger. Each opponent gives 🪙1 for your first win against them each day.</p>
+          <p class="ar-fine">Win to unlock the next challenger. Each opponent gives <i class="dcoin"></i>1 for your first win against them each day.</p>
         </div>
         <div class="ar-section">
           <img class="ar-ribbon" src="img/ar_rib_mp.webp?v=1" alt="Multiplayer">
@@ -2961,7 +2961,7 @@
       cls: won ? 'ar-win-modal' : '', title: won ? '' : (match.practice ? 'Practice: ' : '') + titles[result], dismissable: false,
       html: `${won ? `<div class="ar-win-head"><div class="ar-win-stars" aria-hidden="true">⭐ ⭐ ⭐</div><h2>${match.practice ? 'Practice ' : ''}VICTORY!</h2>
           <p class="ar-win-cheer">${pick(CHEERS)} <b>${DG.ui.esc(a.name)}</b> beat <b>${DG.ui.esc(b.name)}</b>!</p></div>` : ''}<p>${DG.ui.esc(a.name)} ${Math.round((a.hp / a.maxHp) * 100)}% health · ${DG.ui.esc(b.name)} ${Math.round((b.hp / b.maxHp) * 100)}% health${match.how === 'time' ? ' (time ran out — higher health % wins)' : ''}</p>
-        ${coins ? `<p class="gain">+${coins} 🪙 Dumpling Coin${coins === 1 ? '' : 's'}</p>` : ''}
+        ${coins ? `<p class="gain">+${coins} <i class="dcoin"></i> Dumpling Coin${coins === 1 ? '' : 's'}</p>` : ''}
         ${lines.map((l) => `<p>${l}</p>`).join('')}
         ${match.mode === 'tap'
           ? `<p class="fine">Tap controls · Blocked <b>${match.stats.blocks}</b> 🔵 · Dodged <b>${match.stats.dodges}</b> 🔴 · Specials used <b>${match.stats.specials}</b> · Best combo <b>${match.stats.maxCombo}</b></p>`
@@ -2986,7 +2986,7 @@
         <h2 class="champ-title"><span class="champ-l1">${word('GRAND', 1.5)}</span><span class="champ-l2">${word('CHAMPION!', 1.85)}</span></h2>
         <canvas class="champ-pet" width="300" height="220" aria-hidden="true"></canvas>
         <p class="champ-sub"><b>${esc(fighter.name)}</b> beat the <b>${esc(match.opp.name)}</b> and is the best dumpling in the Steamer Arena!</p>
-        <p class="champ-prize">🏆 <b>Champion Trophy</b> won! <b class="champ-coins">+20 🪙</b><br><small>It's standing in the top-left corner of your room.</small></p>
+        <p class="champ-prize">🏆 <b>Champion Trophy</b> won! <b class="champ-coins">+20 <i class="dcoin"></i></b><br><small>It's standing in the top-left corner of your room.</small></p>
         <div class="champ-btns"><button class="btn primary" data-k="home">🏠 See my trophy</button><button class="btn ghost" data-k="next">Continue</button></div>
       </div>`;
     document.getElementById('modal-root').appendChild(ov);

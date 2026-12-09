@@ -36,6 +36,7 @@
       if (info) DG._holdMilestones = true;
       DG.ui.show('home');
       if (info) DG.Menus.welcomeBack(info);
+      if (DG.policeReturn) DG.policeReturn(info ? 2500 : 900); // closed the game while a hide-and-seeker had your coins
     } else DG.ui.show('adopt');
 
     setInterval(tick, 1000);

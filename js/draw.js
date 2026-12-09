@@ -170,16 +170,18 @@
     }
 
     // outfit: worn by the player's own dumpling (recognised by its look) unless one is passed in
-    const pet = DG.pet && DG.pet(), outfit = o.outfit !== undefined ? o.outfit : (pet && o.look && o.look === pet.look ? pet.outfit : null);
+    const pet = DG.pet && DG.pet(), outfit = !DG.SHOW_OUTFITS ? null : o.outfit !== undefined ? o.outfit : (pet && o.look && o.look === pet.look ? pet.outfit : null);
     const OF = outfit && DG.OUTFITS && DG.OUTFITS[outfit];
     if (OF && !o.back) wearOutfit(ctx, outfit, type, u, g);
     if (o.back) backView(ctx, o, u, g, col); else face(ctx, o, u, g, t); // seen from behind (running away from the camera): no face
     if (o.drum) drumArms(ctx, u, col, ol, o.drum);
-    if (o.trait === 'strength') drawPowerBand(ctx, u, g, t, type);
-    if (o.trait === 'agility') drawScarf(ctx, u, g, t);
-    if (OF && OF.hat) outfitHat(ctx, outfit, type, u, g);
-    else if (OF && OF.acc) accessory(ctx, OF.acc, u, g, t, type);
-    else if (o.accessory) accessory(ctx, o.accessory, u, g, t, type);
+    // what it wears keeps to the same side when it turns round (the scarf's tail, a feather, a bow...)
+    const keep = (fn) => { ctx.save(); if (ctx.getTransform().a < 0) ctx.scale(-1, 1); fn(); ctx.restore(); };
+    if (o.trait === 'strength') keep(() => drawPowerBand(ctx, u, g, t, type));
+    if (o.trait === 'agility') keep(() => drawScarf(ctx, u, g, t));
+    if (OF && OF.hat) keep(() => outfitHat(ctx, outfit, type, u, g));
+    else if (OF && OF.acc) keep(() => accessory(ctx, OF.acc, u, g, t, type));
+    else if (o.accessory) keep(() => accessory(ctx, o.accessory, u, g, t, type));
     if (o.coffee) coffeeCup(ctx, u, col, ol, t, type);
     ctx.restore();
   }
@@ -240,6 +242,18 @@
     const base = (g.top + Math.min(H.lift, (g.eyeY - g.top) * 0.4)) * u; // the hat's bottom edge rests a little below the top of the head, clear of the eyes
     ctx.drawImage(im, -w / 2, base - h, w, h);
   }
+  /* the Dumpling Coin, for canvas text: "+1 🪙" draws the coin picture in place of the emoji */
+  const coinImg = new Image(); coinImg.src = (window.DG_ASSETS && window.DG_ASSETS['img/coin.webp']) || 'img/coin.webp?v=3';
+  DG.coinImg = coinImg;
+  DG.coinText = (ctx, s, x, y, paint) => {
+    s = String(s); if (!s.includes('🪙') || !coinImg.complete || !coinImg.naturalWidth) return paint(s, x, y);
+    const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font), size = m ? +m[1] : 16, cw = size * 1.08, parts = s.split('🪙'), al = ctx.textAlign;
+    const w = parts.reduce((a, p) => a + ctx.measureText(p).width, 0) + cw * (parts.length - 1);
+    let cx = al === 'center' ? x - w / 2 : (al === 'right' || al === 'end') ? x - w : x;
+    ctx.textAlign = 'left';
+    parts.forEach((p, i) => { if (p) { paint(p, cx, y); cx += ctx.measureText(p).width; } if (i < parts.length - 1) { ctx.drawImage(coinImg, cx + size * 0.04, y - size * 0.86, size, size); cx += cw; } });
+    ctx.textAlign = al;
+  };
   DG.outfitArtReady = () => Object.keys(DG.OUTFITS || {}).every((id) => ofImg(id + '_body'));
 
   /** The back of the dumpling: a soft seam and a little shading where the face would be. */
@@ -379,8 +393,9 @@
         ctx.fillStyle = 'rgba(150,95,60,0.6)';
         [[-0.05, -0.02], [0.05, -0.03], [0, 0.04]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.arc(cx + dx * u, cy + dy * u, 0.022 * u, 0, TAU); ctx.fill(); });
       } else if (cheeks === 'bandage') {
-        if (s > 0) {
-          ctx.save(); ctx.translate(cx, cy - 0.02 * u); ctx.rotate(-0.5);
+        const turned = ctx.getTransform().a < 0; // keep the plaster on the same cheek when it turns round
+        if (turned ? s < 0 : s > 0) {
+          ctx.save(); ctx.translate(cx, cy - 0.02 * u); if (turned) ctx.scale(-1, 1); ctx.rotate(-0.5);
           ctx.fillStyle = '#f3c89a'; ctx.strokeStyle = '#c99868'; ctx.lineWidth = Math.max(1, 0.015 * u);
           roundRect(ctx, -0.15 * u, -0.05 * u, 0.3 * u, 0.1 * u, 0.04 * u); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#ffe3c4'; roundRect(ctx, -0.05 * u, -0.045 * u, 0.1 * u, 0.09 * u, 0.015 * u); ctx.fill();
@@ -862,11 +877,13 @@
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (p.vx || 0) * 0.08, p.y - (p.vy || 0) * 0.08); ctx.stroke();
     } else if (p.kind === 'text' || p.kind === 'emoji') {
       ctx.font = `${p.bold ? '700' : '600'} ${p.size}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-      if (p.kind === 'text') {
-        ctx.lineWidth = Math.max(5, p.size * 0.34); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.strokeText(p.text, p.x, p.y);
-        ctx.lineWidth = Math.max(2.5, p.size * 0.14); ctx.strokeStyle = INK; ctx.strokeText(p.text, p.x, p.y);
-      }
-      ctx.fillStyle = p.color || '#5a4636'; ctx.fillText(p.text, p.x, p.y);
+      DG.coinText(ctx, p.text, p.x, p.y, (t, x, y) => {
+        if (p.kind === 'text') {
+          ctx.lineWidth = Math.max(5, p.size * 0.34); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.strokeText(t, x, y);
+          ctx.lineWidth = Math.max(2.5, p.size * 0.14); ctx.strokeStyle = INK; ctx.strokeText(t, x, y);
+        }
+        ctx.fillStyle = p.color || '#5a4636'; ctx.fillText(t, x, y);
+      });
     } else if (p.kind === 'steam') {
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.5 - p.life / p.max), 0, TAU); ctx.fill();

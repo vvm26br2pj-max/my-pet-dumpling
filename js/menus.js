@@ -262,7 +262,7 @@
       const [x, y] = TOY_CARDS[id], t = DG.TOYS[id], have = own.includes(id), h = id === 'blocks' || id === 'kite' ? 322 : 300;
       const pos = `left:${pct(x, 960)};top:${pct(y, 1639)};width:${pct(436, 960)};height:${pct(h, 1639)}`;
       return have ? `<button class="tb-spot" data-toy="${id}" style="${pos}" aria-label="Play with the ${t.name}"></button>`
-        : `<div class="tb-spot locked" style="${pos}"><span>🔒 Shop · 🪙${t.price}</span></div>`;
+        : `<div class="tb-spot locked" style="${pos}"><span>🔒 Shop · <i class="dcoin"></i>${t.price}</span></div>`;
     };
     DG.ui.modal({
       cls: 'tb-modal no-fit', dismissable: true,
@@ -293,7 +293,8 @@
     return true;
   }
   function shop(tab) {
-    tab = { food: 'outfits', arenas: 'decor' }[tab] || tab || 'outfits';
+    tab = { food: 'accessories', arenas: 'decor' }[tab] || tab || 'accessories';
+    if (tab === 'outfits' && !DG.SHOW_OUTFITS) tab = 'accessories';
     const st = DG.state, inv = st.inventory, p = DG.pet();
     if (!inv.outfits) inv.outfits = [];
     let page = 0, stopPeek = null;
@@ -309,7 +310,11 @@
       toys:        { label: 'Toys',        note: 'Toys go in the toy basket. Playing makes your dumpling happy!' },
       decor:       { label: 'Decor',       note: 'Show or hide decorations with the House button.' },
     };
+    TABS.coins = { label: 'Coins', note: 'Get more Dumpling Coins!' };
+    if (!DG.SHOW_OUTFITS) delete TABS.outfits; // outfits are put away for now (still in the game's code, just not offered)
     const items = () => {
+      if (tab === 'coins') return DG.COIN_PACKS.map((x) => ({ cat: 'coins', id: x.id, name: `${x.coins} Coins`, real: x.price, tag: x.tag,
+        art: `<span class="sh-coins">${ico('coin').repeat(x.coins >= 1000 ? 3 : x.coins >= 300 ? 2 : 1)}</span>` })); // a bigger pile for a bigger pack
       if (tab === 'outfits') return Object.entries(DG.OUTFITS).map(([id, x]) => ({ cat: 'outfits', id, name: x.name, price: x.price, own: inv.outfits.includes(id), art: `<canvas class="sh-cv" data-outfit="${id}" width="160" height="120"></canvas>` }));
       if (tab === 'accessories') return Object.entries(DG.ACCESSORIES).filter(([, x]) => !x.award).map(([id, x]) => ({ cat: 'accessories', id, name: x.name, price: x.price, own: inv.accessories.includes(id), art: `<img src="${A(`img/col/a-${id}.webp`)}" alt="">` }));
       if (tab === 'toys') return Object.entries(DG.TOYS).filter(([, x]) => x.price > 0).map(([id, x]) => ({ cat: 'toys', id, name: x.name, price: x.price, own: inv.toys.includes(id), art: `<canvas class="sh-cv" data-toy="${id}" width="120" height="120"></canvas>` }));
@@ -324,7 +329,7 @@
     const card = (it, k) => `<div class="sh-card sh-c-${tab}">
         ${it.tag ? `<i class="sh-tag">${it.tag}</i>` : ''}<div class="sh-art">${it.art}</div>
         <b class="sh-name">${esc(it.name)}</b>
-        ${it.own ? '<span class="sh-owned">Owned ✓</span>' : it.why ? `<span class="sh-lock">🔒 ${esc(it.why)}</span>`
+        ${it.real ? `<button class="sh-buy sh-real" data-k="${k}">${it.real}</button>` : it.own ? '<span class="sh-owned">Owned ✓</span>' : it.why ? `<span class="sh-lock">🔒 ${esc(it.why)}</span>`
           : `<button class="sh-buy" data-k="${k}" ${st.coins < it.price ? 'data-poor="1"' : ''}><i class="fd-coin"></i>${it.price}</button>`}
       </div>`;
     const render = (el) => {
@@ -347,6 +352,7 @@
       if (tab === 'outfits' && !DG.outfitArtReady()) setTimeout(() => { if (el.isConnected) render(el); }, 200);
       el.querySelectorAll('.sh-buy').forEach((b) => (b.onclick = () => {
         const it = all[+b.dataset.k];
+        if (it.cat === 'coins') { DG.audio.play('click'); return DG.coinStore.buy(it.id, () => { if (el.isConnected) render(el); }); }
         if (it.cat === 'abilities') {
           const r = DG.buyMove(it.id);
           if (!r.ok) { DG.ui.toast(r.why.startsWith('Needs') ? 'Not enough Dumpling Coins yet — battle or earn trophies to get more!' : r.why); DG.audio.play('bad'); return; }
@@ -366,7 +372,7 @@
           <div class="sh-top"><div class="sh-awning"></div><div class="sh-sign"><span class="sh-store">${`<img src="${A('img/cl_shop.webp')}" alt="">`}</span><h2>Dumpling Shop</h2></div>
             <div class="sh-peek"><canvas id="sh-pet" width="240" height="110"></canvas></div><div class="sh-counter" aria-hidden="true"></div></div>
           <div class="sh-body">
-            <div class="sh-tabs">${Object.entries(TABS).map(([k, x]) => `<button class="sh-tab sh-t-${k} ${k === tab ? 'on' : ''}" data-tab="${k}">${ico(k)}<span>${x.label}</span></button>`).join('')}</div>
+            <div class="sh-tabs">${Object.entries(TABS).map(([k, x]) => `<button class="sh-tab sh-t-${k} ${k === tab ? 'on' : ''}" data-tab="${k}">${ico(k === 'coins' ? 'coin' : k)}<span>${x.label}</span></button>`).join('')}</div>
             <div class="sh-coinline">${ico('coin')}<b id="sh-coins"></b> Dumpling Coins</div>
             <div class="sh-pick"><button class="dc-arrow" data-pg="-1" aria-label="Previous">‹</button><div class="sh-grid" id="sh-grid"></div><button class="dc-arrow" data-pg="1" aria-label="Next">›</button></div>
             <div class="dc-dots" id="sh-dots"></div>
@@ -393,7 +399,8 @@
     const st = DG.state, p = DG.pet(), inv = st.inventory;
     if (!p.look) p.look = { color: 'classic', eyes: 'round', cheeks: 'blush' };
     if (!inv.outfits) inv.outfits = [];
-    let raf = 0, tab = startTab || 'outfits', page = 0, pokeT = -9;
+    let raf = 0, tab = startTab || (DG.SHOW_OUTFITS ? 'outfits' : 'accessories'), page = 0, pokeT = -9;
+    if (tab === 'outfits' && !DG.SHOW_OUTFITS) tab = 'accessories';
     const PER = 9;
     const img = (n) => `<img class="dc-ico" src="${(window.DG_ASSETS && window.DG_ASSETS[`img/cl_${n}.webp`]) || `img/cl_${n}.webp?v=1`}" alt="">`;
     const TABS = {
@@ -403,6 +410,7 @@
       cheeks:      { label: 'Cheeks',      title: 'Cheeks',      sub: 'Pick your cheeks' },
       color:       { label: 'Color',       title: 'Color',       sub: 'Choose a color for your dumpling' },
     };
+    if (!DG.SHOW_OUTFITS) delete TABS.outfits;
     /* every option, drawn on your own dumpling */
     const items = () => {
       if (tab === 'outfits') return [{ id: '', name: 'No outfit', on: !p.outfit, look: { outfit: null } }].concat(Object.entries(DG.OUTFITS).map(([id, x]) => {
@@ -412,7 +420,7 @@
       if (tab === 'accessories') {
         // the look earned from training at the Large stage: tap it to take it off or put it back on (worn alongside any accessory)
         const earned = p.trait && DG.TRAITS[p.trait] ? [{ id: '__trait', name: DG.TRAITS[p.trait].name, on: !p.traitOff, trait: true, look: { trait: p.trait, accessory: null, outfit: null } }] : [];
-        return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(earned, Object.entries(DG.ACCESSORIES).map(([id, x]) => {
+        return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(earned, Object.entries(DG.ACCESSORIES).filter(([id, x]) => !x.secret || inv.accessories.includes(id)).map(([id, x]) => { // secret prizes stay hidden until won
           const own = inv.accessories.includes(id);
           return { id, name: own ? x.name : x.award ? x.award : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
         }));
@@ -428,7 +436,7 @@
         <div class="dc-pick">
           <button class="dc-arrow" data-pg="-1" ${page ? '' : 'disabled'} aria-label="Previous">‹</button>
           <div class="cl-grid">${show.map((it, k) => `<button class="cl-it ${it.on ? 'on' : ''} ${it.locked ? 'locked' : ''}" data-id="${it.id}" data-k="${page * PER + k}" title="${esc(it.full || it.name)}">
-            <canvas width="150" height="120"></canvas>${it.on ? '<span class="cl-check">✓</span>' : ''}${it.locked ? '<span class="cl-lock">🔒</span>' : ''}<small>${esc(it.name)}</small></button>`).join('')}</div>
+            <canvas width="150" height="120"></canvas>${it.on ? '<span class="cl-check">✓</span>' : ''}${it.locked ? '<span class="cl-lock">🔒</span>' : ''}<small>${esc(it.name).replace(/🪙/g, '<i class="dcoin"></i>')}</small></button>`).join('')}</div>
           <button class="dc-arrow" data-pg="1" ${page < np - 1 ? '' : 'disabled'} aria-label="Next">›</button>
         </div>
         <div class="dc-dots">${np > 1 ? Array.from({ length: np }, (_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('') : ''}</div>`;
@@ -491,7 +499,7 @@
             const it = items()[+b.dataset.k];
             if (it.locked) {
               const x = tab === 'outfits' ? DG.OUTFITS[it.id] : DG.ACCESSORIES[it.id];
-              DG.ui.toast(x.award ? `🔒 ${x.icon} ${x.name}: ${x.award}` : `🔒 ${x.icon} ${x.name} is in the Shop for 🪙${x.price}`); DG.audio.play('bad'); return;
+              DG.ui.toast(x.award ? `🔒 ${x.icon} ${x.name}: ${x.award}` : `🔒 ${x.icon} ${x.name} is in the Shop for <i class="dcoin"></i>${x.price}`); DG.audio.play('bad'); return;
             }
             if (it.trait) { p.traitOff = !p.traitOff; DG.audio.play('pop'); poke(); DG.save(); draw(); return; }
             if (tab === 'outfits') p.outfit = it.id || null;
@@ -601,7 +609,7 @@
       return `<div class="dc-head"><span class="dc-hicon">${ico(T.icon)}</span><div><h3>${T.title}</h3><p>${T.sub}</p></div></div>
         <div class="dc-pick">
           <button class="dc-arrow" data-pg="-1" ${page ? '' : 'disabled'} aria-label="Previous">‹</button>
-          <div class="dc-sws ${tab === 'walls' ? 'plain' : ''}">${show.map((it) => `<button class="dc-it ${it.on ? 'on' : ''} ${it.locked ? 'locked' : ''}" data-id="${it.id}" title="${esc(it.name)}">${it.html}<span class="dc-check" aria-hidden="true">✓</span>${tab === 'walls' ? '' : `<small>${esc(it.name)}</small>`}</button>`).join('')}</div>
+          <div class="dc-sws ${tab === 'walls' ? 'plain' : ''}">${show.map((it) => `<button class="dc-it ${it.on ? 'on' : ''} ${it.locked ? 'locked' : ''}" data-id="${it.id}" title="${esc(it.name)}">${it.html}<span class="dc-check" aria-hidden="true">✓</span>${tab === 'walls' ? '' : `<small>${esc(it.name).replace(/🪙/g, '<i class="dcoin"></i>')}</small>`}</button>`).join('')}</div>
           <button class="dc-arrow" data-pg="1" ${page < pages - 1 ? '' : 'disabled'} aria-label="Next">›</button>
         </div>
         <div class="dc-dots">${pages > 1 ? Array.from({ length: pages }, (_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('') : ''}</div>`;
@@ -645,7 +653,7 @@
           pn.querySelectorAll('.dc-it').forEach((b) => (b.onclick = (e) => {
             const id = b.dataset.id;
             if (tab === 'decor') {
-              if (b.classList.contains('locked')) { const x = DG.DECOR[id]; DG.ui.toast(`${x.icon} ${x.name}: ${x.award || `in the Shop for 🪙${x.price}`}`); return; }
+              if (b.classList.contains('locked')) { const x = DG.DECOR[id]; DG.ui.toast(`${x.icon} ${x.name}: ${x.award || `in the Shop for <i class="dcoin"></i>${x.price}`}`); return; }
               const eq = st.equipped.decor, i = eq.indexOf(id); if (i >= 0) eq.splice(i, 1); else eq.push(id);
             } else {
               const key = { walls: 'wall', patterns: 'pattern', floors: 'floor', curtains: 'curtain' }[tab];
@@ -732,7 +740,7 @@
       title: `🏆 Trophies (${ids.filter((i) => a[i]).length}/${ids.length})`, wide: true,
       html: `<div class="ach-grid">${ids.map((id) => {
         const x = DG.ACHIEVEMENTS[id];
-        return `<div class="ach ${a[id] ? 'got' : ''}"><div class="ach-ico">${a[id] ? x.icon : '🔒'}</div><b>${x.name}</b><small>${x.desc}</small><small class="coin">🪙 ${x.coins}</small></div>`;
+        return `<div class="ach ${a[id] ? 'got' : ''}"><div class="ach-ico">${a[id] ? x.icon : '🔒'}</div><b>${x.name}</b><small>${x.desc}</small><small class="coin"><i class="dcoin"></i> ${x.coins}</small></div>`;
       }).join('')}</div>`,
       buttons: [{ label: 'Close', cls: 'primary' }],
     });
@@ -760,7 +768,7 @@
             <li><b>Battle (keyboard):</b> WASD/arrows move, J attack (tap 3 times for a combo, hold for a charged Smash), K block (hold), Space dodge, L special, I second move, O ultimate. Esc pauses.</li>
             <li><b>Battle tricks:</b> block just before a hit to <b>Parry</b>, or dodge at the last moment for a <b>Perfect Dodge</b>. Both slow time and make your next hit critical. A fully charged Smash breaks through blocks.</li>
             <li><b>Battle (phone):</b> drag anywhere on the left to move; tap the big buttons on the right. Turn your phone sideways for a bigger arena.</li>
-            <li><b>Rewards:</b> earn Dumpling Coins from battles, trophies and care challenges; spend them in the Shop. Each training game raises its skill once a day: Easy +1, Medium +1.5, Hard +2.</li>
+            <li><b>Rewards:</b> earn Dumpling Coins from battles, trophies and care challenges; spend them in the Shop. Each training game raises its skill once a day: Easy +1, Medium +2, Hard +3.</li>
             <li><b>Start over:</b> the 🐣 button at the bottom of Settings lets you adopt a brand new baby dumpling.</li>
           </ul></details>
         <p class="save-note">💾 Your save lives in <b>this browser</b> on this device and is saved automatically. Clearing browser data or using a different browser starts fresh.</p>

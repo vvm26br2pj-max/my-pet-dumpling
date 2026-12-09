@@ -215,7 +215,7 @@
           <div class="pet-sub"><span class="badge" id="h-stage"></span> <span id="h-age"></span><span class="pers-sep"> · </span><span class="pers-line"><span id="h-pers"></span></span></div>
         </div>
         <div class="top-right">
-          <div class="coins" title="Dumpling Coins"><span class="coin-ico">🪙</span><b id="h-coins">0</b></div>
+          <div class="coins" title="Dumpling Coins"><span class="coin-ico"><i class="dcoin"></i></span><b id="h-coins">0</b></div>
           ${TROPHY_IN_HEADER ? '<button class="icon-btn trophy-btn" id="h-trophy" aria-label="Trophies" title="Trophies"><span></span></button>' : ''}
           <button class="icon-btn" id="h-settings" aria-label="Settings">⚙️</button>
         </div>
@@ -682,7 +682,7 @@
     const pc = root.querySelector('#play-count'); if (pc) pc.textContent = play.count;
     if (play.count % 5 === 0) {
       const c = DG.careCoins(3);
-      DG.ui.toast(c ? `🎉 Play challenge: ${play.count} plays! +${c} 🪙` : `🎉 ${play.count} plays! (Today's care coins are maxed — still fun!)`, c ? 'gold' : '');
+      DG.ui.toast(c ? `🎉 Play challenge: ${play.count} plays! +${c} <i class="dcoin"></i>` : `🎉 ${play.count} plays! (Today's care coins are maxed — still fun!)`, c ? 'gold' : '');
       if (c) DG.audio.play('coin');
     }
     renderHud();
@@ -978,7 +978,7 @@
           p.care.baths++; DG.state.counters.baths++;
           DG.unlock('firstBath');
           const c = DG.careCoins(3);
-          msg.innerHTML = `✨ All clean! ${pname()} is squeaky clean and happy. ${c ? `<b>+${c} 🪙</b>` : ''}`;
+          msg.innerHTML = `✨ All clean! ${pname()} is squeaky clean and happy. ${c ? `<b>+${c} <i class="dcoin"></i></b>` : ''}`;
           DG.audio.play('fanfare');
           for (let k = 0; k < 14; k++) fx.push({ kind: 'star', x: cx + rand(-120, 120), y: cy - rand(20, 260), vy: -20, size: rand(6, 12), life: 1.5, max: 1.5 });
           DG.save(); renderHud();

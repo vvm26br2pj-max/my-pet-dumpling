@@ -6,7 +6,7 @@
   const jumpDuration = 0.62;
   const slideDuration = 0.7;
   const lanes = [0, 1, 2];
-  const BUTTERFLIES = 67; // every round has exactly this many
+  const BUTTERFLIES = 50; // every round has exactly this many
   const AHEAD = 1.5; // how far up the road obstacles first appear
   const pool = {
     jump: ['chop', 'puddle'],
@@ -1013,44 +1013,27 @@
         shadow: false, mood: 'joy', squash: Math.sin(time * 3 + o.ph) * .025 });
     }
 
-    // A dumpling floating on a column of steam at head height: slide under it.
+    // A dumpling bouncing high, straight up and down in the lane: slide under it.
     function flyer(o, p, u) {
-      if (!o.kind) {
-        o.kind = ['bao', 'soup', 'gyoza'][Math.floor(Math.random() * 3)]; o.ph = Math.random() * 6;
-        g.flyCount = (g.flyCount || 0) + 1;
-        o.say = g.flyCount % 2 ? 'Wee... I\'m flying!' : 'I\'m a flying talking dumpling.';
-      }
-      const bob = (Math.sin(time * 2.4 + o.ph) * .07 + Math.sin(time * 5.3 + o.ph * 2) * .015) * u;
-      const lift = u * .8 + bob;
-      shadeAt(p, .34 - bob / u * .8, .07, .16 - bob / u * .6);
-      const size = u * .82;
-      // Levitating wobble: a slow tilt and sway about its middle, on top of the bob.
-      const tilt = Math.sin(time * 1.9 + o.ph) * .13 + Math.sin(time * 4.7 + o.ph * 3) * .03;
-      const sway = Math.sin(time * 1.3 + o.ph * 1.7) * u * .05;
-      const pivotY = p.y - lift - size * .45;
-      ctx.save();
-      ctx.translate(p.x + sway, pivotY); ctx.rotate(tilt); ctx.translate(-p.x, -pivotY);
-      DG.draw.dumpling(ctx, { type: o.kind, x: p.x, y: p.y, t: time, size, shadow: false,
-        mood: 'joy', hop: lift, squash: Math.sin(time * 2.4 + o.ph + 1.2) * .025 });
-      ctx.restore();
-      // Speech bubble, once it's close enough to read.
-      const font = Math.min(u * .16, 17);
-      const show = Math.min(1, (o.z - .02) / .12);
+      if (!o.kind) { o.kind = ['bao', 'soup', 'gyoza'][Math.floor(Math.random() * 3)]; o.ph = Math.random(); }
+      const cyc = (time * 1.25 + o.ph) % 1, b = Math.sin(cyc * Math.PI); // 0 on the ground, 1 at the top
+      const lift = u * 1.6 * b; // quite high
+      const land = Math.max(0, 1 - b / .18); // squash as it lands and pushes off
+      shadeAt(p, .38 - b * .14, .07, .22 - b * .14);
+      DG.draw.dumpling(ctx, { type: o.kind, x: p.x, y: p.y, t: time, size: u * .8, shadow: false,
+        mood: 'joy', hop: lift, squash: land * .16 - (1 - land) * (b < .6 ? .04 : 0) });
+      // "Duck!" in a little bubble that rides along with it, once it's close enough to read
+      const font = Math.min(u * .2, 20), show = Math.min(1, (o.z - .02) / .12);
       if (font < 6 || show <= 0) return;
-      const text = o.say;
       ctx.save(); ctx.globalAlpha *= show;
       ctx.font = `800 ${font}px system-ui, -apple-system, sans-serif`;
-      const w = ctx.measureText(text).width + font * 1.2, h = font * 1.75;
-      const bx = p.x - w * .22, by = p.y - lift - size * 1.02 - h;
-      const r = h / 2;
-      ctx.beginPath();
-      ctx.moveTo(bx + r, by); ctx.lineTo(bx + w - r, by); ctx.arc(bx + w - r, by + r, r, -Math.PI / 2, Math.PI / 2);
-      ctx.lineTo(bx + w * .32, by + h); ctx.lineTo(bx + w * .16, by + h + font * .6); ctx.lineTo(bx + w * .2, by + h);
+      const text = 'Duck!', w = ctx.measureText(text).width + font * 1.2, h = font * 1.7, r = h / 2;
+      const bx = p.x + u * .25, by = p.y - lift - u * .95 - h;
+      ctx.beginPath(); ctx.moveTo(bx + r, by); ctx.lineTo(bx + w - r, by); ctx.arc(bx + w - r, by + r, r, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(bx + w * .4, by + h); ctx.lineTo(bx + w * .12, by + h + font * .6); ctx.lineTo(bx + w * .26, by + h);
       ctx.lineTo(bx + r, by + h); ctx.arc(bx + r, by + r, r, Math.PI / 2, Math.PI * 1.5); ctx.closePath();
-      ctx.fillStyle = 'rgba(255,250,240,.96)'; ctx.fill();
-      ctx.lineWidth = Math.max(1, font * .12); ctx.strokeStyle = '#7a4a2c'; ctx.stroke();
-      ctx.fillStyle = '#5b3420'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx + w / 2, by + h / 2 + font * .04);
+      ctx.fillStyle = 'rgba(255,250,240,.96)'; ctx.fill(); ctx.lineWidth = Math.max(1, font * .12); ctx.strokeStyle = '#7a4a2c'; ctx.stroke();
+      ctx.fillStyle = '#5b3420'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + w / 2, by + h / 2 + font * .04);
       ctx.restore();
     }
 
