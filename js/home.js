@@ -565,7 +565,25 @@
     });
     return true;
   }
+  /** Feeding something from your garden basket (k: lettuce, carrot, apple...) at the bowl. */
+  function feedProduce(k) {
+    const p = DG.pet(), d = DG.Yard && DG.Yard.PRODUCE[k], stock = DG.Yard && DG.Yard.produce();
+    if (!d || !stock || !(stock[k] > 0)) return false;
+    if (busy || play) { DG.ui.toast('One thing at a time! 🥟'); return false; }
+    wakeIfAsleep();
+    if (p.needs.fullness >= 96) { say("I'm stuffed!"); DG.ui.toast(`${pname()} is full! Try again later, or play instead.`); DG.audio.play('bad'); return false; }
+    stock[k]--; busy = true;
+    walkTo(R.spots.bowl, () => { P.flip = true; bowlFood = d.icon; P.action = 'eat'; P.actionT = 2.4; P.eatId = 'g:' + k; P.munchT = 0; });
+    return true;
+  }
   function finishEat(id) {
+    if (String(id).startsWith('g:')) { // from the garden
+      const p0 = DG.pet(), d = DG.Yard.PRODUCE[id.slice(2)];
+      DG.addNeeds(d.food); p0.care.meals++; DG.state.counters.meals++; DG.unlock('firstMeal');
+      P.mood = 'joy'; P.moodT = 1.5; hearts(3); say(pick(['Yum!', 'So fresh!', 'From our garden!', 'Mmm~']), 1.6);
+      DG.ui.toast(`${d.icon} ${pname()} ate ${d.name}! ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}`);
+      bowlFood = null; busy = false; P.flip = false; DG.save(); renderHud(); return;
+    }
     const p = DG.pet(), f = DG.FOODS[id];
     DG.addNeeds({ fullness: f.full, happiness: f.hap, energy: f.en });
     p.care.meals++; DG.state.counters.meals++;
@@ -1262,6 +1280,7 @@
   }
 
   DG.Home = {
+    feedProduce,
     _test: { walkTo: (x, y) => walkTo({ x, y }), P, HJAM },
     enter() {
       DG.audio.homeTrack();

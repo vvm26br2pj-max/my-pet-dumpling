@@ -23,8 +23,8 @@
   };
   const PRODUCE = { // everything that ends up in your produce basket
     lettuce: CROPS.lettuce, carrot: CROPS.carrot, potato: CROPS.potato, strawberry: CROPS.strawberry,
-    apple:  { name: 'Apples',   icon: '🍎', value: 10, food: { fullness: 6, happiness: 4 } },
-    cherry: { name: 'Cherries', icon: '🍒', value: 12, food: { fullness: 4, happiness: 8 } },
+    apple:  { name: 'Apples',   icon: '🍎', value: 1, sell: true, food: { fullness: 6, happiness: 4 } },
+    cherry: { name: 'Cherries', icon: '🍒', value: 1, sell: true, food: { fullness: 4, happiness: 8 } },
   };
   /* ---------- building materials: bought at Building Supplies in Dumpling Town, delivered to the yard ---------- */
   const MATERIALS = {
@@ -337,15 +337,15 @@
       DG.audio.play('click'); say(`${icon} ${fmt(msLeft(item, isTree))} to go!`, 2);
     }
 
-    /* ---------- the produce basket: eat it or sell it ---------- */
+    /* ---------- the produce basket: eat it (or feed it at home); only apples and cherries can be sold ---------- */
     function produceMenu() {
       const ids = Object.keys(PRODUCE).filter((k) => yd.produce[k] > 0);
       const art = (k) => (img(k + '5') ? `<img src="${ASSET((CROPS[k] ? k : k) + '5.webp')}" alt="">` : `<span>${PRODUCE[k].icon}</span>`);
       const close = DG.ui.modal({
         title: '🧺 Your produce',
         html: ids.length ? `<div class="yd-picks">${ids.map((k) => { const d = PRODUCE[k]; return `<div class="yd-pick yd-prod">${art(k)}
-            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')} · sells for <i class="dcoin"></i>${d.value} each</small></span>
-            <span class="yd-acts"><button class="btn small" data-eat="${k}">Eat</button><button class="btn small primary" data-sell="${k}">Sell all</button></span></div>`; }).join('')}</div>`
+            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}${d.sell ? ` · sells for <i class="dcoin"></i>${d.value} each` : ' · or feed it at home'}</small></span>
+            <span class="yd-acts"><button class="btn small" data-eat="${k}">Eat</button>${d.sell ? `<button class="btn small primary" data-sell="${k}">Sell all</button>` : ''}</span></div>`; }).join('')}</div>`
           : '<p>Your basket is empty. Grow something in the plots, then pick it when it sparkles ✨</p>',
         onOpen(el, cl) {
           el.querySelectorAll('[data-eat]').forEach((b) => (b.onclick = () => {
@@ -354,7 +354,7 @@
             DG.audio.play('pop'); pet.mood = 'joy'; pet.moodT = 1.5; pet.hop = 1; say(`${PRODUCE[k].icon} Nom nom!`);
           }));
           el.querySelectorAll('[data-sell]').forEach((b) => (b.onclick = () => {
-            const k = b.dataset.sell, n = yd.produce[k] || 0; if (!n) return;
+            const k = b.dataset.sell, n = yd.produce[k] || 0; if (!n || !PRODUCE[k].sell) return;
             const coins = n * PRODUCE[k].value; yd.produce[k] = 0; DG.addCoins(coins); DG.save(); refresh(); cl();
             DG.audio.play('coin'); pop(`+🪙${coins}`, pet.x, pet.y - PET_SIZE * 1.4, '#d68a00');
           }));
@@ -822,5 +822,8 @@
     }
   }
 
-  DG.Yard = { open, CROPS, TREES, PRODUCE, BUILDS, MATERIALS, materials, needText };
+  /** your produce basket (for the home food menu), and a picture for each kind */
+  const produce = () => garden().produce;
+  const produceArt = (k) => (CROPS[k] ? ASSET(k + '5.webp') : null);
+  DG.Yard = { open, CROPS, TREES, PRODUCE, BUILDS, MATERIALS, materials, needText, produce, produceArt };
 })(window.DG);

@@ -2754,3 +2754,16 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .tg-chip-focus    { --c1: #d3acfe; --c2: #a573ec; --c3: #6e3fb5; }
 .tg-chip-stamina  { --c1: #dbe894; --c2: #afc853; --c3: #6f8a1e; }
 .tg-chip-strength { --c1: #f9b386; --c2: #ee8247; --c3: #b4501c; }
+
+/* the feed menu's garden shelf: whatever you've picked in the yard, fed for free */
+.fd-garden { margin-top: 12px; padding: 8px 10px 10px; border-radius: 18px; background: linear-gradient(180deg, #e6f3cf, #f7fbec); border: 3px solid #c7e0a0; box-shadow: 0 3px 0 #a9c97d; }
+.fd-garden h3 { margin: 0 0 6px; text-align: center; font-size: 1.05em; color: #3f5a1c; }
+.fd-g-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fd-g { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 14px; background: #fffdf5; border: 2px solid #dbe9bf; }
+.fd-g-art { width: 56px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.fd-g-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fd-g-art span { font-size: 2.2em; }
+.fd-g-name { font-size: 0.85em; color: #4a3a20; line-height: 1.1; }
+.fd-g small { font-weight: 800; color: #5a6a3a; }
+.fd-g-feed { width: 92%; font-size: 0.95em; padding: 4px 0; margin-top: 2px; }
+.fd-g-empty { margin: 0; text-align: center; font-size: 0.85em; color: #5a6a3a; }

@@ -178,7 +178,7 @@
   /** A brand-new dumpling's save data. */
   function makePet(type, name, accessory, look) {
     const st = DG.STARTERS[type], now = DG.now();
-    const favs = ['veg', 'tofu', 'noodle', 'broth', 'peach'];
+    const favs = ['veg', 'broth', 'peach'];
     return {
       type, name: (name || st.name).trim().slice(0, 14) || st.name, accessory: accessory || null,
       adoptedAt: now, lastUpdate: now, growMs: 0,

@@ -215,7 +215,12 @@
   /* ================= Feed & toys ================= */
   function feed() {
     const p = DG.pet(), inv = DG.state.inventory.food, coins = DG.state.coins;
-    const ids = DG.FOOD_MENU.concat(DG.FOOD_ORDER.filter((id) => !DG.FOOD_MENU.includes(id) && id !== 'cake' && inv[id] > 0));
+    const ids = DG.FOOD_MENU.slice();
+    if (p.favoriteFood === 'tofu' || p.favoriteFood === 'noodle') { p.favoriteFood = ['veg', 'broth', 'peach'][Math.floor(Math.random() * 3)]; p.favoriteKnown = false; } // those two are off the menu now
+    const Y = DG.Yard, stock = Y ? Y.produce() : {}, grown = Y ? Object.keys(Y.PRODUCE).filter((k) => stock[k] > 0) : [];
+    const gcard = (k) => { const d = Y.PRODUCE[k], src = Y.produceArt(k);
+      return `<div class="fd-g"><div class="fd-g-art">${src ? `<img src="${src}" alt="">` : `<span>${d.icon}</span>`}</div>
+        <b class="fd-g-name">${d.name}</b><small>× ${stock[k]}</small><button class="fd-feed fd-g-feed" data-grow="${k}">Feed</button></div>`; };
     const art = (id) => ['rice', 'veg', 'tofu', 'noodle', 'butter', 'peach', 'cake'].includes(id) ? `<img src="${(window.DG_ASSETS && window.DG_ASSETS[`img/fd_${id}.webp`]) || `img/fd_${id}.webp?v=2`}" alt="">` : `<span class="fd-emoji">${DG.FOODS[id].icon}</span>`;
     const card = (id) => {
       const f = DG.FOODS[id], have = f.free ? '∞' : inv[id] || 0, fav = p.favoriteKnown && p.favoriteFood === id;
@@ -235,7 +240,7 @@
       html: `<div class="fd">
           <div class="fd-sign"><span class="fd-bowl" aria-hidden="true">🍚</span><h2>What should we eat?</h2></div>
           <div class="fd-grid">${ids.map(card).join('')}</div>
-          <div class="fd-cake-row">${card('cake')}</div>
+          <div class="fd-garden"><h3>🧺 From your garden</h3>${grown.length ? `<div class="fd-g-row">${grown.map(gcard).join('')}</div>` : '<p class="fd-g-empty">Nothing picked yet. Grow food in your yard, then feed it here!</p>'}</div>
         </div>`,
       onOpen(el, cl) {
         // shrink the whole menu to fit the screen, so it never needs scrolling
@@ -246,6 +251,7 @@
         };
         fit(); el.querySelectorAll('.fd-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
         el.querySelectorAll('[data-feed]').forEach((b) => (b.onclick = () => { if (DG.Home.feed(b.dataset.feed)) cl(); }));
+        el.querySelectorAll('[data-grow]').forEach((b) => (b.onclick = () => { if (DG.Home.feedProduce(b.dataset.grow)) cl(); }));
         el.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { if (buy('food', b.dataset.buy)) { cl(); feed(); } }));
       },
     });

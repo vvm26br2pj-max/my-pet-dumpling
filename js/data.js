@@ -204,8 +204,8 @@ window.DG = window.DG || {};
     cake:   { name: 'Celebration Cake',  icon: '🎂', price: 40, full: 10, hap: 35, en: 0, rare: true,
               desc: 'Rare treat: huge happiness and a party!' },
   };
-  DG.FOOD_ORDER = ['rice', 'veg', 'tofu', 'noodle', 'butter', 'peach', 'broth', 'cake'];
-  DG.FOOD_MENU = ['rice', 'veg', 'tofu', 'noodle', 'butter', 'peach']; // the feed menu's grid; extras show only when owned, cake sits centred below
+  DG.FOOD_ORDER = ['rice', 'veg', 'broth', 'butter', 'peach', 'cake']; // tofu and noodle are retired (kept in FOODS for old saves)
+  DG.FOOD_MENU = ['rice', 'veg', 'broth', 'butter', 'peach', 'cake']; // the feed menu's grid (2 rows of 3); garden produce sits below
 
   /* Outfits: clothes worn on the body (art in img/of_<id>_body.webp). hat: its own hat picture; acc: borrows an accessory as its hat. */
   DG.OUTFITS = {

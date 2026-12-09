@@ -340,6 +340,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       }
       if (G.phase !== 'rally' || !G.shot || G.shot.by !== 1 || G.shot.swung) return;
       const s = G.shot, off = G.t - s.tHit;
+      if (s.net || s.out) { s.swung = true; you.swing = 1; return; } // his shot is going in the net or out: swinging at it can't keep the rally alive
       if (off < -0.34) { G.msg = 'Wait for it…'; G.msgT = 0.7; return; }
       if (off > 0.34) return;
       s.swung = true; you.swing = 1;
