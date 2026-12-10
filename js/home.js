@@ -32,7 +32,7 @@
   const NEED_TIPS = {
     fullness: (n) => `🍚 <b>Fullness:</b> tap the food bowl to feed ${n}. Rice is always free; other foods come from the Shop.`,
     happiness: (n) => `💖 <b>Happiness:</b> tap ${n} to give it a pet, or tap the toy basket to play together.`,
-    energy: (n) => `⚡ <b>Energy:</b> tap the bed for a nap. ${n} also goes to bed by itself from 9 PM to 7 AM.`,
+    energy: (n) => `⚡ <b>Energy:</b> tap the bed for a nap. ${n} also goes to bed by itself from 11 PM to 6 AM.`,
     cleanliness: (n) => `🫧 <b>Cleanliness:</b> tap the bathtub to give ${n} a bubbly scrub.`,
   };
   const NEED_ITEMS = [['fullness', 'Fullness', '🥟'], ['happiness', 'Happiness', '💖'], ['energy', 'Energy', '⚡'], ['cleanliness', 'Cleanliness', '🫧']];
@@ -335,10 +335,12 @@
   /* ---------- More than one dumpling ----------
      By day all your dumplings are in the room. The one you've selected (DG.pet(), driven by P) is the one you
      care for and move around; the others potter about on their own. The › beside the name (or tapping another
-     dumpling) selects the next one. At night the others are asleep in their rooms, off screen. */
+     dumpling) selects the next one. At night the others are asleep in their rooms, off screen,
+     except a new dumpling on its first night, which is too excited to sleep. */
   const listNames = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const OTH = new Map(); // adoptedAt -> where each other dumpling is in the room
-  const others = () => (DG.isNight() ? [] : DG.household().filter((d) => !d.asleep));
+  const others = () => DG.household().filter((d) => !d.asleep && (!DG.isNight() || DG.isExcited(d)));
+  const upTonight = () => DG.roster().filter((d) => d === DG.mainPet() || DG.isExcited(d)); // who you can look after at night
   function oState(d) {
     let o = OTH.get(d.adoptedAt);
     if (!o) {
@@ -372,13 +374,21 @@
   }
   function updateOthers(dt) {
     others().forEach((d) => {
-      const o = oState(d);
+      const o = oState(d), thrilled = DG.isNight() && DG.isExcited(d);
+      if (d.newHome && DG._townFriend !== d.adoptedAt && !document.querySelector('.yd-wrap')) { // first time through the front door
+        delete d.newHome; const near = CAM.on ? CAM.x + CAM.vw / 2 : P.x, side = near + 90 < R.W - 70 ? 90 : -90;
+        o.x = Math.max(70, Math.min(R.W - 70, near + side)); o.y = R.spots.home.y; o.walking = false; o.wait = 4; o.hopV = 340; o.mood = 'joy'; o.moodT = 4; o.say = 'Is this my new home?!'; o.sayT = 4;
+        DG.audio.play('babysqueak'); DG.save();
+        if (DG.isNight()) DG.ui.toast(`🌟 ${DG.ui.esc(d.name)} is too excited to sleep on its first night! Tap it to play together.`, 'night');
+      }
+      if (o.sayT > 0) o.sayT -= dt;
       if (o.walking) {
         const dx = o.tx - o.x, dy = o.ty - o.y, dd = Math.hypot(dx, dy), sp = 110 * dt;
         if (dd < 4) { o.walking = false; o.wait = rand(4, 10); o.flip = P.x < o.x; }
         else { o.x += (dx / dd) * Math.min(dd, sp); o.y += (dy / dd) * Math.min(dd, sp); if (Math.abs(dx) > 2) o.flip = dx < 0; if (o.hop <= 0 && o.hopV === 0) o.hopV = 150; }
       } else if ((o.wait -= dt) <= 0) {
-        if (Math.random() < 0.25) { o.hopV = 300; o.mood = 'joy'; o.moodT = 1; o.wait = rand(3, 7); }
+        if (Math.random() < (thrilled ? 0.55 : 0.25)) { o.hopV = 300; o.mood = 'joy'; o.moodT = 1; o.wait = thrilled ? rand(1, 3) : rand(3, 7);
+          if (thrilled && Math.random() < 0.4) { o.say = pick(['I love it here!', 'So cozy!', 'Can we play?', 'I\'m not sleepy at all!', 'Wheee!']); o.sayT = 2.2; } }
         else { const sp = pickSpot(o); o.tx = sp.x; o.ty = sp.y; o.walking = true; }
       }
       if (o.hop > 0 || o.hopV !== 0) { o.hopV -= 1500 * dt; o.hop += o.hopV * dt; if (o.hop <= 0) { o.hop = 0; o.hopV = 0; } }
@@ -396,14 +406,15 @@
   }
   function updateArrows() {
     const b = root.querySelector('#h-next'), show = DG.roster().length > 1;
-    b.hidden = !show; b.classList.toggle('locked', show && DG.isNight());
+    b.hidden = !show; b.classList.toggle('locked', show && DG.isNight() && upTonight().length < 2);
   }
   function switchDumpling(dir, target) {
-    const r = DG.roster(); if (r.length < 2) return;
-    if (DG.isNight()) {
+    let r = DG.roster(); if (r.length < 2) return;
+    if (DG.isNight() && upTonight().length > 1) r = upTonight();
+    else if (DG.isNight()) {
       DG.audio.play('bad');
       const sleepers = r.filter((d) => d !== DG.mainPet()).map((d) => DG.ui.esc(d.name));
-      DG.ui.toast(`🌙 It's night. ${listNames(sleepers)} ${sleepers.length > 1 ? 'are' : 'is'} asleep in ${sleepers.length > 1 ? 'their rooms' : 'their room'}. Only ${DG.ui.esc(DG.mainPet().name)} stays up until 7 AM.`, 'night');
+      DG.ui.toast(`🌙 It's night. ${listNames(sleepers)} ${sleepers.length > 1 ? 'are' : 'is'} asleep in ${sleepers.length > 1 ? 'their rooms' : 'their room'}. Only ${DG.ui.esc(DG.mainPet().name)} stays up until 6 AM.`, 'night');
       return;
     }
     if (busy || play || P.action || P.inTub || (P.walking && P.onArrive)) { DG.audio.play('bad'); DG.ui.toast(`${pname()} is busy right now. Try again in a moment! 🥟`); return; }
@@ -474,7 +485,8 @@
     // night reminders pop up once as a message instead of a strip that stretches the page
     const late = p.asleep && DG.isNight() ? 'asleep' : !p.asleep && DG.isNight() ? 'late' : '';
     if (late && late !== lateShown && !(lateShown === 'asleep' && late === 'late') && DG.ui.current() === 'home') { // (waking up has its own message)
-      DG.ui.toast(late === 'asleep' ? `🌙 It's night (9 PM to 7 AM). ${pname()} is sleeping and wakes up at 7 AM. Waking it now makes its energy drain fast.`
+      DG.ui.toast(late === 'asleep' ? `🌙 It's night (11 PM to 6 AM). ${pname()} is sleeping and wakes up at 6 AM.${DG.isExcited(p) ? '' : ' Waking it now makes its energy drain fast.'}`
+        : DG.isExcited(p) ? `🌟 ${pname()} is too excited to sleep on its first night! Tap the bed when you want to tuck it in.`
         : `🌙 It's late! ${pname()} is up past bedtime, so its energy drains fast. Tap the bed to tuck it in.`, 'night');
     }
     lateShown = late;
@@ -631,7 +643,7 @@
     busy = true; say('*yawn*', 1.4);
     walkTo(R.spots.bed, () => {
       p.asleep = true; p.nightAwake = false; p.autoSlept = night; busy = false; DG.audio.play('snore');
-      DG.ui.toast(night ? `🌙 Night night! ${pname()} will sleep until 7 AM.` : `🛏️ ${pname()} is napping. Energy slowly refills while asleep (about ${DG.SLEEP_REFILL} per hour).`);
+      DG.ui.toast(night ? `🌙 Night night! ${pname()} will sleep until 6 AM.` : `🛏️ ${pname()} is napping. Energy slowly refills while asleep (about ${DG.SLEEP_REFILL} per hour).`);
       DG.save(); renderHud();
     });
   }
@@ -642,14 +654,15 @@
     p.asleep = false; busy = true; say('*big yawn* Bedtime...', 2);
     walkTo(R.spots.bed, () => {
       p.asleep = true; p.autoSlept = true; busy = false; DG.audio.play('snore');
-      DG.ui.toast(`🌙 It's 9 PM. ${pname()} climbed into bed and will wake up at 7 AM.`);
+      DG.ui.toast(`🌙 It's 11 PM. ${pname()} climbed into bed and will wake up at 6 AM.`);
       DG.save(); renderHud();
     });
   }
   function wake(auto) {
     const p = DG.pet(); if (!p.asleep) return;
     p.asleep = false; p.autoSlept = false; P.x = R.spots.bed.x - 110; P.y = R.spots.bed.y; P.hopV = 300;
-    if (!auto && DG.isNight()) {
+    if (!auto && DG.isNight() && DG.isExcited(p)) { P.mood = 'joy'; P.moodT = 2; say('I\'m too excited to sleep!', 2.5); }
+    else if (!auto && DG.isNight()) {
       p.nightAwake = true; P.mood = 'sleepy'; P.moodT = 3;
       say('*yawn* ...but it\'s night...', 2.5);
       DG.ui.toast(`🌙 ${pname()} is awake past bedtime. Energy drains fast until you tuck it back in.`);
@@ -672,7 +685,10 @@
     if (toy === 'hoop') play.hoop = null;
     if (toy === 'bubbles') play.bubs = [];
     if (toy === 'drum') { play.drum = { x: P.x, y: P.y + 34, hit: 0, side: 1 }; play.beats = []; play.dance = 0; P.flip = false; }
-    if (toy === 'feather') play.feather = { x: P.x + 150, y: 380, tx: P.x + 150, ty: 380, caught: 0 };
+    if (toy === 'soccer') { // put down on the floor in front of you, on the side with more room
+      const [x0, x1] = ballWalls(), side = P.x < (x0 + x1) / 2 ? 1 : -1;
+      play.soc = { x: Math.max(x0, Math.min(x1, P.x + side * 110)), y: Math.min(CAM.on ? CAM.walkMax + 14 : 512, Math.max(P.y + 22, ...['bowl', 'basket'].map((k) => R[k].y + R[k].h + 8))), z: 60, vx: 0, vz: 0, rot: 0, kickT: -9, hopT: -9, fast: false };
+    }
     if (toy === 'blocks') {
       // stack on open floor next to the dumpling, away from the furniture
       const clear = (x) => !['tub', 'bowl', 'basket', 'bed'].some((k) => x > R[k].x - 30 && x < R[k].x + R[k].w + 30);
@@ -686,6 +702,8 @@
     bar.innerHTML = `<span>${DG.TOYS[toy].icon} ${DG.TOYS[toy].tip}</span> <b id="play-count">0</b> <button class="btn small">Done</button>`;
     bar.querySelector('button').onclick = () => endPlay();
   }
+  /** Where the soccer ball bounces back: the room's walls, or the edges of what you can see when zoomed in. */
+  const ballWalls = () => { const a = CAM.on ? CAM.x : 0, b = CAM.on ? CAM.x + CAM.vw : R.W; return [Math.max(45, a + 24), Math.min(R.W - 45, b - 24)]; };
   function endPlay() {
     if (!play) return;
     play = null; P.rot = 0; const bar = root && root.querySelector('#h-play'); if (bar) bar.hidden = true;
@@ -746,15 +764,16 @@
       } else { // tap elsewhere: carry the drum over there
         walkTo({ x: Math.max(80, Math.min(R.W - 80, pt.x)), y: Math.max((R.walkMin || 410) + 10, Math.min(CAM.on ? CAM.walkMax : 480, pt.y)) }, () => { P.flip = false; });
       }
-    } else if (play.toy === 'feather') {
-      const f = play.feather;
-      f.tx = Math.max(60, Math.min(860, pt.x)); f.ty = Math.max(240, Math.min(470, pt.y));
-      DG.audio.play('whoosh');
-      walkTo({ x: f.tx, y: Math.max(420, Math.min(490, f.ty + 60)) }, () => {
-        if (!play || play.toy !== 'feather') return;
-        P.hopV = 520; DG.audio.play('jump'); P.mood = 'joy'; P.moodT = 1;
-        if (Math.hypot(play.feather.x - P.x, play.feather.y - (P.y - 60)) < 140) { say(pick(['Got it!', 'Pounce!', 'Tickly!']), 1.2); playReward('Pounce!'); }
-      });
+    } else if (play.toy === 'soccer') {
+      const b = play.soc;
+      if (Math.hypot(pt.x - b.x, pt.y - (b.y - b.z - 20)) < 48) { // a kick: away from where you tapped, or on the way it was already going
+        const dir = Math.abs(b.vx) > 120 ? Math.sign(b.vx) : Math.abs(pt.x - b.x) > 5 ? Math.sign(b.x - pt.x) : b.x < P.x ? -1 : 1;
+        b.vx = dir * rand(1000, 1200); b.vz = rand(300, 420); b.fast = true;
+        DG.audio.play('pop'); DG.audio.play('whoosh');
+        for (let i = 0; i < 5; i++) parts.push({ kind: 'star', x: b.x + rand(-14, 14), y: b.y - b.z - rand(6, 30), vy: rand(-60, -20), size: rand(8, 13), life: 0.5, max: 0.5, color: '#ffd75a' });
+        P.flip = b.x < P.x; P.mood = 'joy'; P.moodT = 1.2;
+        if (T - b.kickT > 1) { b.kickT = T; if (Math.random() < 0.4) say(pick(['Goooal!', 'Zoom!', 'Wheee!', 'Kick it again!', 'Just like Messy!']), 1.2); playReward('Great kick!'); }
+      } else if (Math.abs(b.vx) < 60) walkTo({ x: Math.max(70, Math.min(R.W - 70, pt.x)), y: Math.max((R.walkMin || 410), Math.min(b.y - 4, pt.y)) }, null);
     } else if (play.toy === 'blocks') {
       const b = play.blocks;
       if (b.fall) return;
@@ -843,9 +862,16 @@
       play.dance = Math.max(0, play.dance - dt);
       if (play.dance > 0.2 && !P.walking) P.rot = Math.sin(T * 8) * 0.08 * Math.min(1, play.dance); // sway to the beat
       else if (!P.action) P.rot *= 0.85;
-    } else if (play.toy === 'feather') {
-      const f = play.feather;
-      f.x += (f.tx - f.x) * Math.min(1, dt * 5) + Math.sin(T * 3) * 0.6; f.y += (f.ty - f.y) * Math.min(1, dt * 5) + Math.cos(T * 4) * 0.5;
+    } else if (play.toy === 'soccer') {
+      const b = play.soc, [x0, x1] = ballWalls();
+      b.vz -= 1500 * dt; b.z += b.vz * dt;
+      if (b.z <= 0) { b.z = 0; if (b.vz < -110) { b.vz = -b.vz * 0.6; DG.audio.play('boing'); } else b.vz = 0; }
+      b.vx *= Math.max(0, 1 - (b.z > 0 ? 0.28 : 0.55) * dt); if (Math.abs(b.vx) < 90) b.vx *= Math.max(0, 1 - 2.5 * dt); if (Math.abs(b.vx) < 6) b.vx = 0;
+      b.x += b.vx * dt; b.rot += (b.vx * dt) / 21;
+      // off the walls, side to side, with a little hop each time
+      if ((b.x < x0 && b.vx <= 0) || (b.x > x1 && b.vx >= 0)) { b.x = b.x < x0 ? x0 : x1; if (b.vx) { const hard = Math.abs(b.vx) > 200; b.vx *= -0.86; if (hard) { b.vz = Math.max(b.vz, rand(160, 300)); DG.audio.play('boing'); parts.push({ kind: 'star', x: b.x, y: b.y - b.z - 18, vy: -30, size: 14, life: 0.4, max: 0.4, color: '#ffffff' }); } } }
+      // your dumpling watches it go by, and jumps as it zooms past
+      if (!P.walking && Math.abs(b.vx) > 60) { P.flip = b.x < P.x; if (Math.abs(b.vx) > 350 && P.hop <= 0 && T - b.hopT > 0.5 && (P.x - b.x) * b.vx > 0 && Math.abs(P.x - b.x) < Math.abs(b.vx) * 0.22) { b.hopT = T; P.hopV = 420; } }
     } else if (play.toy === 'blocks' && play.blocks.fall) {
       const fl = play.blocks.fall; fl.t += dt;
       const fy = play.blocks.y + 6; fl.pieces.forEach((q) => { q.vy += 900 * dt; q.x += q.vx * dt; q.y = Math.min(fy, q.y + q.vy * dt); if (q.y >= fy) { q.vx *= 0.9; q.vy = 0; } q.r += q.vr * dt * (q.vy ? 1 : 0.2); });
@@ -860,6 +886,16 @@
       }
       if (k.swoop <= 0) k.jumped = false;
     }
+  }
+  function drawSoccer() {
+    if (!play || play.toy !== 'soccer') return;
+    const b = play.soc, k = Math.max(0.45, 1 - b.z / 160), v = Math.abs(b.vx);
+    ctx.fillStyle = `rgba(90,55,30,${0.2 * k})`; ctx.beginPath(); ctx.ellipse(b.x, b.y + 1, 20 * k, 6 * k, 0, 0, TAU); ctx.fill();
+    if (v > 260) { // speed lines behind it
+      const d = -Math.sign(b.vx), len = Math.min(90, v * 0.08); ctx.lineCap = 'round'; ctx.lineWidth = 3;
+      [-12, 0, 12].forEach((dy, i) => { const y = b.y - b.z - 21 + dy, x = b.x + d * (24 - Math.abs(dy) * 0.4), l = len * (i === 1 ? 1 : 0.65), g = ctx.createLinearGradient(x, 0, x + d * l, 0); g.addColorStop(0, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + d * l, y); ctx.stroke(); });
+    }
+    DG.draw.toy(ctx, 'soccer', b.x, b.y - b.z, 1.1, { rot: b.rot });
   }
   function drawBall() {
     if (!play || play.toy !== 'ball') return;
@@ -898,11 +934,6 @@
       ctx.save(); ctx.translate(d.x, d.y); ctx.scale(k, 2 - k);
       ctx.fillStyle = 'rgba(90,55,30,0.15)'; ctx.beginPath(); ctx.ellipse(0, 2, 40, 7, 0, 0, TAU); ctx.fill();
       DG.draw.toy(ctx, 'drum', 0, 0, 1.1, { hit: d.hit, noSticks: true });
-      ctx.restore();
-    } else if (play.toy === 'feather') {
-      const f = play.feather;
-      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.PI + 0.4 + Math.sin(T * 5) * 0.4);
-      DG.draw.toy(ctx, 'feather', 0, 0, 1, { t: T });
       ctx.restore();
     } else if (play.toy === 'blocks') {
       const b = play.blocks, cols = ['#ff8f7d', '#7fb2ff', '#ffd36a', '#6fd3b5', '#c49bff'];
@@ -1165,6 +1196,7 @@
     if (!p.asleep && !P.inTub) sprites.push({ y: P.y, draw: () => drawPet(p, si, s) });
     others().forEach((d) => { const o = oState(d); sprites.push({ y: o.y, draw: () => drawOther(d) }); });
     if (play && play.toy === 'ball') { const b = play.ball; sprites.push({ y: b.state === 'held' ? P.y + 1 : b.state === 'bounce' ? b.gy : b.state === 'fly' ? b.sy + (b.ey - b.sy) * Math.min(1, b.t) + 20 : b.y, draw: drawBall }); }
+    if (play && play.toy === 'soccer') sprites.push({ y: 9999, draw: drawSoccer }); // it zooms along the very front, so the furniture never hides it
     DG.draw.room(ctx, { t: T, doorOpen, decor: st.equipped.decor, bowlFood, toys: st.inventory.toys, labels: false, home: st.home, top: CAM.E, bottom: CAM.F, sprites });
     if (p.asleep) {
       const b = R.spots.bed;
@@ -1193,17 +1225,20 @@
       if (gw > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, gw, canvas.height); ctx.fillRect(canvas.width - gw, 0, gw, canvas.height); ctx.restore(); }
     }
     if (P.speechT > 0 && P.speech) {
-      const bx = p.asleep ? DG.bedPoint(860, 0).x - 40 : P.x, by = (p.asleep ? DG.bedPoint(0, 440).y - 110 : P.y - s * 1.3 - P.hop) - 10;
-      ctx.font = '600 17px Fredoka, sans-serif';
-      const w = ctx.measureText(P.speech).width + 24;
-      const x0 = Math.max(10, Math.min(R.W - w - 10, bx - w / 2));
-      ctx.globalAlpha = Math.min(1, P.speechT * 3);
-      ctx.fillStyle = '#fff'; DG.roundRect(ctx, x0, by - 30, w, 34, 16); ctx.fill();
-      ctx.strokeStyle = '#e9cdb6'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx - 8, by + 3); ctx.lineTo(bx, by + 14); ctx.lineTo(bx + 8, by + 3); ctx.fill();
-      ctx.fillStyle = '#5a4636'; ctx.textAlign = 'center'; ctx.fillText(P.speech, x0 + w / 2, by - 7);
-      ctx.globalAlpha = 1;
+      bubble(P.speech, P.speechT, p.asleep ? DG.bedPoint(860, 0).x - 40 : P.x, (p.asleep ? DG.bedPoint(0, 440).y - 110 : P.y - s * 1.3 - P.hop) - 10);
     }
+    others().forEach((d) => { const o = oState(d); if (o.sayT > 0) bubble(o.say, o.sayT, o.x, o.y - otherSize(d) * 1.1 - o.hop - 10); });
+  }
+  function bubble(text, t, bx, by) {
+    ctx.font = '600 17px Fredoka, sans-serif';
+    const w = ctx.measureText(text).width + 24;
+    const x0 = Math.max(10, Math.min(R.W - w - 10, bx - w / 2));
+    ctx.globalAlpha = Math.min(1, t * 3);
+    ctx.fillStyle = '#fff'; DG.roundRect(ctx, x0, by - 30, w, 34, 16); ctx.fill();
+    ctx.strokeStyle = '#e9cdb6'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx - 8, by + 3); ctx.lineTo(bx, by + 14); ctx.lineTo(bx + 8, by + 3); ctx.fill();
+    ctx.fillStyle = '#5a4636'; ctx.textAlign = 'center'; ctx.fillText(text, x0 + w / 2, by - 7);
+    ctx.globalAlpha = 1;
   }
   function drawPet(p, si, s) {
     const n = p.needs;
@@ -1281,7 +1316,7 @@
 
   DG.Home = {
     feedProduce,
-    _test: { walkTo: (x, y) => walkTo({ x, y }), P, HJAM },
+    _test: { walkTo: (x, y) => walkTo({ x, y }), P, HJAM, R, CAM, play: () => play, playClick },
     enter() {
       DG.audio.homeTrack();
       if (!root || !root.children.length) build();

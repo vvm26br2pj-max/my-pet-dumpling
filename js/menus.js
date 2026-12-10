@@ -10,18 +10,11 @@
     soup: (t) => ({ mood: (t % 6) < 2 ? 'sleeping' : 'sleepy', rot: Math.sin(t * 1.5) * 0.06, squash: Math.sin(t * 2) * 0.04 }),
   };
   let adoptStops = [];
-  let companionDone = null; // set while choosing a second dumpling from Dumpling Adoption
-  /** Opens the adoption screen to choose a second dumpling; done() runs once it's chosen (or the player backs out). */
-  DG.adoptCompanion = function (done) { companionDone = done; DG.ui.show('adopt'); };
-  function adoptEnter() {
-    const root = document.getElementById('screen-adopt');
-    adoptStops.forEach((s) => s()); adoptStops = [];
+  /** The three starter cards, used on the title screen and in the Dumpling Adoption window. */
+  function starterCards() {
     const THEME = { bao: 'pink', gyoza: 'orange', soup: 'blue' };
     const ULT_ICON = { grandsteamer: 'e-purple-tornado', crispydash: 'e-fire-dragon', hotpot: 'e-hotpot-icon' }; // each species' own ultimate
-    root.innerHTML = `
-      <div class="title-scr">
-        <img class="title-art" src="img/title.webp?v=3" alt="My Pet Dumpling. Three baby dumplings are looking for a home. Who will you adopt?">
-        <div class="ts-grid">
+    return `<div class="ts-grid">
           ${Object.values(DG.STARTERS).map((s) => `
             <button class="ts-card ts-${THEME[s.id]}" data-type="${s.id}">
               <div class="ts-top"><canvas class="starter-canvas" data-type="${s.id}"></canvas></div>
@@ -32,16 +25,33 @@
               <div class="ts-ab-title">Ultimate Ability</div>
               <div class="ts-box ts-ultbox"><img class="ts-ico ts-ult" src="${((n) => (window.DG_ASSETS && window.DG_ASSETS[n]) || n + '?v=1')(`img/col/${ULT_ICON[s.moves.ult]}.webp`)}" alt="" aria-hidden="true"><span><b>${DG.MOVES[s.moves.ult].name}:</b> ${((d) => d.charAt(0).toUpperCase() + d.slice(1))(DG.MOVES[s.moves.ult].desc.replace('ULTIMATE: ', ''))}</span></div>
             </button>`).join('')}
-        </div>
-        ${companionDone ? '<button class="btn ghost ts-back" id="ts-back">← Back to town</button>' : ''}
-      </div>`;
-    const back = root.querySelector('#ts-back');
-    if (back) back.onclick = () => { DG.audio.play('click'); const d = companionDone; companionDone = null; DG.ui.show('home'); if (d) d(); };
-    root.querySelectorAll('.starter-canvas').forEach((cv) => {
+        </div>`;
+  }
+  function wireCards(root, choose) {
+    root.querySelectorAll('.ts-card').forEach((b) => (b.onclick = () => { DG.audio.unlock(); DG.audio.play('babysqueak'); choose(b.dataset.type); }));
+    return [...root.querySelectorAll('.starter-canvas')].map((cv) => {
       const type = cv.dataset.type;
-      adoptStops.push(DG.ui.previewLoop(cv, (t) => Object.assign({ type, stage: 0, size: 150, shadow: false }, PREVIEW_STYLE[type](t)), 240, 170));
+      return DG.ui.previewLoop(cv, (t) => Object.assign({ type, stage: 0, size: 150, shadow: false }, PREVIEW_STYLE[type](t)), 240, 170);
     });
-    root.querySelectorAll('.ts-card').forEach((b) => (b.onclick = () => { DG.audio.unlock(); DG.audio.play('babysqueak'); adoptStep2(b.dataset.type); }));
+  }
+  /** Choosing a second or third dumpling: a window over Dumpling Town. done(dumpling) runs once it's adopted. */
+  DG.adoptCompanion = function (done) {
+    let stops = [];
+    DG.ui.modal({
+      cls: 'ts-modal', title: 'Who would you like to adopt this time?', html: starterCards(),
+      onOpen(el, close) { stops = wireCards(el, (type) => { close(); adoptStep2(type, done); }); },
+      onClose() { stops.forEach((f) => f()); },
+    });
+  };
+  function adoptEnter() {
+    const root = document.getElementById('screen-adopt');
+    adoptStops.forEach((s) => s()); adoptStops = [];
+    root.innerHTML = `
+      <div class="title-scr">
+        <img class="title-art" src="img/title.webp?v=3" alt="My Pet Dumpling. Three baby dumplings are looking for a home. Who will you adopt?">
+        ${starterCards()}
+      </div>`;
+    adoptStops = wireCards(root, (type) => adoptStep2(type));
     const ts = root.querySelector('.title-scr'); DG.ui.autoFit(ts, { top: ts.getBoundingClientRect().top + window.scrollY, pad: 4 });
   }
   /* Shared color / eyes / cheeks picker (adoption + closet) */
@@ -72,7 +82,8 @@
   const PHONES_SVG = '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M12 32 C10 6 54 6 52 32" fill="none" stroke="#2b2f3a" stroke-width="6.5" stroke-linecap="round"/><path d="M13 30 C12 9 52 9 51 30" fill="none" stroke="#545b6c" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="25" width="14" height="19" rx="6.5" fill="#3fbf7a" stroke="#1d6e46" stroke-width="2.4"/><rect x="46" y="25" width="14" height="19" rx="6.5" fill="#3fbf7a" stroke="#1d6e46" stroke-width="2.4"/><path d="M8.5 29 v9 M50.5 29 v9" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".6"/></svg>';
   const STARTER_ACC = [['bow', BOW_SVG], ['viking', VIKING_SVG], ['cap', CAP_SVG], ['headphones', PHONES_SVG]];
   const AD_STEPS = [['color', 'Color'], ['eyes', 'Eyes'], ['cheeks', 'Cheeks'], ['acc', 'Accessory']];
-  function adoptStep2(type) {
+  /** Name and dress the one you picked. done is set when it's a second or third dumpling. */
+  function adoptStep2(type, done) {
     const s = DG.STARTERS[type];
     let acc = null;
     const look = { color: 'classic', eyes: 'round', cheeks: 'blush' };
@@ -85,12 +96,10 @@
     const doAdopt = (close) => {
       const name = document.getElementById('ad-name').value.trim() || s.name;
       close(); if (stop) stop();
-      if (companionDone) { // a second dumpling: it comes along with you, the first stays your main pet
+      if (done) { // a second or third dumpling: it comes along with you, the first stays your main pet
         const np = DG.adoptExtra(type, name, acc, look);
         DG._townFriend = np.adoptedAt; // it follows you round town until you go home
-        DG.audio.play('levelup');
-        adoptStops.forEach((f) => f()); adoptStops = [];
-        const d = companionDone; companionDone = null; DG.ui.show('home'); if (d) d();
+        DG.audio.play('levelup'); done(np);
         setTimeout(() => DG.ui.toast(`🥟 <b>${DG.ui.esc(np.name)}</b> joined your family! At home, use the ‹ › arrows to switch dumplings.`), 500);
         return;
       }
@@ -109,7 +118,7 @@
       html: `<div class="ad2">
           <div class="ad2-sign"><h2>Adopt ${s.name}?</h2></div>
           <div class="ad2-stage"><canvas class="adopt-preview" id="ad-prev"></canvas></div>
-          <label class="ad2-label" for="ad-name">Name your ${companionDone ? 'new friend' : 'baby dumpling'}</label>
+          <label class="ad2-label" for="ad-name">Name your ${done ? 'new friend' : 'baby dumpling'}</label>
           <div class="ad2-name"><input id="ad-name" maxlength="14" value="${s.id === 'soup' ? 'Shu' : s.name}" autocomplete="off" enterkeyhint="done"><span aria-hidden="true">✏️</span></div>
           <div class="ad2-steps" role="tablist">${AD_STEPS.map(([k, label], i) => `<button class="ad2-step ${i ? '' : 'on'}" data-k="${i}" role="tab">${label}</button>`).join('')}</div>
           <div class="ad2-car">
@@ -164,7 +173,7 @@
         el.querySelectorAll('.ad2-arrow').forEach((b) => (b.onclick = () => { DG.audio.play('click'); goTo(cur + +b.dataset.step); }));
         tabs.forEach((t) => (t.onclick = () => { DG.audio.play('click'); goTo(+t.dataset.k); }));
         mark(0);
-        el.querySelector('#ad-back').onclick = () => { DG.audio.play('click'); close(); };
+        el.querySelector('#ad-back').onclick = () => { DG.audio.play('click'); close(); if (done) DG.adoptCompanion(done); };
         el.querySelector('#ad-go').onclick = () => { DG.audio.play('click'); doAdopt(close); };
         const inp = el.querySelector('#ad-name');
         if (!DG.ui.isTouch()) { inp.focus(); inp.select(); }
@@ -260,15 +269,15 @@
   /** The toy basket: your painted menu, with a tap area over each card (and its red ✕). Toys you don't own yet are
       dimmed with their shop price. Card positions are in the picture's own pixels (960 × 1639). */
   const TOY_CARDS = { ball: [38, 222], mushroom: [486, 222], hoop: [38, 536], bubbles: [486, 536],
-    drum: [38, 847], feather: [486, 847], blocks: [38, 1160], kite: [486, 1160] };
+    drum: [38, 847], soccer: [486, 847], blocks: [38, 1160], kite: [486, 1160] };
   function toys() {
     const own = DG.state.inventory.toys, pct = (v, of) => `${((v / of) * 100).toFixed(2)}%`;
-    const src = (window.DG_ASSETS && window.DG_ASSETS['img/toy_menu.webp']) || 'img/toy_menu.webp?v=1';
+    const src = (window.DG_ASSETS && window.DG_ASSETS['img/toy_menu.webp']) || 'img/toy_menu.webp?v=2';
     const spot = (id) => {
       const [x, y] = TOY_CARDS[id], t = DG.TOYS[id], have = own.includes(id), h = id === 'blocks' || id === 'kite' ? 322 : 300;
       const pos = `left:${pct(x, 960)};top:${pct(y, 1639)};width:${pct(436, 960)};height:${pct(h, 1639)}`;
       return have ? `<button class="tb-spot" data-toy="${id}" style="${pos}" aria-label="Play with the ${t.name}"></button>`
-        : `<div class="tb-spot locked" style="${pos}"><span>🔒 Shop · <i class="dcoin"></i>${t.price}</span></div>`;
+        : `<div class="tb-spot locked" style="${pos}"><span>🔒 ${t.award || `Shop · <i class="dcoin"></i>${t.price}`}</span></div>`;
     };
     DG.ui.modal({
       cls: 'tb-modal no-fit', dismissable: true,
@@ -408,7 +417,7 @@
     let raf = 0, tab = startTab || (DG.SHOW_OUTFITS ? 'outfits' : 'accessories'), page = 0, pokeT = -9;
     if (tab === 'outfits' && !DG.SHOW_OUTFITS) tab = 'accessories';
     const PER = 9;
-    const img = (n) => `<img class="dc-ico" src="${(window.DG_ASSETS && window.DG_ASSETS[`img/cl_${n}.webp`]) || `img/cl_${n}.webp?v=1`}" alt="">`;
+    const img = (n) => n === 'bonus' ? '🌟' : `<img class="dc-ico" src="${(window.DG_ASSETS && window.DG_ASSETS[`img/cl_${n}.webp`]) || `img/cl_${n}.webp?v=1`}" alt="">`;
     const TABS = {
       outfits:     { label: 'Outfits',     title: 'Outfits',     sub: 'Choose an outfit for your dumpling!' },
       accessories: { label: 'Accessories', title: 'Accessories', sub: 'Hats, glasses and more' },
@@ -417,6 +426,9 @@
       color:       { label: 'Color',       title: 'Color',       sub: 'Choose a color for your dumpling' },
     };
     if (!DG.SHOW_OUTFITS) delete TABS.outfits;
+    // the look earned from training at the Large stage (headband, scarf or vest): its own tab, worn alongside any accessory
+    const bonus = DG.TRAITS[p.trait];
+    if (bonus) TABS.bonus = { label: 'Bonus', title: 'Bonus', sub: bonus.desc };
     /* every option, drawn on your own dumpling */
     const items = () => {
       if (tab === 'outfits') return [{ id: '', name: 'No outfit', on: !p.outfit, look: { outfit: null } }].concat(Object.entries(DG.OUTFITS).map(([id, x]) => {
@@ -424,13 +436,13 @@
         return { id, name: own ? x.name : x.award ? 'Arena prize' : `🪙${x.price}`, full: x.name, on: p.outfit === id, locked: !own, look: { outfit: id } };
       }));
       if (tab === 'accessories') {
-        // the look earned from training at the Large stage: tap it to take it off or put it back on (worn alongside any accessory)
-        const earned = p.trait && DG.TRAITS[p.trait] ? [{ id: '__trait', name: DG.TRAITS[p.trait].name, on: !p.traitOff, trait: true, look: { trait: p.trait, accessory: null, outfit: null } }] : [];
-        return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(earned, Object.entries(DG.ACCESSORIES).filter(([id, x]) => !x.secret || inv.accessories.includes(id)).map(([id, x]) => { // secret prizes stay hidden until won
+        return [{ id: '', name: 'None', on: !p.accessory, look: { accessory: null, outfit: null } }].concat(Object.entries(DG.ACCESSORIES).filter(([id, x]) => !x.secret || inv.accessories.includes(id)).map(([id, x]) => { // secret prizes stay hidden until won
           const own = inv.accessories.includes(id);
           return { id, name: own ? x.name : x.award ? x.award : `🪙${x.price}`, full: x.name, on: p.accessory === id, locked: !own, look: { accessory: id, outfit: null } };
         }));
       }
+      if (tab === 'bonus') return [{ id: '', name: 'None', on: !!p.traitOff, look: { accessory: null, outfit: null } },
+        { id: p.trait, name: bonus.name, on: !p.traitOff, look: { trait: p.trait, accessory: null, outfit: null } }];
       const key = { face: 'eyes', cheeks: 'cheeks', color: 'color' }[tab], table = { eyes: DG.EYES, cheeks: DG.CHEEKS, color: DG.LOOK_COLORS }[key];
       return Object.entries(table).map(([id, x]) => ({ id, name: x.name, on: p.look[key] === id, look: { lookPatch: { [key]: id } } }));
     };
@@ -441,7 +453,7 @@
       return `<div class="dc-head"><span class="dc-hicon">${img(tab)}</span><div><h3>${T.title}</h3><p>${T.sub}</p></div></div>
         <div class="dc-pick">
           <button class="dc-arrow" data-pg="-1" ${page ? '' : 'disabled'} aria-label="Previous">‹</button>
-          <div class="cl-grid">${show.map((it, k) => `<button class="cl-it ${it.on ? 'on' : ''} ${it.locked ? 'locked' : ''}" data-id="${it.id}" data-k="${page * PER + k}" title="${esc(it.full || it.name)}">
+          <div class="cl-grid ${tab === 'bonus' ? 'cl-two' : ''}">${show.map((it, k) => `<button class="cl-it ${it.on ? 'on' : ''} ${it.locked ? 'locked' : ''}" data-id="${it.id}" data-k="${page * PER + k}" title="${esc(it.full || it.name)}">
             <canvas width="150" height="120"></canvas>${it.on ? '<span class="cl-check">✓</span>' : ''}${it.locked ? '<span class="cl-lock">🔒</span>' : ''}<small>${esc(it.name).replace(/🪙/g, '<i class="dcoin"></i>')}</small></button>`).join('')}</div>
           <button class="dc-arrow" data-pg="1" ${page < np - 1 ? '' : 'disabled'} aria-label="Next">›</button>
         </div>
@@ -454,7 +466,7 @@
         const look = it.look.lookPatch ? Object.assign({}, p.look, it.look.lookPatch) : p.look;
         const o = { type: p.type, look, x: 75, y: 117, size: p.type === 'gyoza' ? 136 : 116, stage: Math.min(2, DG.stageIndex()), mood: 'happy', shadow: false, t: 0,
           accessory: 'accessory' in it.look ? it.look.accessory : p.accessory, outfit: 'outfit' in it.look ? it.look.outfit : (p.outfit || null),
-          trait: it.trait ? it.look.trait : null };
+          trait: it.look.trait || null };
         c.clearRect(0, 0, cv.width, cv.height); DG.draw.dumpling(c, o);
       });
     };
@@ -507,8 +519,8 @@
               const x = tab === 'outfits' ? DG.OUTFITS[it.id] : DG.ACCESSORIES[it.id];
               DG.ui.toast(x.award ? `🔒 ${x.icon} ${x.name}: ${x.award}` : `🔒 ${x.icon} ${x.name} is in the Shop for <i class="dcoin"></i>${x.price}`); DG.audio.play('bad'); return;
             }
-            if (it.trait) { p.traitOff = !p.traitOff; DG.audio.play('pop'); poke(); DG.save(); draw(); return; }
-            if (tab === 'outfits') p.outfit = it.id || null;
+            if (tab === 'bonus') p.traitOff = !it.id;
+            else if (tab === 'outfits') p.outfit = it.id || null;
             else if (tab === 'accessories') { p.accessory = it.id || null; if (it.id && p.outfit && (DG.OUTFITS[p.outfit].hat || DG.OUTFITS[p.outfit].acc)) p.outfit = null; }
             else Object.assign(p.look, it.look.lookPatch);
             DG.audio.play('pop'); poke(); DG.save(); draw();
@@ -759,7 +771,6 @@
       html: `<div class="settings">
           <label class="toggle"><input type="checkbox" id="st-sound" ${s.sound ? 'checked' : ''}> 🔊 Sound effects</label>
           <label class="toggle"><input type="checkbox" id="st-music" ${s.music ? 'checked' : ''}> 🎵 Music</label>
-          <label class="toggle"><input type="checkbox" id="st-big" ${s.bigText ? 'checked' : ''}> 🔠 Larger text</label>
           <label class="lbl" for="st-touch">📱 On-screen touch controls</label>
           <select id="st-touch" class="text-in"><option value="auto">Automatic</option><option value="on">Always show</option><option value="off">Hide</option></select>
         </div>
@@ -767,7 +778,7 @@
           <ul class="nice-list small">
             <li><b>Care:</b> tap your dumpling to pet it. Tap the food bowl, toy basket, bath and bed to keep its four needs up. Tap anywhere else in the room and it walks there.</li>
             <li><b>Grow:</b> your dumpling grows with real time — 1 hour to Small, 1 day to Medium, 7 days to Large, 1 month to Giant. Growing <b>pauses</b> while any need is below 20.</li>
-            <li><b>Night:</b> from 9 PM to 7 AM your dumpling sleeps in bed. Waking it up makes its energy drain fast. Sleeping refills energy slowly (about 8 hours from empty to full).</li>
+            <li><b>Night:</b> from 11 PM to 6 AM your dumpling sleeps in bed. Waking it up makes its energy drain fast. Sleeping refills energy slowly (about 8 hours from empty to full).</li>
             <li><b>Walk:</b> take your dumpling to the park. Tap to hop over puddles and grab coins.</li>
             <li><b>Decorate:</b> change wall colors, wallpaper, floors and decorations for free.</li>
             <li><b>Train:</b> five 40-second minigames each raise a different stat.</li>
@@ -784,7 +795,6 @@
         el.querySelector('#st-touch').value = s.touch || 'auto';
         el.querySelector('#st-sound').onchange = (e) => { s.sound = e.target.checked; DG.save(); DG.audio.play('pop'); };
         el.querySelector('#st-music').onchange = (e) => { s.music = e.target.checked; DG.save(); DG.audio.syncMusic(); };
-        el.querySelector('#st-big').onchange = (e) => { s.bigText = e.target.checked; document.body.classList.toggle('big-text', s.bigText); DG.save(); };
         el.querySelector('#st-touch').onchange = (e) => { s.touch = e.target.value; DG.save(); };
         const rs = el.querySelector('#st-restart');
         if (rs) rs.onclick = () => { el.closest('.modal-wrap').querySelector('.modal-x')?.click(); setTimeout(startOver, 220); };
@@ -818,49 +828,22 @@
     if (!p || DG._holdMilestones || DG.ui.current() !== 'home' || DG.ui.anyModal() || (DG.Home && DG.Home.isBusy())) return;
     const real = DG.realStageIndex();
     if (real > p.lastStageSeen) {
-      const from = p.lastStageSeen;
-      p.lastStageSeen = real;
-      DG.save();
-      celebrateStage(real, from);
+      celebrateStage(real, p.lastStageSeen);
     } else if (real >= 3 && !p.trait) traitPick();
   }
+  const UNLOCK_ICONS = [[/town/i, '🏘️'], [/new look/i, '🎀'], [/arena battles/i, '🥊'], [/ultimate/i, '🌟'], [/move/i, '✨'], [/training/i, '🏋️'], [/entrance/i, '🎺'], [/arena/i, '🏟️'], [/challenger/i, '🥋']];
+  /** The growing-up show. It counts as seen once it's finished, so closing the game halfway through doesn't lose it. */
   function celebrateStage(idx, from, preview) {
-    const p = DG.pet(), st = DG.STAGES[idx];
-    const unlocks = [];
-    for (let i = (from || 0) + 1; i <= idx; i++) {
-      DG.STAGES[i].unlocks.forEach((u) => unlocks.push(u));
-      if (!preview) DG.unlock(['', '', 'grownMedium', 'grownLarge', 'fullyGrown'][i]);
-    }
-    const mv = DG.STARTERS[p.type].moves;
-    const moveName = idx === 2 ? DG.MOVES[mv.special].name : idx === 3 ? DG.MOVES[mv.move2].name : idx === 4 ? DG.MOVES[mv.ult].name : '';
-    let stop = null;
-    DG.audio.play('levelup');
-    DG.ui.modal({
-      title: `🎉 ${pname()} grew into a ${st.name} dumpling!`, wide: true, cls: 'celebrate',
-      html: `<canvas class="celebrate-canvas" id="cel-cv"></canvas>
-        <p>${idx === 4 ? `Look how HUGE and lovable ${pname()} is! 🌳` : `${pname()} is bigger, bouncier and more coordinated!`}</p>
-        <div class="lbl">Unlocked</div>
-        <ul class="nice-list">${unlocks.map((u) => `<li>✨ ${u}${u.includes('move') && moveName ? `: <b>${moveName}</b>` : ''}</li>`).join('')}</ul>`,
-      buttons: [{ label: 'Hooray!', cls: 'primary' }],
-      onClose() { if (stop) stop(); if (!preview) { DG.Home.celebrate('I grew!'); setTimeout(checkMilestones, 600); } },
-      onOpen(el) {
-        const parts = [];
-        const fromScale = DG.STAGES[from || 0].scale, toScale = st.scale;
-        stop = DG.ui.previewLoop(el.querySelector('#cel-cv'), (t) => {
-          const k = Math.min(1, t / 1.2), e = 1 - Math.pow(1 - k, 3);
-          const pulse = k < 1 ? Math.sin(t * 25) * 0.04 * (1 - k) : 0;
-          return {
-            type: p.type, look: p.look, stage: idx, accessory: p.accessory, trait: DG.traitShown(p), mood: 'joy',
-            size: 120 * (fromScale + (toScale - fromScale) * e) / 1.0 + 20, squash: pulse,
-            hop: k >= 1 ? Math.max(0, Math.sin(t * 4)) * 14 : 0,
-            after(ctx, tt) {
-              if (Math.random() < 0.35) DG.draw.confetti(parts, Math.random() * 360, -10, 1);
-              DG.draw.updateParticles(parts, 1 / 60); parts.forEach((pp) => DG.draw.particle(ctx, pp));
-            },
-          };
-        }, 360, 240);
-      },
-    });
+    const p = DG.pet(), list = [], mv = DG.STARTERS[p.type].moves, MOVE = { 2: mv.special, 3: mv.move2, 4: mv.ult };
+    from = from || 0;
+    for (let i = from + 1; i <= idx; i++) DG.STAGES[i].unlocks.forEach((u) => list.push({
+      icon: (UNLOCK_ICONS.find(([re]) => re.test(u)) || [0, '🎁'])[1], text: u + (u.includes('move') && DG.MOVES[MOVE[i]] ? `: <b>${DG.MOVES[MOVE[i]].name}</b>` : '') }));
+    DG.growUp({ pet: p, from: Math.min(from, idx - 1), to: idx, unlocks: list, onDone() {
+      if (preview) return;
+      p.lastStageSeen = Math.max(p.lastStageSeen || 0, idx); DG.save();
+      for (let i = from + 1; i <= idx; i++) if (i >= 2) DG.unlock(['', '', 'grownMedium', 'grownLarge', 'fullyGrown'][i]);
+      DG.Home.celebrate('I grew!'); setTimeout(checkMilestones, 600);
+    } });
   }
   function traitPick() {
     const p = DG.pet(); if (p.trait) return;
@@ -894,7 +877,7 @@
         <ul class="nice-list small">
           <li>🌱 ${pname()} is now ${DG.fmtAge(DG.ageMs())}${grewTo > grewFrom ? ` — and grew into a <b>${DG.STAGES[grewTo].name}</b>!` : '.'}</li>
           <li>Needs dipped a little while you were gone, but nothing a snack, a cuddle and a nap can't fix.</li>
-          ${p.asleep ? (DG.isNight() ? `<li>🌙 It's night time, so ${pname()} is tucked into bed. It wakes up at 7 AM.</li>` : '<li>😴 Still napping.</li>') : info.wokeUp ? '<li>☀️ It woke up and is ready for the day.</li>' : ''}
+          ${p.asleep ? (DG.isNight() ? `<li>🌙 It's night time, so ${pname()} is tucked into bed. It wakes up at 6 AM.</li>` : '<li>😴 Still napping.</li>') : info.wokeUp ? '<li>☀️ It woke up and is ready for the day.</li>' : ''}
           ${DG.frozenNeeds().length ? `<li>⏸ Growing is <b>paused</b> until ${DG.frozenNeeds().map((k) => DG.NEED_NAMES[k]).join(' and ')} ${DG.frozenNeeds().length > 1 ? 'are' : 'is'} above ${DG.GROWTH_FREEZE}.</li>` : ''}
         </ul>`,
       buttons: [{ label: 'Hello again! 👋', cls: 'primary' }],

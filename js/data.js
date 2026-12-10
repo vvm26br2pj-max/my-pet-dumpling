@@ -9,7 +9,7 @@ window.DG = window.DG || {};
     { id: 'baby',   name: 'Baby',   at: 0,        scale: 0.62, cap: 40,
       unlocks: ['Basic care', 'Gentle (Easy) training', 'Friend battles'] },
     { id: 'small',  name: 'Small',  at: 1 * H,    scale: 0.7,  cap: 50,
-      unlocks: ['Arena battles', 'The first two challengers'] },
+      unlocks: ['Dumpling Town and the park', 'Arena battles', 'The first two challengers'] },
     { id: 'medium', name: 'Medium', at: 24 * H,   scale: 0.8,  cap: 60,
       unlocks: ['Starter special move', 'Medium training', 'Two new challengers'] },
     { id: 'large',  name: 'Large',  at: 7 * 24 * H,  scale: 1.0,  cap: 80,
@@ -36,7 +36,7 @@ window.DG = window.DG || {};
     ladlesplash: { name: 'Ladle Splash', desc: 'Sends a rolling wave of warm broth forward.' },
     grandsteamer:{ name: 'Grand Steamer',     desc: 'ULTIMATE: a giant steam eruption that blasts the whole area.' },
     crispydash:  { name: 'Crispy Dash',       desc: 'ULTIMATE: laps the ring faster and hotter, then crashes in as a fire dragon.' },
-    hotpot:      { name: 'Hot Pot Tsunami',   desc: 'ULTIMATE: pours out a giant pot of broth that floods the arena and scalds your opponent.' },
+    hotpot:      { name: 'Hot Pot Tsunami',   desc: 'ULTIMATE: pours out a giant pot of broth that floods the arena.' },
   };
 
   /* Tap-combat specials. Every dumpling equips two. Starters are free for their own species; the rest are bought
@@ -256,7 +256,7 @@ window.DG = window.DG || {};
     hoop:     { name: 'Rolling Hoop',     icon: '⭕', price: 20, tip: 'Tap anywhere to roll the hoop!' },
     bubbles:  { name: 'Bubble Wand',      icon: '🫧', price: 15, tip: 'Tap to blow bubbles for your dumpling to pop!' },
     drum:     { name: 'Tiny Drum',        icon: '🥁', price: 20, tip: 'Tap the drum. Your dumpling dances to the beat!' },
-    feather:  { name: 'Feather Wand',     icon: '🪶', price: 20, tip: 'Tap around the room. Your dumpling pounces on the feather!' },
+    soccer:   { name: 'Soccer Ball',      icon: '⚽', price: 0, award: 'Beat Messy by 4+', tip: 'Tap the ball to kick it!' }, // Messy's spare: won by beating his team by 4 goals or more, never sold
     blocks:   { name: 'Stacking Blocks',  icon: '🧱', price: 25, tip: 'Tap to stack blocks, then watch the crash!' },
     kite:     { name: 'Little Kite',      icon: '🪁', price: 30, tip: 'Tap to make the kite swoop. Your dumpling jumps for it!' },
   };
@@ -315,7 +315,7 @@ window.DG = window.DG || {};
     ropeButterflies: { name: 'Butterfly Skipper', icon: '🦋', desc: 'Catch every butterfly in Dumpling Jump Rope on Hard.', coins: 25 },
     allTraining:  { name: 'Well-Rounded',       icon: '🌈', desc: 'Try all five training games.', coins: 15 },
     firstWin:     { name: 'First Arena Win',    icon: '🏆', desc: 'Win an arena battle.', coins: 20 },
-    champion:     { name: 'Steamer Champion',   icon: '👑', desc: 'Defeat every arena opponent.', coins: 100 },
+    champion:     { name: 'Steamer Champion',   icon: '👑', desc: 'Defeat every arena opponent.', coins: 30 },
     grownMedium:  { name: 'Growing Up',         icon: '🌱', desc: 'Reach the Medium stage.', coins: 10 },
     grownLarge:   { name: 'Big Dumpling',       icon: '🌿', desc: 'Reach the Large stage.', coins: 20 },
     fullyGrown:   { name: 'Fully Grown',        icon: '🌳', desc: 'Reach the Giant stage.', coins: 50 },

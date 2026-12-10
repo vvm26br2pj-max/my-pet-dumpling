@@ -201,7 +201,7 @@
     let comp = null; const trail = [];
     function makeComp() {
       // a dumpling you've just adopted walks round town with you; once you've taken it home it stays there
-      const c = DG.isNight() || !DG._townFriend ? null : DG.household().find((d) => d.adoptedAt === DG._townFriend) || null; if (!c) { comp = null; return; }
+      const c = DG._townFriend ? DG.household().find((d) => d.adoptedAt === DG._townFriend) : null; if (!c || (DG.isNight() && !DG.isExcited(c))) { comp = null; return; }
       const cst = DG.stageForAge(c.growMs || 0);
       comp = { type: c.type, look: c.look, accessory: c.accessory, stage: cst, name: c.name, x: pet.x - 20, y: pet.y + 4, flip: false, size: PET_SIZE * DG.stageScale(cst) / 0.8, walking: false, hop: 0, sayT: 0, say: '' };
       trail.length = 0;
@@ -327,7 +327,7 @@
           el.querySelector('[data-a=yes]').onclick = async () => {
             if (cantLeave()) return; DG.audio.play('click');
             if (!paid) { const ok = await DG.purchase(prod); if (!ok) return; }
-            closeM(); close(); DG.adoptCompanion(() => DG.Town.open());
+            closeM(); DG.adoptCompanion(() => { makeComp(); if (comp) { comp.hop = 1; comp.say = 'Hi! ♥'; comp.sayT = 2.2; } pet.mood = 'joy'; pet.moodT = 2; pet.hop = 1; }); // the town stays open behind the window
           };
         },
         onClose() { if (faceStop) faceStop(); faceStop = null; },
@@ -714,7 +714,7 @@
       ['📸', 'Have your photo taken by <b>Lulu</b>, then hang it on your wall.'],
       ['🎨', 'Sit for a portrait with <b>Pierre</b> the painter.'],
       ['🍪', 'Try one of <b>Ol\' Granny Dumpling\'s</b> mystery cookies, up at her cottage (one a day).'],
-      ['🏁', 'Beat <b>Drafty</b> at checkers by the fountain for 2 Dumpling Coins (once a day).'],
+      ['🏁', 'Beat <b>Drafty</b> at checkers by the fountain for Dumpling Coins: Easy 1, Medium 2, Hard 3 (one prize a day).'],
       ['⛲', 'Make a wish at the fountain.'],
       ['🪑', 'Rest on a bench and say hello to the townsfolk.'],
     ];
@@ -761,7 +761,7 @@
       const beaten = DG.state.checkersDay === todayKey();
       faceModal(DRAFTY, () => {}, beaten ? '“You already beat me today! Fancy a friendly rematch? No coins this time, I just want my revenge!”' : '“Would you like to play checkers?”', (el, closeM) => {
         const body = el.querySelector('.tn-body');
-        body.innerHTML = '<div class="tn-btns ck-lv"><button class="btn primary" data-lv="easy">🌱 Easy</button><button class="btn primary" data-lv="medium">🌿 Medium</button><button class="btn primary" data-lv="hard">🔥 Hard</button></div><div class="tn-btns"><button class="btn ghost" data-a="no">Maybe later</button></div>';
+        body.innerHTML = '<div class="tn-btns ck-lv"><button class="btn primary" data-lv="easy">Easy</button><button class="btn primary" data-lv="medium">Medium</button><button class="btn primary" data-lv="hard">Hard</button></div><div class="tn-btns"><button class="btn ghost" data-a="no">Maybe later</button></div>';
         body.querySelector('[data-a=no]').onclick = () => { DG.audio.play('click'); closeM(); DRAFTY.say = 'The board will be here!'; DRAFTY.sayT = 2.2; };
         body.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { DG.audio.play('click'); closeM(); const lv = b.dataset.lv; setTimeout(() => checkersGame(lv), 230); }));
       });
@@ -862,10 +862,10 @@
             over = true; sel = null; draw();
             if (draw2) { status('<b>It\'s a draw!</b> Neither of you could get ahead.'); DRAFTY.say = 'A draw! Rematch tomorrow?'; DRAFTY.sayT = 3; }
             else if (win) {
-              const first = DG.state.checkersDay !== todayKey();
-              if (first) { DG.state.checkersDay = todayKey(); DG.addCoins(2); DG.save(); coinsChanged(); DG.audio.play('coin'); }
+              const first = DG.state.checkersDay !== todayKey(), prize = { easy: 1, medium: 2, hard: 3 }[level] || 1; // one prize a day, bigger for a harder game
+              if (first) { DG.state.checkersDay = todayKey(); DG.addCoins(prize); DG.save(); coinsChanged(); DG.audio.play('coin'); }
               DG.audio.play('fanfare');
-              status(first ? '<b>You win!</b> 🎉 Drafty hands over <b>2 Dumpling Coins</b> <i class="dcoin"></i>' : '<b>You win again!</b> 🎉 (You\'ve had today\'s coins. Come back tomorrow for more!)');
+              status(first ? `<b>You win!</b> 🎉 Drafty hands over <b>${prize} Dumpling Coin${prize > 1 ? 's' : ''}</b> <i class="dcoin"></i>` : '<b>You win again!</b> 🎉 (You\'ve had today\'s coins. Come back tomorrow for more!)');
               DRAFTY.say = 'Well played! Same time tomorrow?'; DRAFTY.sayT = 3;
             } else { DG.audio.play('sad'); status('<b>Drafty wins!</b> “King me! Good game!” Have another go any time.'); DRAFTY.say = 'Good game! Want a rematch?'; DRAFTY.sayT = 3; }
             btns.innerHTML = '<button class="btn primary" data-a="done">' + (win ? 'Yay!' : 'Okay') + '</button>';
@@ -1142,27 +1142,16 @@
     }
     const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
     const MIN = 60000;
-    /* w = how likely; most batches are lovely or just silly, now and then one goes wrong */
+    /* w = how likely; Ginger Snap most often; only two go wrong, now and then */
     const COOKIES = [
       { id: 'honey', name: 'Honey Crumble', icon: '🍯', w: 18, good: true, mood: 'joy', act: 'crumbs', line: '{n} beams and brushes the crumbs off their cheeks.', did: 'Happiness +15', run: () => DG.addNeeds({ happiness: 15 }) },
-      { id: 'ginger', name: 'Ginger Snap', icon: '💨', w: 16, good: true, mood: 'cheer', act: 'zoom', line: 'Zing! {n} feels zippy all over.', did: 'Faster walking for the rest of this visit to Dumpling Town',
+      { id: 'ginger', name: 'Ginger Snap', icon: '💨', w: 34, good: true, mood: 'cheer', act: 'zoom', line: 'Zing! {n} feels zippy all over.', did: 'Faster walking for the rest of this visit to Dumpling Town',
         run: () => DG.fx.set('cookie', { kind: 'ginger', label: 'Ginger Snap: extra speedy in town', icon: '💨', until: null, ginger: true, townOnly: true, endMsg: '💨 The Ginger Snap zip wore off when you left town.' }) },
       { id: 'fortune', name: 'Fortune Swirl', icon: '📜', w: 16, good: true, mood: 'surprised', act: 'note', line: 'There\'s a little note baked inside!', did: '', run: () => {} },
       { id: 'lucky', name: 'Lucky Crunch', icon: '💰', w: 14, good: true, mood: 'surprised', act: 'tooth', line: '“Ow, my tooth!” {n} rubs their cheek... and finds a tiny coin pouch inside!', did: '+10 Dumpling Coins', run: () => { DG.addCoins(10); coinsChanged(); } },
       { id: 'burnt', name: 'Burnt Bottom', icon: '🔥', w: 5, mood: 'grumpy', act: 'soot', line: '{n} grimaces and coughs out a puff of soot.', did: 'Happiness −5', run: () => DG.addNeeds({ happiness: -5 }) },
-      { id: 'salt', name: 'Salt Bomb', icon: '🧂', w: 5, mood: 'grumpy', act: 'tongue', line: 'Bleh! {n} puckers up and sticks out their tongue.', did: 'Fullness −5', run: () => DG.addNeeds({ fullness: -5 }) },
-      { id: 'heavy', name: 'Heavy Biscuit', icon: '🪨', w: 4, mood: 'sleepy', act: 'heavy', line: 'Oof. It sits in {n}\'s tummy like a stone.', did: 'Energy −5, and slow waddling around town for 3 minutes',
-        run: () => { DG.addNeeds({ energy: -5 }); DG.fx.set('cookie', { kind: 'heavy', label: 'Heavy Biscuit: waddling slowly', icon: '🪨', until: Date.now() + 3 * MIN, slow: true, endMsg: '🪨 The Heavy Biscuit has settled. Back to normal speed!' }); } },
-      { id: 'butter', name: 'Butterfingers Bar', icon: '🎯', w: 4, mood: 'surprised', act: 'roll', line: '{n} fumbles the last crumb and watches it roll away...', did: 'Focus −5 for 5 minutes',
-        run: () => DG.fx.set('cookie', { kind: 'butter', label: 'Butterfingers: Focus −5', icon: '🎯', until: Date.now() + 5 * MIN, stats: { focus: -5 }, endMsg: '🎯 Butterfingers wore off. Focus is back to normal.' }) },
-      { id: 'wafer', name: 'Paper-Thin Wafer', icon: '🛡️', w: 4, mood: 'sad', act: 'crumble', line: 'The wafer crumbles to bits before {n} can take a proper bite.', did: 'Defense −5 for 5 minutes',
-        run: () => DG.fx.set('cookie', { kind: 'wafer', label: 'Paper-Thin Wafer: Defense −5', icon: '🛡️', until: Date.now() + 5 * MIN, stats: { defense: -5 }, endMsg: '🛡️ The wafer wobbles are over. Defense is back to normal.' }) },
       { id: 'jam', name: 'Jam Disaster', icon: '🍓', w: 5, mood: 'surprised', act: 'jam', line: 'Splat! Jam everywhere... even on {n}\'s feet.', did: 'Cleanliness −8, and jammy footprints until bath time (or 5 minutes)',
         run: () => { DG.addNeeds({ cleanliness: -8 }); DG.fx.set('cookie', { kind: 'jam', label: 'Jam Disaster: sticky feet', icon: '🍓', until: Date.now() + 5 * MIN, jam: true, endMsg: '🍓 No more jammy footprints!' }); } },
-      { id: 'tummy', name: 'Tummy Trouble Truffle', icon: '💫', w: 4, mood: 'sad', act: 'tummy', line: 'Uh-oh. {n} has a little tummy ache.', did: 'Energy −5. The tummy ache goes away in 2 minutes',
-        run: () => { DG.addNeeds({ energy: -5 }); DG.fx.set('cookie', { kind: 'tummy', label: 'Tummy Trouble: a little tummy ache', icon: '💫', until: Date.now() + 2 * MIN, tummy: true, endMsg: '😌 Tummy ache gone! Feeling much better.' }); } },
-      { id: 'crust', name: 'All-Crust Cookie', icon: '💪', w: 4, mood: 'grumpy', act: 'wrestle', line: '{n} wrestles with the cookie until it finally... CRACKS.', did: 'Strength −5 for 5 minutes',
-        run: () => DG.fx.set('cookie', { kind: 'crust', label: 'All-Crust Cookie: Strength −5', icon: '💪', until: Date.now() + 5 * MIN, stats: { strength: -5 }, endMsg: '💪 Your arms have recovered from the All-Crust Cookie. Strength is back to normal.' }) },
     ];
     let FORCE = null; // tests only
     function pickCookie() { if (FORCE) { const f = COOKIES.find((c2) => c2.id === FORCE); FORCE = null; if (f) return f; } const tot = COOKIES.reduce((a, c2) => a + c2.w, 0); let r = Math.random() * tot; for (const c2 of COOKIES) { r -= c2.w; if (r <= 0) return c2; } return COOKIES[0]; }
@@ -1273,7 +1262,7 @@
     /** Back in town: a little reaction from your dumpling too. */
     function afterCookie(ck) {
       pet.mood = ck.mood; pet.moodT = 2.2; pet.hop = ck.good ? 1 : 0;
-      say({ honey: 'Mmm, honey!', ginger: 'Zoom zoom!', fortune: 'A fortune!', lucky: 'Coins!', burnt: '*cough cough*', salt: 'Bleh! Salty!', heavy: 'Oof...', butter: 'My crumb!', wafer: 'Aww, it crumbled.', jam: 'Sticky!', tummy: 'Ooh, my tummy...', crust: 'Hrrngh! Got it!' }[ck.id] || 'Yum!', 2);
+      say({ honey: 'Mmm, honey!', ginger: 'Zoom zoom!', fortune: 'A fortune!', lucky: 'Coins!', burnt: '*cough cough*', jam: 'Sticky!' }[ck.id] || 'Yum!', 2);
       GRANNY.say = ck.good ? 'Come back tomorrow, dear!' : 'Sorry, dear!'; GRANNY.sayT = 2.4;
       if (ck.id === 'jam') jamPrints.length = 0;
     }

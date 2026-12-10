@@ -156,27 +156,7 @@
       { art: `<div class="tu-art tu-mash"><span>💫</span><span class="tu-birds">🐦🐦</span></div>`, t: 'Don\'t just mash!',
         p: 'Tapping nonstop is easy to read. Your rival will block, and you\'ll stumble while it gets free hits. Mix in blocks, dodges and specials!' },
     ];
-    let i = 0;
-    DG.ui.modal({
-      cls: 'tu-modal', dismissable: false,
-      html: `<div class="tu"><div class="tu-slide" id="tu-slide"></div><div class="tu-dots" id="tu-dots"></div>
-        <div class="tu-btns"><button class="btn ghost" id="tu-back">← Back</button><button class="btn primary" id="tu-next">Next →</button></div>
-        <button class="tu-skip" id="tu-skip">Skip</button></div>`,
-      onOpen(el, close) {
-        const done = () => { DG.state.settings.battleTutDone = true; DG.save(); close(); if (onDone) setTimeout(onDone, 230); };
-        const show = () => {
-          const s = SL[i];
-          el.querySelector('#tu-slide').innerHTML = `${s.art}<h3>${s.t}</h3><p>${s.p}</p>`;
-          el.querySelector('#tu-dots').innerHTML = SL.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
-          el.querySelector('#tu-back').style.visibility = i ? 'visible' : 'hidden';
-          el.querySelector('#tu-next').textContent = i === SL.length - 1 ? (onDone ? "Let's fight! ⚔️" : 'Got it!') : 'Next →';
-        };
-        el.querySelector('#tu-next').onclick = () => { DG.audio.play('click'); if (i < SL.length - 1) { i++; show(); } else done(); };
-        el.querySelector('#tu-back').onclick = () => { DG.audio.play('click'); if (i) { i--; show(); } };
-        el.querySelector('#tu-skip').onclick = () => { DG.audio.play('click'); done(); };
-        show();
-      },
-    });
+    DG.ui.slides(SL, { last: onDone ? "Let's fight! ⚔️" : 'Got it!', onDone() { DG.state.settings.battleTutDone = true; DG.save(); if (onDone) onDone(); } });
   }
   function tapHelpHtml() {
     const eq = (DG.state.moves && DG.state.moves.equipped || []).map((id) => DG.MOVES[id].name).join(' and ');
@@ -497,8 +477,8 @@
     } else if (acc === 'mustache') {
       const y = eyeY - 0.08, mm = toon(0x6e4428);
       [-1, 1].forEach((s) => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mm); m.scale.set(1.5, 0.55, 0.6);
-        m.position.set(s * 0.12, y, frontZ(b, s * 0.12, y) + 0.04); m.rotation.z = s * 0.25; body.add(m);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mm); m.scale.set(1.5, 0.55, 0.6);
+        m.position.set(s * 0.09, y, frontZ(b, s * 0.09, y) + 0.04); m.rotation.z = s * 0.25; body.add(m);
       });
     } else if (acc === 'crown') {
       const gm = toon(0xffcc33);
@@ -1381,7 +1361,7 @@
     beret: ['hat', 0.85, 0.42, [64, 203, 960, 821]], bow: ['hat', 0.55, 0.22, [64, 203, 960, 820]], flower: ['hat', 0.86, 0.36, [64, 276, 960, 748]],
     headband: ['hat', 1.0, 0.48, [64, 216, 960, 808]], ninja: ['band', 1.04, 0.6, [64, 252, 960, 772]], headphones: ['band', 0.92, 0.08, [64, 145, 960, 879]],
     shades: ['eyes', 1.75, 0, [64, 338, 960, 686]], glasses: ['eyes', 1.8, 0, [64, 315, 960, 708]],
-    mustache: ['stache', 1.3, 0, [64, 349, 960, 674]], bowtie: ['chest', 1.05, 0, [64, 256, 960, 767]],
+    mustache: ['stache', 0.7, 0, [64, 349, 960, 674]], bowtie: ['chest', 1.05, 0, [64, 256, 960, 767]],
   };
   const DROP = { bao: 1, gyoza: 0.85, soup: 0.75 }; // the shumai's open top sits lower than a bao's knot
   /* Your dumpling's growth stage makes it a little bigger or smaller on screen (Baby → Giant). Arena opponents
@@ -1467,7 +1447,7 @@
     if (kind === 'hat') { w = headW * wf; ax = ex; ay = top + (ey - top) * drop * DROP[species]; ox = (cb[0] + cb[2]) / 2; oy = cb[3] - ch * 0.06; }
     else if (kind === 'band') { w = headW * wf; ax = ex; ay = top + (ey - top) * drop; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else if (kind === 'eyes') { w = span * wf; ax = ex; ay = ey; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
-    else if (kind === 'stache') { w = span * wf; ax = ex; ay = ey + (mouthY - ey) * 0.6; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
+    else if (kind === 'stache') { w = span * wf; ax = ex; ay = ey + (mouthY - ey) * 0.72; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else { w = span * wf; ax = ex; ay = ey + (875 - ey) * 0.66; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     const s = w / cw;
     ctx.save();

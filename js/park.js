@@ -4,9 +4,21 @@ window.DG_ASSETS = window.DG_ASSETS || {};
 Object.entries({
   'img/park/pb_bg.webp': 'img/park/pb_bg.webp?v=2',
   'img/park/pb_net.webp': 'img/park/pb_net.webp?v=1',
-  'img/park/park_bg.webp': 'img/park/park_bg.webp?v=5',
+  'img/park/park_bg.webp': 'img/park/park_bg.webp?v=8',
   'img/park/flag.webp': 'img/park/flag.webp?v=1',
+  'img/park/goal_far.webp': 'img/park/goal_far.webp?v=1',
+  'img/park/goal_far_net.webp': 'img/park/goal_far_net.webp?v=1',
+  'img/park/lamp_l.webp': 'img/park/lamp_l.webp?v=1',
+  'img/park/lamp_r.webp': 'img/park/lamp_r.webp?v=1',
+  'img/park/bench_l.webp': 'img/park/bench_l.webp?v=1',
+  'img/park/bench_r.webp': 'img/park/bench_r.webp?v=1',
+  'img/park/bridge_rail.webp': 'img/park/bridge_rail.webp?v=1',
+  'img/park/playground.webp': 'img/park/playground.webp?v=1',
+  'img/park/goal_near.webp': 'img/park/goal_near.webp?v=1',
+  'img/park/flag_zip_l.webp': 'img/park/flag_zip_l.webp?v=1',
+  'img/park/flag_zip_r.webp': 'img/park/flag_zip_r.webp?v=1',
   'img/park/swing_seat.webp': 'img/park/swing_seat.webp?v=2',
+  'img/park/zip_seat.webp': 'img/park/zip_seat.webp?v=2',
   'img/park/park_walk.png': 'img/park/park_walk.png?v=1',
   'img/park/park_water.png': 'img/park/park_water.png?v=1',
   'img/park/ic_pickle.webp': 'img/park/ic_pickle.webp?v=1',
@@ -66,9 +78,14 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
   DG.extraAcc = DG.extraAcc || {};
   DG.extraAcc.paddle = (ctx, u, g, t) => drawPaddle(ctx, u * 0.98, -u * 0.5, u * 1.15, 0.5 + Math.sin((t || 0) * 2) * 0.05, '#9b6ce0');
   const hasPaddle = () => !!(DG.state && DG.state.inventory && DG.state.inventory.accessories && DG.state.inventory.accessories.includes('paddle'));
+  /* Give Pickles your coffee and he's got the jitters for 10 minutes: he shakes, and makes far more mistakes */
+  const JITTERS = 10 * 60 * 1000;
+  const jittery = () => !!(DG.state && (DG.state.picklesCoffeeUntil || 0) > Date.now());
+  const shake = (t, amp) => (Math.sin(t * 61) + Math.sin(t * 97 + 1.3) * 0.7) * amp;
+  function giveCoffee() { DG.state.coffeeUntil = 0; DG.state.picklesCoffeeUntil = Date.now() + JITTERS; if (DG.save) DG.save(); }
   /** Pickles' face for a chat box, as a previewLoop option set (paddle included). */
   const picklesFace = (t, extra) => Object.assign({ type: PICKLES.type, look: PICKLES.look, stage: 1, size: 100, shadow: false, mood: (t % 3) < 0.8 ? 'joy' : 'happy',
-    hop: Math.max(0, Math.sin(t * 3)) * 4, blink: (t % 3.2) < 0.12, after: (c) => drawPaddle(c, 146, 118, 52, 0.35 + Math.sin(t * 2) * 0.08, PADDLE_PICKLES) }, extra || {});
+    hop: Math.max(0, Math.sin(t * 3)) * 4, blink: (t % 3.2) < 0.12, after: (c) => drawPaddle(c, 146, 118, 52, 0.35 + Math.sin(t * 2) * 0.08, PADDLE_PICKLES) }, jittery() ? { rot: shake(t, 0.04) } : null, extra || {});
   function chat(text, buttons, who) { // Pickles (or who: { name, face(t) }) says something, with buttons under it: [{ label, cls, on }]
     let stop = null; who = who || { name: PICKLES.name, face: picklesFace };
     DG.ui.modal({ cls: 'tn-adopt no-fit', dismissable: false,
@@ -88,7 +105,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
   /** Opens the court. opts.onExit(result) runs while the screen is black on the way back ('won', 'lost' or 'quit'). */
   function open(opts) {
     opts = opts || {};
-    const p = DG.pet();
+    const p = DG.pet(), wired = jittery(); // wired: he's had your coffee, and it lasts this whole visit
     const wrap = document.createElement('div');
     wrap.className = 'pb-wrap';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:300;background:#7cc04f;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;';
@@ -371,7 +388,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       } else if (G.phase === 'oppServe') {
         ball.u = opp.u - 0.2; ball.v = opp.v;
         if (G.phaseT < 1.1) ball.h = DROP_H; else ball.h = Math.max(0, dropH(G.phaseT - 1.1));
-        if (G.phaseT >= 1.1 + DROP_IDEAL) { setPhase('rally'); G.hint = ''; picklesShot({ serve: true, error: Math.random() < 0.05 ? 'net' : null }); }
+        if (G.phaseT >= 1.1 + DROP_IDEAL) { setPhase('rally'); G.hint = ''; picklesShot({ serve: true, error: Math.random() < (wired ? 0.22 : 0.05) ? 'net' : null }); }
       } else if (G.phase === 'rally' && G.shot) {
         const s = G.shot, b = ballAt(s, G.t); ball.u = b.u; ball.v = b.v; ball.h = b.h;
         trail.push({ u: b.u, v: b.v, h: b.h }); if (trail.length > 7) trail.shift();
@@ -390,7 +407,8 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
             if (s.slice) { errChance += 0.1 * Math.min(1, -s.spin.top); if (Math.abs(s.B.u) > 0.65 && Math.random() < 0.18) s.beaten = 'slice'; }
             // a dink: from the back of the court he often can't get up in time, and even close in it's a low ball to lift
             if (s.dink) { errChance += 0.12; if (s.oppV > 0.85 && Math.random() < 0.42) s.beaten = 'dink'; else if (Math.random() < 0.1) s.beaten = 'dink'; }
-            if (!reach || s.beaten || Math.random() < errChance * 0.4) { s.missed = true; s.why = reach ? 'err' : 'reach'; s.gap = [+(opp.u - opp.tu).toFixed(2), +(opp.v - opp.tv).toFixed(2)]; opp.swing = 1; opp.side = ball.u >= opp.u ? 1 : -1; say(opp, pick(s.beaten === 'dink' ? ['So short!', 'Sneaky!', 'Not the dink!'] : s.beaten === 'slice' ? ['It stayed so low!', 'Slippery!', 'Eek!'] : ['Whoa!', 'Too fast!', 'Eek!']), 1); }
+            if (wired) errChance += 0.32; // shaky hands
+            if (!reach || s.beaten || Math.random() < errChance * 0.4) { s.missed = true; s.why = reach ? 'err' : 'reach'; s.gap = [+(opp.u - opp.tu).toFixed(2), +(opp.v - opp.tv).toFixed(2)]; opp.swing = 1; opp.side = ball.u >= opp.u ? 1 : -1; say(opp, pick(s.beaten === 'dink' ? ['So short!', 'Sneaky!', 'Not the dink!'] : s.beaten === 'slice' ? ['It stayed so low!', 'Slippery!', 'Eek!'] : wired ? ['S-s-so shaky!', 'Too much c-coffee!', 'My paddle won\'t stay still!'] : ['Whoa!', 'Too fast!', 'Eek!']), 1); }
             else if (Math.random() < errChance * 0.6) picklesShot({ error: Math.random() < 0.5 ? 'net' : 'out' });
             else picklesShot({ smash: s.popUp, weak: s.q === 'poor' || s.q === 'ok' || s.pace < 1.35, hard: s.pace > 2.0 });
           }
@@ -449,7 +467,8 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       ctx.fillStyle = '#26323a'; for (const [b, t] of [[L, Lt], [R, Rt]]) ctx.fillRect(b.x - 3 * b.s, t.y - 4 * b.s, 6 * b.s, b.y - t.y + 4 * b.s);
     }
     function drawPlayer(pl, who) {
-      const base = P(pl.u, pl.v), size = H * 0.11 * base.s;
+      const at = P(pl.u, pl.v), size = H * 0.11 * at.s, jit = who === 1 && wired;
+      const base = jit ? { x: at.x + shake(G.t, size * 0.035), y: at.y, s: at.s } : at;
       ctx.fillStyle = 'rgba(20,40,60,0.25)'; ctx.beginPath(); ctx.ellipse(base.x, base.y + 1, size * 0.48, size * 0.12, 0, 0, TAU); ctx.fill();
       const hop = (pl.moving ? Math.abs(Math.sin(G.t * 12)) * 3 : 0) + (pl.hop > 0 ? Math.sin(pl.hop * Math.PI) * size * 0.3 : 0);
       const o = who === 0 ? { back: true, type: p.type, look: p.look, accessory: p.accessory === 'paddle' ? null : p.accessory, stage: DG.stageIndex ? DG.stageIndex() : 1, trait: DG.traitShown ? DG.traitShown(p) : null } : { type: PICKLES.type, look: PICKLES.look, stage: 1 };
@@ -457,7 +476,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       // the paddle: held out on the side of the swing, swept across on a hit
       const side = who === 0 ? pl.side : -pl.side, k = pl.swing > 0 ? Math.sin((1 - pl.swing) * Math.PI) : 0;
       const hx = base.x + side * size * 0.48, hy = base.y - size * 0.32 - hop;
-      const ang = side * (0.55 + Math.sin((1 - pl.swing) * Math.PI * 0.5) * (pl.swing > 0 ? 0 : 0) - k * 0.95); // sweeps forward beside the body, never across the face
+      const ang = (jit ? shake(G.t + 0.4, 0.09) : 0) + side * (0.55 + Math.sin((1 - pl.swing) * Math.PI * 0.5) * (pl.swing > 0 ? 0 : 0) - k * 0.95); // sweeps forward beside the body, never across the face
       drawPaddle(ctx, hx + side * k * size * 0.12, hy - k * size * 0.12, size * 0.62, ang, who === 0 && p.accessory !== 'paddle' ? PADDLE_YOU : PADDLE_PICKLES);
     }
     function drawBall() {
@@ -564,12 +583,11 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     }
     wrap.querySelector('.pb-leave').addEventListener('click', () => { sfx('click'); leave(G.phase === 'over' ? (G.score[0] > G.score[1] ? 'won' : 'lost') : 'quit'); });
     // how to play, then the first serve
-    setTimeout(() => chat(`“First to ${WIN_AT} wins, but you have to win by 2! <b>Serve:</b> tap to drop the ball, then swipe up as it bounces. <b>Hit:</b> swipe when the ring turns <b style="color:#3ea52e">green</b>. Swipe <b>faster</b> for power, <b>angle</b> it to aim, flick <b>straight up</b> for topspin, swipe <b>flat</b> to slice, and <b>curve</b> your swipe to bend the ball!”`,
-      [{ label: "🏓 Let's play!", on: begin }]), 1300);
+    setTimeout(() => { if (!alive) return; if (DG.howToSeen('pickleball')) begin(); else DG.howTo('pickleball', begin); }, 1300);
     DG.Pickleball._test = { G, you, opp, ball, swipe, tap, get shot() { return G.shot; }, leave };
   }
 
-  DG.Pickleball = { open, chat, drawPaddle, PICKLES, picklesFace, fade };
+  DG.Pickleball = { open, chat, drawPaddle, PICKLES, picklesFace, fade, jittery, shake, giveCoffee };
 })(window.DG);
 
 /* My Pet Dumpling: Footy with Messy on the park pitch. 4-a-side (a goalie and three outfielders each, in a 2-1), 90 seconds.
@@ -1288,9 +1306,10 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       for (const p of players) mood(p, (res === 'won') === (p.team === 0) && res !== 'draw' ? 'joy' : res === 'draw' ? 'happy' : 'sad', 99);
       const coins = res === 'won' ? 3 : 0;
       if (coins) DG.state.coins = (DG.state.coins || 0) + coins;
+      const toys = DG.state.inventory.toys, spare = a - b >= 4 && !toys.includes('soccer'); if (spare) toys.push('soccer'); // a thrashing wins Messy's spare ball
       if (DG.addNeeds) DG.addNeeds({ happiness: res === 'won' ? 8 : 4 });
       if (DG.save) DG.save();
-      const text = res === 'won' ? `“${a}–${b}! You beat us fair and square. Here's 3 coins!”` : res === 'draw' ? `“${a}–${b}, a draw! Rematch?”` : `“${b}–${a} to us! Good game though, you'll get us next time.”`;
+      const text = spare ? `“${a}–${b}! Crikey, you ran rings round us! Here, have my spare soccer ball, you've earned it.”<br><b>⚽ You won Messy's Soccer Ball!</b> Play with it from your Toy Basket. (And here's 3 coins too!)` : res === 'won' ? `“${a}–${b}! You beat us fair and square. Here's 3 coins!”` : res === 'draw' ? `“${a}–${b}, a draw! Rematch?”` : `“${b}–${a} to us! Good game though, you'll get us next time.”`;
       setTimeout(() => chat(text, [{ label: '⚽ Play again', on: begin }, { label: 'Back to the park', cls: 'ghost', on: () => leave(res) }]), 1400);
     }
     let leaving = false;
@@ -1301,8 +1320,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     wrap.querySelector('.fb-leave').addEventListener('click', () => { sfx('click'); leave(G.phase === 'over' ? (G.score[0] > G.score[1] ? 'won' : G.score[0] < G.score[1] ? 'lost' : 'draw') : 'quit'); });
     kickoff(0); setPhase('intro'); G.msgT = 0;
     raf = requestAnimationFrame(frame);
-    setTimeout(() => chat('“4-a-side, 90 seconds! You and Pip up front, Momo at the back, Moss in goal. <b>Left thumb:</b> the joystick moves you, with or without the ball. Run into whoever has it to tackle. <b>Right thumb:</b> swipe to kick, and a longer swipe kicks harder. Swipe toward <b>Pip</b> to pass, toward the <b>goal</b> to shoot. No ball? Swipe to slide tackle!”',
-      [{ label: "⚽ Let's play!", on: begin }]), 1300);
+    setTimeout(() => { if (!alive) return; if (DG.howToSeen('soccer')) begin(); else DG.howTo('soccer', begin); }, 1300);
     DG.Soccer._test = { G, you, mate, gk0, gk1, messy, crumb, players, ball, cam, swipe, readKick, youKick, slide, input, leave, get pd() { return pd; }, P, toPitchDir, Z: () => Z };
   }
 
@@ -1650,15 +1668,16 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     addStyle();
     const best = Object.values(DIFFS).map((d) => { const b = bestOf(d.id); return b ? `${d.name} ${b.time.toFixed(1)}s` : null; }).filter(Boolean);
     const text = again ? "“Which mountain now, ja?”"
-      : `“Guten Tag! I am Alpine Arnold. You vant to climb ze big wall, ja? Ze rope is tied off at ze top, so you dodge ze birds, ze rocks and ze little ones on ze svings. Und not every hold vill take you up, so look for ze vay!”${best.length ? `<br><span style="font-size:.9em">Best: ${best.join(' · ')}</span>` : ''}`;
+      : `“Guten Tag! I am Alpine Arnold. Vhich vall vill you climb today?”${best.length ? `<br><span style="font-size:.9em">Best: ${best.join(' · ')}</span>` : ''}`;
     const order = Object.keys(DIFFS), open = (id) => { const i = order.indexOf(id); return i === 0 || !!bestOf(id) || !!bestOf(order[i - 1]); };
     chat(text, Object.values(DIFFS).map((d, i) => ({ label: open(d.id) ? d.name : `🔒 ${d.name}`, cls: open(d.id) ? 'primary' : 'dc-locked', on: () => {
       if (!open(d.id)) return chat(`“Ah ah ah! First you climb ze <b>${DIFFS[order[i - 1]].name}</b> vall to ze top, ja? Zen ze ${d.name} vall is yours.”`, [{ label: 'Ok!', on: () => invite(onPick, true) }]);
-      if (d.id !== 'alpine') return onPick(d.id);
+      const go = () => (DG.howToSeen('climb') ? onPick(d.id) : DG.howTo('climb', () => onPick(d.id))); // the first climb ever: how it works
+      if (d.id !== 'alpine') return go();
       chat(hasHat() ? "“Alpine, ja? Ze hardest vall I have! You already have my hat, so zis time it is just for ze glory. Viel Gl\u00fcck!”"
         : "“Alpine, ja? Wunderbar! If you collect <b>all</b> ze butterflies on zis one, I vill eat my hat!”",
-        [{ label: "🏔️ Let's go!", on: () => onPick('alpine') }, { label: 'Maybe not', cls: 'ghost', on: () => invite(onPick, true) }]);
-    } })).concat(again ? [] : [{ label: 'Maybe later', cls: 'ghost', on: () => onPick(null) }]));
+        [{ label: "🏔️ Let's go!", on: go }, { label: 'Maybe not', cls: 'ghost', on: () => invite(onPick, true) }]);
+    } })).concat(again ? [] : [{ label: '❓ How to play', cls: 'ghost', on: () => DG.howTo('climb', () => invite(onPick), true) }, { label: 'Maybe later', cls: 'ghost', on: () => onPick(null) }]));
   }
 
   /* ======================= the screen ======================= */
@@ -2134,7 +2153,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     DG.Climb._test = { ref: { chunk, makeBackdrop, drawLedge, layout: () => ({ W, H, cw, ch, wallX, wallW, dpr }), clear: () => chunkCache.clear() }, get S() { return S; }, setDiff: (d) => { diff = d; newGame(); }, move: (dx, dy) => S.move(dx, dy), pause, resume, newGame, leave, finish, get paused() { return paused; } };
   }
 
-  DG.Climb = { open, chat, invite, DIFFS, hatAt, makeSprites, AL, alFace, drawAlHat, drawAlRope, makeCourse, makeSim, COLS, ROWS, LEDGES };
+  DG.Climb = { spriteImg: img, open, chat, invite, DIFFS, hatAt, makeSprites, AL, alFace, drawAlHat, drawAlRope, makeCourse, makeSim, COLS, ROWS, LEDGES };
 })(window.DG = window.DG || {});
 
 /* My Pet Dumpling: the Park. A walk around the meadow park: benches, swings, the slide, the zipline,
@@ -2152,27 +2171,38 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
   const inBox = (q, b, m = 0) => q.x > b[0] - m && q.x < b[2] + m && q.y > b[1] - m && q.y < b[3] + m;
 
   /* things painted in the picture that you can walk behind: their outline (world units) and the line along the ground where they stand */
+  // things you can walk behind: each has its own see-through picture cut from the painting (img, box), or an outline traced on it (poly)
   const OCC = [
-    { base: 348, poly: [[688, 345], [688, 292], [708, 265], [722, 262], [724, 222], [735, 210], [787, 186], [787, 150], [832, 152], [832, 172], [812, 180], [855, 206], [856, 222], [850, 248], [895, 248], [895, 232], [905, 215], [940, 205], [990, 214], [990, 236], [1000, 260], [1030, 300], [1034, 342], [1015, 348], [990, 350], [940, 352], [905, 357], [880, 352], [820, 349], [760, 348], [712, 352]] }, // play structure
-    { base: 409, poly: [[1112, 312], [1134, 312], [1139, 372], [1108, 411], [1087, 411]] }, // swing: left legs (the front one; the back one stays behind the seat's rope)
-    { base: 422, poly: [[1228, 314], [1246, 314], [1280, 410], [1263, 411], [1249, 372], [1232, 424], [1217, 424]] }, // swing: right legs
-    { base: 410, poly: [[1114, 296], [1160, 296], [1163, 291], [1196, 291], [1199, 296], [1252, 296], [1252, 322], [1199, 314], [1160, 314], [1114, 322]] }, // swing: top bar
-    { base: 530, poly: [[468, 470], [480, 458], [545, 445], [608, 440], [630, 452], [630, 500], [560, 512], [478, 532], [466, 528]] }, // bridge: front rail
-    { base: 376, poly: [[368, 231], [415, 231], [415, 280], [383, 280], [383, 378], [363, 378], [363, 280], [368, 280]] }, // lamp
-    { base: 326, poly: [[500, 227], [546, 227], [546, 263], [542, 263], [542, 326], [525, 326], [525, 263], [500, 263]] }, // lamp
-    { base: 322, poly: [[398, 292], [405, 287], [450, 286], [458, 294], [464, 305], [462, 319], [452, 319], [430, 317], [410, 321], [397, 319]] }, // bench by the court (traced, so the grass round it doesn't cover you)
-    { base: 548, poly: [[911, 503], [935, 483], [962, 487], [1011, 496], [1013, 515], [1006, 541], [990, 554], [975, 554], [950, 541], [925, 536], [911, 539]] }, // bench by the stream (traced)
-    { base: 533, poly: [[1299, 491], [1301, 445], [1318, 439], [1400, 454], [1419, 469], [1421, 533], [1385, 537], [1299, 506]] }, // near goal
-    { base: 389, poly: [[1777, 376], [1779, 324], [1800, 320], [1886, 329], [1896, 344], [1898, 389], [1880, 392], [1789, 383]] }, // far goal
+    { base: 348, img: 'playground.webp', box: [689, 141, 342, 218], front: [[693, 349], [1005, 334], [1030, 331]] },
+    // the swing frame, traced from the painting so no grass comes with it (the back legs stand behind the seats' ropes)
+    { base: 395.9, poly: [[1130, 320.4], [1135.7, 320.4], [1135.7, 333.6], [1140.7, 348.6], [1146.4, 368.6], [1151.4, 390], [1152.1, 395.4], [1147.1, 396.9], [1138.9, 395.7], [1136.4, 383.6], [1135.4, 374.3], [1130, 352], [1126.8, 339.3], [1129.3, 328.6]] }, // back left leg
+    { base: 395.9, poly: [[1112.5, 379.8], [1120, 378], [1135, 375], [1140, 374.3], [1140.7, 379.3], [1135.7, 382.1], [1126.8, 384.3], [1110.5, 387.9]] }, // left rail
+    { base: 409, poly: [[1118.6, 326.4], [1129.3, 320.7], [1129.3, 328.6], [1126.8, 340], [1120, 360], [1114.3, 377.9], [1108.6, 397], [1105.4, 407.5], [1100, 409.4], [1089.3, 408.2], [1095.7, 390], [1102.1, 372.9], [1111.4, 345.7]] }, // front left leg
+    { base: 408, poly: [[1243.2, 327.1], [1247.5, 327.9], [1253.6, 345], [1262.9, 368.6], [1272.9, 392.9], [1277.9, 407.9], [1272.1, 409.8], [1264.3, 407.5], [1259.3, 393.6], [1256.8, 385.7], [1250, 365.7], [1241.8, 345], [1242.5, 336.4]] }, // back right leg
+    { base: 408, poly: [[1235.2, 392.9], [1250, 388.9], [1260.7, 385.7], [1263.6, 390.7], [1259.3, 393.6], [1250, 396.8], [1234.2, 400.9]] }, // right rail
+    { base: 422, poly: [[1232.1, 332.1], [1238.9, 330.7], [1243.2, 327.1], [1242.9, 335.7], [1241.1, 347.1], [1237.9, 372.1], [1235.4, 390], [1232.1, 420], [1226.4, 423], [1218.2, 421], [1220.7, 407.9], [1225, 379.3], [1229.3, 350.7], [1231.1, 337.9]] }, // front right leg
+    { base: 410, poly: [[1135.7, 319.6], [1129.3, 328.6], [1127.5, 333.6], [1127.5, 338.2], [1130, 338], [1135, 332.9], [1140.7, 325.7], [1146, 318]] }, // left brace
+    { base: 410, poly: [[1216.8, 321], [1224.3, 331.4], [1230.9, 338.2], [1231.8, 332.9], [1230.7, 328.9], [1226.4, 323.2]] }, // right brace
+    { base: 410, poly: [[1115, 317], [1116, 313.5], [1119, 311], [1121.5, 310], [1123, 308.5], [1121.6, 305], [1121.6, 301.5], [1124, 298.8], [1128, 297.5], [1132, 298.4], [1134.8, 301], [1135.2, 305], [1133.5, 308.8], [1140, 307.8], [1150, 306], [1160, 305], [1165, 305], [1166, 302], [1169, 298], [1174, 295.4], [1180, 294.7], [1187, 296.2], [1191, 299.2], [1194, 303], [1194.3, 305.8], [1205, 306.7], [1215, 309], [1225, 311.4], [1228, 311], [1226.8, 307], [1227.2, 303.5], [1230, 300.9], [1234, 300.2], [1238, 301.7], [1240.4, 305], [1240.4, 309], [1238.5, 312.8], [1242, 313.6], [1247, 316], [1249.8, 319], [1250.5, 323], [1248.5, 326.5], [1246, 327.7], [1240, 327], [1238.8, 326], [1238.8, 330], [1236.5, 332.3], [1233, 332], [1231, 329.5], [1230.5, 324.4], [1222, 322.4], [1215, 321.1], [1205, 319], [1190.5, 317], [1187, 320], [1181, 321.8], [1174, 321.3], [1169, 318.8], [1166, 316.3], [1155, 317], [1146, 318], [1136, 319.8], [1127, 321], [1126.5, 323.5], [1124.5, 326.9], [1121, 327.1], [1119.2, 325], [1119, 322], [1116.5, 320.6]] }, // top bar, badge and knobs
+    { base: 530, img: 'bridge_rail.webp', box: [503, 448, 137, 94], poly: [[468, 470], [480, 458], [545, 445], [608, 440], [630, 452], [630, 500], [560, 512], [478, 532], [466, 528]] }, // bridge: front rail (poly: where nobody can walk)
+    { base: 374, img: 'lamp_l.webp', box: [360, 235, 53, 140] },
+    { base: 322, img: 'lamp_r.webp', box: [504, 229, 41, 95] },
+    { base: 322, img: 'bench_l.webp', box: [397, 286, 67, 36], front: [[399, 318], [409, 321], [462, 316.5]] },
+    { base: 548, img: 'bench_r.webp', box: [910, 484, 104, 69], front: [[913, 535], [981, 548], [1004, 540]] },
+    // the near goal: its own see-through picture (posts and net only). `front` is the slanting foot of it, left corner - near corner - right corner: anyone below that line stands in front
+    { base: 533, img: 'goal_near.webp', box: [1296, 438, 125, 98], front: [[1298, 501], [1384, 533], [1419, 523]] },
+    // the far goal, in two: the frame at its mouth, and the net behind it (so someone in the goal stands between them)
+    { base: 386.5, img: 'goal_far.webp', box: [1776, 320, 116, 69], front: [[1779, 369.5], [1876, 386], [1898, 379]] },
+    { base: 378.5, img: 'goal_far_net.webp', box: [1778, 323, 121, 65], front: [[1779, 369], [1800, 363.5], [1897, 378.4]] },
   ];
   const BENCHES = [{ x: 430, y: 316, box: [394, 286, 466, 326] }, { x: 958, y: 526, box: [906, 480, 1014, 556] }];
   const SLIDE = { top: [823, 282], bottom: [903, 352], foot: [918, 366], box: [688, 150, 1034, 358] };
   const SWING = { pivot: [1159, 321], len: 72, seats: [1159, 1205.5], half: 11.5, hole: [[0.118, 0.324], [0.855, 0.642]], depth: [-0.975, 0.22], foot: [1160, 432], box: [1072, 284, 1272, 424] }; // two seats on ropes under the bar; you ride the left one
-  const ZIP = { a: [1296, 209], b: [1146, 218], drop: 38, rest: 1270, start: [1345, 316], end: [1112, 318], box: [1048, 160, 1402, 306] }; // from the tall tower (a, the top) down to the post's arm (b)
+  const ZIP = { a: [1296, 209], b: [1146, 218], drop: 52, rest: 1270, start: [1345, 316], end: [1112, 318], box: [1048, 160, 1402, 306] }; // from the tall tower (a, the top) down to the post's arm (b)
   const WALL = { x: 1600, bottom: 334, top: 196, box: [1468, 78, 1732, 332] };
   const COURT = [[320, 333], [513, 312], [685, 372], [473, 408]];
   const PICKLES_AT = { x: 590, y: 398 }; // Pickles waits by the court with a paddle
-  const AL_AT = { x: 1652, y: 340 }; // Alpine Arnold waits by the climbing tower with a coil of rope
+  const AL_AT = { x: 1488, y: 344 }; // Alpine Arnold waits at the near (left) corner of the climbing tower with a coil of rope
   const MESSY_AT = { x: 1540, y: 438 }; // Messy hangs about on the football pitch with a ball
   const GAZEBO = [168, 196, 357, 340];
   const FALL = [196, 386, 300, 462];
@@ -2265,8 +2295,9 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     if (open_) return;
     open_ = true;
     const bg = new Image(); bg.decoding = 'async'; bg.src = ASSET('park_bg.webp');
-    const flagImg = new Image(); flagImg.src = ASSET('flag.webp');
+    const [flagImg, flagL, flagR] = ['flag.webp', 'flag_zip_l.webp', 'flag_zip_r.webp'].map((f) => Object.assign(new Image(), { src: ASSET(f) }));
     const seatImg = new Image(); seatImg.src = ASSET('swing_seat.webp');
+    const zipImg = new Image(); zipImg.src = ASSET('zip_seat.webp');
     const bgOk = () => bg.complete && bg.naturalWidth;
     const p = DG.pet();
     const pet = { x: 700, y: 470, tx: 0, ty: 0, path: [], flip: false, walking: false, onArrive: null, hop: 0, mood: 'happy', moodT: 0, say: '', sayT: 0, sit: null, act: null };
@@ -2424,15 +2455,18 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     }
     /** the dumpling flag on top of the play structure, flapping in the breeze (cut out of the painting, pinned at the pole) */
     const FLAG = { x: 790, y: 143, w: 48, h: 38 };
-    function drawFlag() {
-      if (!flagImg.complete || !flagImg.naturalWidth) return;
-      const n = 16, sw = flagImg.naturalWidth / n, dw = FLAG.w / n;
+    const ZIP_FLAGS = [{ x: 1313, y: 164.5, w: 20, h: 17.5, left: true }, { x: 1335.5, y: 164.5, w: 24.5, h: 19 }]; // the two on the zipline tower, either side of their pole
+    function waveFlag(im, F, amp, ph) {
+      if (!im.complete || !im.naturalWidth) return;
+      const n = 16, sw = im.naturalWidth / n, dw = F.w / n, t = T + ph, d = F.left ? -1 : 1;
       for (let i = 0; i < n; i++) {
-        const u = (i + 0.5) / n, k = u * u * 0.8 + u * 0.2; // the free end flaps most
-        const dy = Math.sin(T * 4.2 - u * 5.5) * 2.2 * k, dx = -Math.abs(Math.sin(T * 2.1 - u * 3)) * 1.2 * k;
-        ctx.drawImage(flagImg, i * sw, 0, sw + 0.6, flagImg.naturalHeight, FLAG.x + i * dw + dx, FLAG.y + dy, dw + 0.35, FLAG.h);
+        const u = F.left ? 1 - (i + 0.5) / n : (i + 0.5) / n, k = u * u * 0.8 + u * 0.2; // u: how far from the pole; the free end flaps most
+        const dy = Math.sin(t * 4.2 - u * 5.5) * 2.2 * k * amp, dx = -d * Math.abs(Math.sin(t * 2.1 - u * 3)) * 1.2 * k * amp;
+        ctx.drawImage(im, i * sw, 0, Math.min(sw + 0.6, im.naturalWidth - i * sw), im.naturalHeight, F.x + i * dw + dx, F.y + dy, dw + 0.35, F.h);
       }
     }
+    const drawFlag = () => waveFlag(flagImg, FLAG, 1, 0);
+    const drawZipFlags = () => { waveFlag(flagL, ZIP_FLAGS[0], 0.8, 0.9); waveFlag(flagR, ZIP_FLAGS[1], 0.9, 0); };
     /** the wire, dipping a little under the trolley (more with someone riding) */
     const zipSag = () => (pet.act && pet.act.kind === 'zip' ? 3.2 : 1.4);
     function zipWireY(x) { const t = (x - ZIP.a[0]) / (ZIP.b[0] - ZIP.a[0]), ts = (zipSeat.x - ZIP.a[0]) / (ZIP.b[0] - ZIP.a[0]);
@@ -2440,20 +2474,24 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       return ZIP.a[1] + (ZIP.b[1] - ZIP.a[1]) * t + sag; }
     function drawZipWire() {
       const x = zipSeat.x, y = zipWireY(x); ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(30,25,20,0.85)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(ZIP.a[0], ZIP.a[1]); ctx.lineTo(x, y); ctx.lineTo(ZIP.b[0], ZIP.b[1]); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(ZIP.a[0], ZIP.a[1] - 0.35); ctx.lineTo(x, y - 0.35); ctx.lineTo(ZIP.b[0], ZIP.b[1] - 0.35); ctx.stroke();
+      const path = (dy) => { ctx.beginPath(); ctx.moveTo(ZIP.a[0], ZIP.a[1] + dy); ctx.lineTo(x, y + dy); ctx.lineTo(ZIP.b[0], ZIP.b[1] + dy); };
+      ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.7; path(0); ctx.stroke(); // a black rope
+      ctx.strokeStyle = 'rgba(90,90,90,0.8)'; ctx.lineWidth = 0.6; ctx.setLineDash([1.1, 1.3]); path(-0.25); ctx.stroke(); ctx.setLineDash([]); // its twist
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 0.3; path(-0.6); ctx.stroke();
     }
     function drawZipSeat(x, hang) {
       const wy = zipWireY(x);
       const sx = x + Math.sin(hang) * ZIP.drop, sy = wy + Math.cos(hang) * ZIP.drop;
-      ctx.fillStyle = '#e0a020'; ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(x, wy, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
-      drawRope(x, wy, sx, sy);
-      ctx.fillStyle = '#f2b632'; ctx.strokeStyle = '#a86f12'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(sx, sy, 8, 2.6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      // the seat first, placed so its centre hole is at (sx, sy); then the black rope over its back half, down into the hole
+      if (zipImg.complete && zipImg.naturalWidth) { const h = 18 * zipImg.naturalHeight / zipImg.naturalWidth; ctx.drawImage(zipImg, sx - 0.49 * 18, sy - 0.39 * h, 18, h); }
+      else { ctx.fillStyle = '#c8742a'; ctx.beginPath(); ctx.ellipse(sx, sy + 1.5, 9, 3, 0, 0, TAU); ctx.fill(); }
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#111'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x, wy); ctx.lineTo(sx, sy); ctx.stroke();
       return { sx, sy };
     }
     // the painted things you walk behind, cut out of the background once (at its full resolution) instead of re-clipping the whole picture every frame
     function occCut(o) {
       if (o.cv) return o.cv;
+      if (o.img) { o.cv = new Image(); o.cv.src = ASSET(o.img); return o.cv; }
       const xs = o.poly.map((p) => p[0]), ys = o.poly.map((p) => p[1]);
       const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, x1 = Math.ceil(Math.max(...xs)) + 1, y1 = Math.ceil(Math.max(...ys)) + 1;
       const k = bg.naturalWidth / AW, c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * k); c.height = Math.round((y1 - y0) * k);
@@ -2461,7 +2499,17 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       x.beginPath(); o.poly.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.clip(); x.drawImage(bg, 0, 0, AW, AH);
       o.box = [x0, y0, x1 - x0, y1 - y0]; return (o.cv = c);
     }
-    function drawOcc(o) { const c = occCut(o), b = o.box; ctx.drawImage(c, b[0], b[1], b[2], b[3]); }
+    /** someone standing in front of a slanting thing (nearer than its foot at that spot) is drawn after it, even where its far end reaches lower down the screen */
+    function sortKey(it) {
+      if (it.x == null) return it.y;
+      for (const o of OCC) {
+        if (!o.front || it.x < o.box[0] - 40 || it.x > o.box[0] + o.box[2] + 40 || it.y >= o.base) continue;
+        const [a, b, c] = o.front, [p, q] = it.x < b[0] ? [a, b] : [b, c];
+        if (it.y > p[1] + (q[1] - p[1]) * (it.x - p[0]) / (q[0] - p[0])) return o.base + 0.01 + it.y / 1e5;
+      }
+      return it.y;
+    }
+    function drawOcc(o) { const c = occCut(o), b = o.box; if (o.img && !c.naturalWidth) return; ctx.drawImage(c, b[0], b[1], b[2], b[3]); }
 
     /** the playground rides: where the dumpling is, and drawing it there (on top of everything) */
     function updateAct(dt) {
@@ -2664,18 +2712,30 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     const hitPickles = (q) => Math.abs(q.x - pk.x) < pk.size * 0.7 && q.y < pk.y + 6 && q.y > pk.y - pk.size * 1.4;
     function drawPickles() {
       const bob = Math.max(0, Math.sin(T * 2.2 + pk.ph)) * 1.4;
-      drawDumpling(PB.PICKLES, pk.x, pk.y, pk.size, { stage: 1, hop: bob, flip: pk.flip, mood: pk.sayT > 0 ? 'joy' : 'happy', blink: ((T + pk.ph) % 3.6) < 0.12 });
-      PB.drawPaddle(ctx, pk.x + (pk.flip ? -1 : 1) * pk.size * 0.5, pk.y - pk.size * 0.3 - bob, pk.size * 0.6, (pk.flip ? -1 : 1) * (0.4 + Math.sin(T * 1.5) * 0.12), '#9b6ce0');
+      const jx = PB.jittery() ? PB.shake(T, pk.size * 0.03) : 0;
+      drawDumpling(PB.PICKLES, pk.x + jx, pk.y, pk.size, { stage: 1, hop: bob, flip: pk.flip, mood: pk.sayT > 0 ? 'joy' : 'happy', blink: ((T + pk.ph) % 3.6) < 0.12 });
+      PB.drawPaddle(ctx, pk.x + jx + (pk.flip ? -1 : 1) * pk.size * 0.5, pk.y - pk.size * 0.3 - bob, pk.size * 0.6, (pk.flip ? -1 : 1) * (0.4 + Math.sin(T * 1.5) * 0.12), '#9b6ce0');
     }
     function updatePickles(dt) {
       if (pk.sayT > 0) pk.sayT -= dt;
-      if ((pk.nextT -= dt) <= 0) { pk.nextT = rand(9, 16); if (Math.hypot(pet.x - pk.x, pet.y - pk.y) < 260) { pk.say = pick(['Pickleball, anyone? 🏓', 'Wanna rally?', "I'm Pickles! Let's play!"]); pk.sayT = 2.4; } }
+      if ((pk.nextT -= dt) <= 0) { pk.nextT = rand(9, 16); if (Math.hypot(pet.x - pk.x, pet.y - pk.y) < 260) { pk.say = pick(PB.jittery() ? ['S-s-so much energy!', 'P-p-pickleball?', 'I can hear c-colours!'] : ['Pickleball, anyone? 🏓', 'Wanna rally?', "I'm Pickles! Let's play!"]); pk.sayT = 2.4; } }
     }
     let paused = false;
     function askPickles() {
       sfx('squeak'); pk.say = 'Hi!'; pk.sayT = 1;
-      PB.chat("“Hi, I'm Pickles! Want to play pickleball with me?”", [
+      if (DG.hasCoffee && DG.hasCoffee() && !PB.jittery()) { // he's spotted your cup
+        PB.chat("“Ooh, I'd love a coffee right now, can I have that one? Though I do get a bit shaky when I drink it.”<br><b>Give Pickles the coffee?</b>", [
+          { label: '☕ Yes', on: () => { if (DG.hasCoffee()) PB.giveCoffee(); invite(); } },
+          { label: 'No', cls: 'ghost', on: invite },
+        ]);
+        return;
+      }
+      invite();
+    }
+    function invite() {
+      PB.chat(PB.jittery() ? '“Th-th-thanks for the coffee! I feel AMAZING! Want to p-p-play pickleball with me?”' : "“Hi, I'm Pickles! Want to play pickleball with me?”", [
         { label: '🏓 Yes!', on: playPickleball },
+        { label: '❓ How to play', cls: 'ghost', on: () => DG.howTo('pickleball', invite, true) },
         { label: 'Maybe later', cls: 'ghost', on: () => { pk.say = 'The court will be here!'; pk.sayT = 2.2; } },
       ]);
     }
@@ -2709,8 +2769,9 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     }
     function askMessy() {
       sfx('squeak'); mz.say = 'Oi oi!'; mz.sayT = 1;
-      SC.chat("“Hiya, I'm Messy! Fancy a game of footy? Four-a-side, 90 seconds. You're up front with Pip, and Moss goes in goal!”", [
+      SC.chat("“Hiya, I'm Messy! Fancy a game of footy?”", [
         { label: '⚽ Yes!', on: playFooty },
+        { label: '❓ How to play', cls: 'ghost', on: () => DG.howTo('soccer', askMessy, true) },
         { label: 'Maybe later', cls: 'ghost', on: () => { mz.say = "I'll be here, getting muddy!"; mz.sayT = 2.2; } },
       ]);
     }
@@ -2825,7 +2886,8 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
         OCC.forEach((o) => { occCut(o); const b = o.box; if (b[0] + b[2] > v.x - 10 && b[0] < vR + 10 && b[1] + b[3] > v.y - 10 && b[1] < vB + 10) list.push({ y: o.base, draw: () => drawOcc(o) }); });
         if (seen(1180, 360, 80)) { list.push({ y: 396, draw: () => drawSwingSeat(0) }); list.push({ y: 396.1, draw: () => drawSwingSeat(1) }); }
         if (seen(810, 160, 60)) list.push({ y: 348.01, draw: drawFlag }); // just in front of the play structure it flies over
-        list.filter((it) => it.x == null || seen(it.x, it.y, 90)).sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+        if (seen(1335, 175, 40)) list.push({ y: 1, draw: drawZipFlags }); // high up: behind anyone walking past
+        list.filter((it) => it.x == null || seen(it.x, it.y, 90)).sort((a, b) => sortKey(a) - sortKey(b)).forEach((it) => it.draw());
         if (pet.act) drawAct();
       }
       for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt; if (s.t > 1.4) { sparks.splice(i, 1); continue; } s.vy += 160 * dt; s.x += s.vx * dt; s.y += s.vy * dt; ctx.globalAlpha = Math.min(1, (1.4 - s.t) * 2); ctx.fillStyle = s.c; ctx.fillRect(s.x - 1.2, s.y - 1.2, 2.4, 2.4); }

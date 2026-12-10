@@ -27,7 +27,6 @@
 
   function boot() {
     DG.load();
-    document.body.classList.toggle('big-text', !!DG.state.settings.bigText);
     if (DG.pet()) {
       DG.sendToRooms(true); // opening the game at night: the main dumpling is the one who's up
       const info = checkAway();

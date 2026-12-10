@@ -15,13 +15,20 @@
   DG.GROWTH_FREEZE = 20;       // growth pauses while any need is below this
   DG.SLEEP_REFILL = SLEEP_REFILL;
 
-  /** Night is 9 PM to 7 AM local time. */
+  /** Night is 11 PM to 6 AM local time. */
   DG.devNight = null; // dev-only override (never saved)
   DG.isNight = function (ms) {
     if (DG.devNight != null) return DG.devNight;
     const h = new Date(ms || DG.now()).getHours();
-    return h >= 21 || h < 7;
+    return h >= 23 || h < 6;
   };
+  /** A new dumpling is too excited to sleep until the first 6 AM after it's adopted: it isn't sent to bed or to its
+      room, and staying up doesn't drain its energy fast. (Tapping the bed still tucks it in.) */
+  DG.isExcited = (p) => !!p && p.excitedUntil > DG.now();
+  function settleIn(p) {
+    const d = new Date(DG.now()); if (d.getHours() >= 6) d.setDate(d.getDate() + 1);
+    d.setHours(6, 0, 0, 0); p.excitedUntil = d.getTime(); p.newHome = true; // newHome: it hasn't said hello to the house yet
+  }
 
   function today() {
     const d = new Date(DG.now());
@@ -50,7 +57,7 @@
                   battles: 0, practice: 0, spent: 0, meals: 0, gamesTried: {} },
       beaten: {},
       daily: { date: '', care: 0 },
-      settings: { sound: true, music: true, bigText: false, touch: 'auto' },
+      settings: { sound: true, music: true, touch: 'auto' },
       lastSeen: 0,
     };
   }
@@ -86,6 +93,8 @@
       DG.state.equipped.decor = DG.state.equipped.decor.filter((d) => d !== 'bunting');
       // already beat the Grand Bao Champion before the trophy existed: it's yours, and on show
       if (DG.state.beaten && DG.state.beaten.champion && !inv.decor.includes('trophy')) { inv.decor.push('trophy'); DG.state.equipped.decor.push('trophy'); }
+      // the Feather Wand was removed: refund it
+      if (inv.toys.includes('feather')) { inv.toys = inv.toys.filter((d) => d !== 'feather'); DG.state.coins += 20; }
       if (!DG.CHEEKS[p.look.cheeks]) p.look.cheeks = 'blush'; // e.g. removed War Paint
       // Berry Bites were removed: refund any left and pick a new favourite
       if (inv.food.berry) { DG.state.coins += inv.food.berry * 6; delete inv.food.berry; }
@@ -193,7 +202,7 @@
   }
   DG.adopt = function (type, name, accessory, look) {
     DG.state.pet = makePet(type, name, accessory, look);
-    DG.state.pet.main = true;
+    DG.state.pet.main = true; settleIn(DG.state.pet); delete DG.state.pet.newHome;
     DG.state.household = [];
     if (accessory && !DG.state.inventory.accessories.includes(accessory)) DG.state.inventory.accessories.push(accessory);
     DG.state.moves = {}; DG.seedMoves(); // a new dumpling starts with its own species' two specials
@@ -212,7 +221,7 @@
   /** A newly adopted dumpling moves in (it waits at home until you pick it with the arrows). */
   DG.adoptExtra = function (type, name, accessory, look) {
     const p = makePet(type, name, accessory, look);
-    p.moves = {};
+    p.moves = {}; settleIn(p);
     DG.state.household = DG.household().concat(p);
     if (accessory && !DG.state.inventory.accessories.includes(accessory)) DG.state.inventory.accessories.push(accessory);
     DG.save();
@@ -233,20 +242,20 @@
     DG.save();
     return true;
   };
-  /** At night only the main dumpling stays up: the others go to their rooms and sleep. Returns true if it swapped. */
+  /** At night only the main dumpling (and a new one on its first night) stays up: the others go to their rooms and sleep. Returns true if it swapped. */
   DG.sendToRooms = function (quiet) {
     if (!DG.pet() || !DG.isNight()) return false;
     let swapped = false;
     const main = DG.mainPet();
-    if (main && main !== DG.pet()) swapped = DG.switchPet(main, quiet);
+    if (main && main !== DG.pet() && !DG.isExcited(DG.pet())) swapped = DG.switchPet(main, quiet);
     DG.tuckInOthers();
     return swapped;
   };
-  /** The other dumplings go to their rooms and sleep at night, and come back out at 7 AM. */
+  /** The other dumplings go to their rooms and sleep at night, and come back out at 6 AM. */
   DG.tuckInOthers = function () {
     const night = DG.isNight();
     DG.household().forEach((p) => {
-      if (night && !p.asleep) { p.asleep = true; p.autoSlept = true; p.nightAwake = false; }
+      if (night && !p.asleep && !DG.isExcited(p)) { p.asleep = true; p.autoSlept = true; p.nightAwake = false; }
       else if (!night && p.asleep && p.autoSlept) { p.asleep = false; p.autoSlept = false; } // morning: back out into the house
     });
   };
@@ -315,8 +324,8 @@
     const before = Object.assign({}, n);
     const nightNow = DG.isNight(now);
     // being away over night means the dumpling put itself to bed
-    if (offline && nightNow && !p.asleep) { p.asleep = true; p.autoSlept = true; p.nightAwake = false; }
-    const awakeAtNight = !p.asleep && nightNow && !offline;
+    if (offline && nightNow && !p.asleep && !DG.isExcited(p)) { p.asleep = true; p.autoSlept = true; p.nightAwake = false; }
+    const awakeAtNight = !p.asleep && nightNow && !offline && !DG.isExcited(p);
     // butter freezes every need: no loss for the part of this gap before p.frozenUntil
     const frozenK = p.frozenUntil > p.lastUpdate ? Math.min(1, (Math.min(now, p.frozenUntil) - p.lastUpdate) / gap) : 0, live = 1 - frozenK;
     const calm = 1 - Math.min(0.15, ((p.stats && p.stats.focus) || 0) * 0.0015); // Focus: needs drop a little slower (up to 15% at 100)
@@ -363,7 +372,7 @@
   /** Put the dumpling to bed automatically at night (unless the player woke it up). */
   DG.nightCheck = function () {
     const p = DG.pet(); if (!p) return false;
-    if (DG.isNight() && !p.asleep && !p.nightAwake) { p.asleep = true; p.autoSlept = true; return true; }
+    if (DG.isNight() && !p.asleep && !p.nightAwake && !DG.isExcited(p)) { p.asleep = true; p.autoSlept = true; return true; }
     return false;
   };
 

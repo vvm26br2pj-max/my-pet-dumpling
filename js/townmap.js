@@ -719,11 +719,7 @@
     const from = (opts && opts.from) || 'home', leave = (opts && opts.leave) || null;
     const away = from === 'town' || from === 'park';
     const HERE = { town: [503, 978], park: [255, 732] };
-    if (DG.stageIndex && DG.stageIndex() < 2) { // the outside world opens up once you're a Medium dumpling
-      if (DG.audio) DG.audio.play('bad');
-      DG.ui.toast(`🚪 ${DG.ui.esc(DG.pet().name)} can't go outside until it's a Medium dumpling!`);
-      return;
-    }
+    const young = DG.stageIndex() < 1; // a Baby may play in its own yard; the town and the park open at Small
     const wrap = document.createElement('div');
     wrap.className = 'tm-wrap';
     // the card is cut out of the picture (x 10–931, y 297–1420), so only it shows, floating over your house;
@@ -736,9 +732,9 @@
           <g id="tm-cables" fill="none" stroke="#4b5563" stroke-width="1.6" stroke-linecap="round"></g>
           <g id="tm-cars"></g><g id="tm-smoke"></g><g id="tm-butterflies"></g>
         </svg>
-        <button class="tm-spot" data-go="town" aria-label="Go to Dumpling Town" style="left:calc(270 / 941 * 100%);top:calc(770 / 1672 * 100%);width:calc(500 / 941 * 100%);height:calc(300 / 1672 * 100%)"><i class="tm-pill" style="left:14.40%;top:71.67%;width:64.60%;height:22.67%"></i></button>
+        <button class="tm-spot" data-go="town" aria-label="Go to Dumpling Town" style="left:calc(270 / 941 * 100%);top:calc(770 / 1672 * 100%);width:calc(500 / 941 * 100%);height:calc(300 / 1672 * 100%)"><i class="tm-pill" style="left:14.40%;top:71.67%;width:64.60%;height:22.67%"></i>${young ? '<b class="tm-lock">🔒</b>' : ''}</button>
         <button class="tm-spot" data-go="yard" aria-label="Go to My Yard" style="left:calc(60 / 941 * 100%);top:calc(1080 / 1672 * 100%);width:calc(330 / 941 * 100%);height:calc(300 / 1672 * 100%)"><i class="tm-pill" style="left:15.15%;top:70.00%;width:77.88%;height:26.67%"></i></button>
-        <button class="tm-spot" data-go="park" aria-label="Go to Dumpling Park" style="left:calc(40 / 941 * 100%);top:calc(600 / 1672 * 100%);width:calc(400 / 941 * 100%);height:calc(205 / 1672 * 100%)"><i class="tm-pill" style="left:20.50%;top:67.32%;width:66.50%;height:31.71%"></i></button>
+        <button class="tm-spot" data-go="park" aria-label="Go to Dumpling Park" style="left:calc(40 / 941 * 100%);top:calc(600 / 1672 * 100%);width:calc(400 / 941 * 100%);height:calc(205 / 1672 * 100%)"><i class="tm-pill" style="left:20.50%;top:67.32%;width:66.50%;height:31.71%"></i>${young ? '<b class="tm-lock">🔒</b>' : ''}</button>
         <button class="tm-spot" data-soon="lake" aria-label="Dumpling Lake, coming soon" style="left:calc(480 / 941 * 100%);top:calc(1100 / 1672 * 100%);width:calc(440 / 941 * 100%);height:calc(170 / 1672 * 100%)"><i class="tm-pill" style="left:19.77%;top:24.71%;width:62.73%;height:41.18%"></i></button>
         <button class="tm-spot" data-soon="snowy" aria-label="Mt. Snowy, coming soon" style="left:calc(290 / 941 * 100%);top:calc(490 / 1672 * 100%);width:calc(290 / 941 * 100%);height:calc(130 / 1672 * 100%)"><i class="tm-pill" style="left:5.86%;top:20.77%;width:84.48%;height:56.15%"></i></button>
         <div class="tm-sub" style="left:calc(150 / 941 * 100%);top:calc(777 / 1672 * 100%);width:calc(220 / 941 * 100%);height:calc(20 / 1672 * 100%)">Soccer • Pickleball • Climbing</div>
@@ -764,8 +760,14 @@
     stage.querySelector('.tm-x').onclick = () => { if (DG.audio) DG.audio.play('click'); close(); };
     // choosing a place: footprints plod there from your front door, then off you go
     let walking = null;
+    const tipOn = (b, text) => { const old = b.querySelector('.tm-soon'); if (old) old.remove(); const tip = document.createElement('span'); tip.className = 'tm-soon'; tip.textContent = text; b.appendChild(tip); setTimeout(() => tip.remove(), 1600); };
     const goTo = (where, then) => {
       if (walking) return;
+      if (young && where !== 'yard' && where !== from) {
+        const nx = DG.nextStage(); if (DG.audio) DG.audio.play('bad'); tipOn(stage.querySelector(`[data-go=${where}]`), '🔒 Opens at Small');
+        DG.ui.toast(`🔒 ${DG.ui.esc(DG.pet().name)} can visit ${where === 'town' ? 'Dumpling Town' : 'the park'} as a <b>Small</b> dumpling${nx && nx.index === 1 ? ` — in <b>${DG.fmtDuration(nx.msLeft)}</b>` : ''}.`);
+        return;
+      }
       if (where === from) { if (DG.audio) DG.audio.play('click'); close(); return; } // you're already here
       if (DG.audio) DG.audio.play('click');
       stage.classList.add('tm-walking');
@@ -776,9 +778,7 @@
     stage.querySelector('[data-go=park]').onclick = () => goTo('park', () => { if (DG.Park) DG.Park.open(); });
     stage.querySelectorAll('[data-soon]').forEach((b) => b.onclick = () => {
       if (DG.audio) DG.audio.play('click');
-      const old = b.querySelector('.tm-soon'); if (old) old.remove();
-      const tip = document.createElement('span'); tip.className = 'tm-soon'; tip.textContent = 'Coming soon!';
-      b.appendChild(tip); setTimeout(() => tip.remove(), 1600);
+      tipOn(b, 'Coming soon!');
     });
     wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
     document.addEventListener('keydown', onKey);

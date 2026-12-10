@@ -765,7 +765,8 @@
       paint(grad(-0.1 * u, 0.04 * u, '#b8875a'), '#7a5530');
       ctx.fillStyle = '#ffd36a'; [-0.38, -0.13, 0.13, 0.38].forEach((x) => { ctx.beginPath(); ctx.arc(x * u, -0.04 * u - 0.03 * u * (1 - Math.abs(x) * 1.5), 0.025 * u, 0, TAU); ctx.fill(); });
     } else if (id === 'mustache') {
-      const y = (g.eyeY + (bao ? 0.1 : 0.16)) * u, c = '#6e4428';
+      const y = 0, c = '#6e4428';
+      ctx.translate(0, (g.eyeY + (bao ? 0.13 : 0.18)) * u); ctx.scale(0.7, 0.7); // small enough to sit between the eyes and the mouth
       [-1, 1].forEach((s) => {
         ctx.beginPath(); ctx.moveTo(0, y - 0.02 * u);
         ctx.bezierCurveTo(s * 0.1 * u, y - 0.09 * u, s * 0.26 * u, y - 0.06 * u, s * 0.3 * u, y + 0.02 * u);
@@ -1094,7 +1095,7 @@
   /** Floor art (your checkers and fluffy carpet), loaded the first time it is needed; null until it is ready. */
   function floorArt(id) {
     let im = FART[id];
-    if (!im && typeof Image !== 'undefined') { im = FART[id] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_floor_${id}.webp`]) || `img/r2_floor_${id}.webp?v=2`; }
+    if (!im && typeof Image !== 'undefined') { im = FART[id] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_floor_${id}.webp`]) || `img/r2_floor_${id}.webp?v=3`; }
     return im && im.complete && im.naturalWidth ? im : null;
   }
   if (typeof Image !== 'undefined') setTimeout(() => ['checker', 'carpet'].forEach(floorArt), 1500); // fetch them early, after the room itself
@@ -2173,7 +2174,7 @@
     show.forEach((id, i) => {
       const [dx, dy, r] = pos[i];
       ctx.save(); ctx.translate(cx + dx, rimY + dy); ctx.rotate(r);
-      toy(ctx, id === 'blocks' ? 'block' : id, 0, 0, id === 'mushroom' ? 0.62 : id === 'drum' || id === 'kite' || id === 'feather' ? 0.6 : 0.95, { t: 0 });
+      toy(ctx, id === 'blocks' ? 'block' : id, 0, 0, id === 'mushroom' ? 0.62 : id === 'drum' || id === 'kite' ? 0.6 : 0.95, { t: 0 });
       ctx.restore();
     });
     // woven body
@@ -2316,7 +2317,7 @@
 
   /* ---------- Toys: chunky outlined cartoon toys (x, y = bottom centre, s = scale) ---------- */
   function quad(ctx, p) { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]); ctx.closePath(); }
-  const TOY_INK = '#3d2a20';
+  const TOY_INK = '#3d2a20'; let SOCCER_IMG = null;
   function shine(ctx, x, y, rx, ry, rot) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU); ctx.fill(); }
   function toy(ctx, id, x, y, s, o) {
     o = o || {}; s = s || 1;
@@ -2371,13 +2372,13 @@
       if (!o.noSticks) [[-1, 0.5], [1, -0.4]].forEach(([s2, r]) => { ctx.save(); ctx.translate(s2 * 18, -h - 12); ctx.rotate(r + s2 * (o.hit || 0) * 0.5);
         ctx.fillStyle = '#e9c38e'; roundRect(ctx, -2.5, -22, 5, 26, 2.5); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -23, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); });
-    } else if (id === 'feather') {
-      ctx.fillStyle = '#d9a86b'; roundRect(ctx, -3, -8, 6, 60, 3); ctx.fill(); ctx.stroke();
-      [['#ff8fb4', -0.35, -10], ['#8fd0ff', 0.3, -8], ['#ffd36a', 0, -14]].forEach(([c, r, dy]) => {
-        ctx.save(); ctx.translate(0, dy); ctx.rotate(r + Math.sin((o.t || 0) * 6 + r * 9) * 0.12);
-        ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-12, -10, -10, -38, 0, -50); ctx.bezierCurveTo(10, -38, 12, -10, 0, 0); ctx.fill(); ctx.stroke();
-        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, -44); ctx.stroke(); ctx.lineWidth = 2.6; ctx.restore();
-      });
+    } else if (id === 'soccer') { // the pattern spins, the light on it doesn't
+      const r = 19; ctx.translate(0, -r);
+      if (!SOCCER_IMG) { SOCCER_IMG = new Image(); SOCCER_IMG.src = (window.DG_ASSETS && window.DG_ASSETS['img/toy_soccer.webp']) || 'img/toy_soccer.webp?v=1'; }
+      if (SOCCER_IMG.complete && SOCCER_IMG.naturalWidth) { ctx.save(); ctx.rotate(o.rot || 0); ctx.drawImage(SOCCER_IMG, -r, -r, r * 2, r * 2); ctx.restore(); }
+      else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); }
+      const sh = ctx.createRadialGradient(-r * 0.4, -r * 0.45, r * 0.1, 0, 0, r); sh.addColorStop(0, 'rgba(255,255,255,0.4)'); sh.addColorStop(0.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(40,25,15,0.3)');
+      ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
     } else if (id === 'blocks' || id === 'block') {
       const n = id === 'block' ? 1 : 3;
       const one = (bx, by, c, L) => {

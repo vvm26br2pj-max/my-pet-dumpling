@@ -27,7 +27,7 @@
     const pick = (list) => list[Math.floor(random() * list.length)];
     const g = {
       lane: 1, lx: 1, jumpT: -1, slideT: -1, obs: [], spawnT: 1.1,
-      speed: [0.5, 0.6, 0.64][d], t: 0, run: 0, stars: 3, inv: 0, stumble: 0,
+      speed: [0.5, 0.56, 0.6][d], t: 0, run: 0, stars: 3, inv: 0, stumble: 0,
       flies: 0, fliesSeen: 0, cleared: 0, hits: 0, score: 0, dead: false,
       finishZ: null, crossed: false
     };
@@ -94,7 +94,7 @@
     function spawn() {
       const roll = random();
       const other = pick(lanes.filter((lane) => lane !== g.lane));
-      const base = Math.max([0.62, 0.52, 0.34][d], [0.86, 0.74, 0.5][d] - g.t * 0.006);
+      const base = Math.max([0.62, 0.57, 0.42][d], [0.86, 0.8, 0.6][d] - g.t * 0.006);
       const pace = g.speed * (1 + g.t * 0.01);
       const remaining = pace * (duration - g.t);
       const retry = 0.1;
@@ -135,7 +135,7 @@
         g.spawnT = ok ? base * 1.3 : retry;
         return;
       }
-      if (roll < (d === 2 ? 0.3 : 0.22) && d > 0) {
+      if (roll < (d === 2 ? 0.25 : 0.18) && d > 0) {
         const walls = lanes.filter((lane) => lane !== other)
           .map((lane) => ({ type: 'wall', lane, allow: only(other) }));
         const ok = place(walls, random() < 0.4 ? [{ lane: other }] : []);
@@ -162,9 +162,9 @@
         const choices = lanes.filter((i) => i !== lane && i !== blocked);
         flies.push({ lane: pick(choices), high: d > 0 && random() < 0.25 });
       }
-      // Hard often doubles up: a second obstacle in another lane, same moment.
+      // Hard sometimes doubles up: a second obstacle in another lane, same moment.
       const extras = [];
-      if (d === 2 && random() < 0.4) {
+      if (d === 2 && random() < 0.28) {
         const spare = lanes.filter((i) => i !== lane && i !== blocked && !flies.some((f) => f.lane === i));
         if (spare.length) {
           const type = pick(pool[pick(['dodge', 'jump', 'slide'])]), at = pick(spare);

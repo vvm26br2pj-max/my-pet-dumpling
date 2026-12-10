@@ -72,6 +72,15 @@
       noise(1.4, 0.1, 2600, d + 0.62);
     },
     levelup() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'triangle', 0.16, null, i * 0.12)); tone(1568, 0.6, 'sine', 0.1, null, 0.6); },
+    /** Growing up: a shimmer that climbs for two and a half seconds... */
+    growcharge() { for (let i = 0; i < 20; i++) { const at = 2.5 * (1 - Math.pow(1 - i / 20, 1.5)); tone(330 * Math.pow(2, i / 10), 0.2, 'sine', 0.06 + i * 0.004, null, at); if (i % 2) tone(660 * Math.pow(2, i / 10), 0.12, 'triangle', 0.03, null, at + 0.04); } tone(90, 2.5, 'triangle', 0.1, 320); },
+    /** ...then a big bright chord, a fanfare on top, and a cheer. */
+    growup() {
+      tone(140, 0.5, 'sine', 0.35, 60); noise(0.7, 0.2, 3200);
+      [523, 659, 784, 1046].forEach((f) => tone(f, 1.1, 'triangle', 0.1));
+      [784, 1046, 1318, 1568, 1318, 1568, 2093].forEach((f, i) => { tone(f, i === 6 ? 0.9 : 0.16, 'square', 0.045, null, 0.22 + i * 0.13); tone(f * 2, 0.3, 'sine', 0.06, null, 0.22 + i * 0.13); });
+      noise(1.3, 0.1, 2600, 0.6); [698, 880, 1046, 1396].forEach((f) => tone(f, 0.5, 'triangle', 0.08, null, 1.05)); [784, 988, 1175, 1568].forEach((f) => tone(f, 1.3, 'triangle', 0.09, null, 1.5));
+    },
     xylo() { [1046, 1318, 1568, 2093, 1568, 2093, 2637].forEach((f, i) => { tone(f, 0.45, 'sine', 0.2, null, i * 0.11); tone(f * 4, 0.07, 'sine', 0.05, null, i * 0.11); }); }, // happy xylophone run
     sad() { [392, 349, 311].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, null, i * 0.18)); },
     plod() { tone(150, 0.09, 'sine', 0.16, 95); noise(0.05, 0.06, 500); }, // a soft footstep

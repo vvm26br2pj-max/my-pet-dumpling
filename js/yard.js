@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667;
-  const VER = { build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 3, yard_bg: 4, occ_fountain: 2, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
+  const VER = { occ_mailbox: 2, leaf_bl: 2, leaf_br: 2, build_slide: 2, build_statue: 2, build_sundial: 2, swing_mask: 3, yard_bg: 5, occ_fountain: 2, yard_clouds: 1, apple1: 4, apple2: 4, apple3: 4, apple4: 4, apple5: 4, cherry1: 4, cherry2: 4, cherry3: 4, cherry4: 4, cherry5: 4 };
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/yard/${f}`]) || `img/yard/${f}?v=${VER[f.replace(/\.\w+$/, '')] || 1}`;
   const MIN = 60 * 1000, HOUR = 60 * MIN;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -87,6 +87,7 @@
   const fenceY = (x) => (x < 180 ? 305 : x < 860 ? 262 : x < 1450 ? 222 : 222 + ((x - 1450) / 550) * 130);
   const BLOCK = [
     { kind: 'rect', x0: 170, y0: 0, x1: 640, y1: 470 },   // the cottage
+    { kind: 'rect', x0: 380, y0: 440, x1: 448, y1: 496 }, // the lantern left of the steps
     { kind: 'rect', x0: 600, y0: 400, x1: 660, y1: 470 }, // the mailbox
     { kind: 'ell', x: 965, y: 282, rx: 92, ry: 52 },      // the fountain
     { kind: 'ell', x: 1430, y: 470, rx: 262, ry: 104 },   // the pond
@@ -462,7 +463,7 @@
     }
 
     /** Off home: walk up to the cottage door, then go inside. */
-    function goHome() { if (pet.ride || pet.building) return; walkTo(432, 478, () => { pet.flip = false; say('Home time!', 1); DG.fadeThrough(close); }); } // at the door: fade to black, then home
+    function goHome() { if (pet.ride || pet.building) return; walkTo(505, 482, () => { pet.flip = false; say('Home time!', 1); DG.fadeThrough(close); }); } // at the foot of the steps: fade to black, then home
     /* ---------- little things to do: pet, swing, mail, flowers ---------- */
     function heartBurst(x, y, n) { for (let i = 0; i < n; i++) hearts.push({ x: x + rand(-14, 14), y, vx: rand(-20, 20), vy: rand(-70, -45), t: 0 }); }
     function petPet() { // the same as tapping your dumpling at home
