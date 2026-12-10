@@ -15,6 +15,42 @@
   };
   const sfx = (n) => { try { DG.audio.play(n); } catch (e) { /* no sound */ } };
 
+  /** Confetti, fireworks, rays and glows for the full-screen shows (growing up, the daily present). size() gives [W, H]. */
+  DG.partyKit = function (c, size, shapes) {
+    /* ---------- particles: {k, x, y, vx, vy, g, t, L, s, c, r, vr} ---------- */
+    let bits = [];
+    const add = (b) => { if (bits.length < 420) bits.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, r: rand(0, TAU), vr: 0, drag: 0 }, b)); };
+    const confetti = (n, x, y, spread, up) => { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + rand(-spread, spread), v = rand(up * 0.4, up); add({ k: 'conf', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, drag: 1.1, L: rand(2.4, 4), s: rand(6, 11), c: pick(RAINBOW), vr: rand(-9, 9) }); } };
+    function firework(x, y, big) {
+      const c1 = pick(RAINBOW), c2 = pick(RAINBOW.concat('#ffffff')), n = big ? 40 : 28, v = big ? 260 : 190, shape = pick(shapes || ['star', 'dot', 'heart']);
+      for (let i = 0; i < n; i++) { const a = (i / n) * TAU, q = v * (i % 2 ? 1 : 0.6); add({ k: shape, x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: 90, drag: 1.6, L: rand(0.9, 1.4), s: shape === 'dot' ? 4 : 8, c: i % 2 ? c1 : c2, vr: rand(-4, 4) }); }
+      add({ k: 'ring', x, y, L: 0.6, s: big ? 130 : 90, c: c1 });
+    }
+    function star(x, y, r, rot) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
+    function heart(x, y, r, rot) { c.save(); c.translate(x, y); c.rotate(Math.sin(rot) * 0.5); c.beginPath(); c.moveTo(0, r * 0.9); c.bezierCurveTo(-r * 1.5, -r * 0.2, -r * 0.7, -r * 1.2, 0, -r * 0.4); c.bezierCurveTo(r * 0.7, -r * 1.2, r * 1.5, -r * 0.2, 0, r * 0.9); c.fill(); c.restore(); }
+    function drawBits(dt) {
+      for (const b of bits) {
+        b.t += dt; if (b.t < 0 || b.t >= b.L) continue; // (not started yet, or finished)
+        const d = Math.exp(-b.drag * dt); b.vx *= d; b.vy = b.vy * d + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt;
+        const k = b.t / b.L; c.globalAlpha = clamp((1 - k) * 2.2, 0, 1); c.fillStyle = c.strokeStyle = b.c;
+        if (b.k === 'conf') { c.save(); c.translate(b.x + Math.sin(b.t * 5 + b.s) * 8, b.y); c.rotate(b.r); c.scale(1, Math.cos(b.t * 7 + b.s)); c.fillRect(-b.s / 2, -b.s * 0.3, b.s, b.s * 0.6); c.restore(); }
+        else if (b.k === 'star') star(b.x, b.y, b.s * (1 - k * 0.4), b.r);
+        else if (b.k === 'heart') heart(b.x, b.y, b.s * (1 - k * 0.3), b.r);
+        else if (b.k === 'ring') { c.lineWidth = 9 * (1 - k) + 1; c.beginPath(); c.arc(b.x, b.y, b.s * (1 - Math.pow(1 - k, 3)), 0, TAU); c.stroke(); }
+        else { c.beginPath(); c.arc(b.x, b.y, b.s * (1 - k * 0.5), 0, TAU); c.fill(); }
+      }
+      c.globalAlpha = 1; bits = bits.filter((b) => b.t < b.L);
+    }
+    function glow(x, y, r, col, a) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; }
+    function sky(cols, a) { const g = c.createLinearGradient(0, 0, 0, size()[1]); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, 0, ...size()); c.globalAlpha = 1; }
+    function rays(x, y, rot, a, reach) {
+      const n = 14; c.globalAlpha = a;
+      for (let i = 0; i < n; i++) { const b = rot + (i / n) * TAU; c.fillStyle = RAINBOW[i % RAINBOW.length]; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(b) * reach, y + Math.sin(b) * reach); c.lineTo(x + Math.cos(b + TAU / n / 2) * reach, y + Math.sin(b + TAU / n / 2) * reach); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    return { add, confetti, firework, drawBits, glow, sky, rays, star, heart };
+  };
+
   DG.growUp = function (o) {
     const p = o.pet, to = o.to, from = o.from, st = DG.STAGES[to], L = LOOK[to] || LOOK[1], esc = DG.ui.esc, next = DG.STAGES[to + 1];
     const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -48,30 +84,7 @@
       if (i > to) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(70,45,90,0.62)'; g.fillRect(0, 0, 56, 56); }
     });
 
-    /* ---------- particles: {k, x, y, vx, vy, g, t, L, s, c, r, vr} ---------- */
-    let bits = [];
-    const add = (b) => { if (bits.length < 420) bits.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, r: rand(0, TAU), vr: 0, drag: 0 }, b)); };
-    const confetti = (n, x, y, spread, up) => { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + rand(-spread, spread), v = rand(up * 0.4, up); add({ k: 'conf', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, drag: 1.1, L: rand(2.4, 4), s: rand(6, 11), c: pick(RAINBOW), vr: rand(-9, 9) }); } };
-    function firework(x, y, big) {
-      const c1 = pick(RAINBOW), c2 = pick(RAINBOW.concat('#ffffff')), n = big ? 40 : 28, v = big ? 260 : 190, shape = pick(['star', 'dot', 'heart']);
-      for (let i = 0; i < n; i++) { const a = (i / n) * TAU, q = v * (i % 2 ? 1 : 0.6); add({ k: shape, x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: 90, drag: 1.6, L: rand(0.9, 1.4), s: shape === 'dot' ? 4 : 8, c: i % 2 ? c1 : c2, vr: rand(-4, 4) }); }
-      add({ k: 'ring', x, y, L: 0.6, s: big ? 130 : 90, c: c1 });
-    }
-    function star(x, y, r, rot) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
-    function heart(x, y, r, rot) { c.save(); c.translate(x, y); c.rotate(Math.sin(rot) * 0.5); c.beginPath(); c.moveTo(0, r * 0.9); c.bezierCurveTo(-r * 1.5, -r * 0.2, -r * 0.7, -r * 1.2, 0, -r * 0.4); c.bezierCurveTo(r * 0.7, -r * 1.2, r * 1.5, -r * 0.2, 0, r * 0.9); c.fill(); c.restore(); }
-    function drawBits(dt) {
-      for (const b of bits) {
-        b.t += dt; if (b.t < 0 || b.t >= b.L) continue; // (not started yet, or finished)
-        const d = Math.exp(-b.drag * dt); b.vx *= d; b.vy = b.vy * d + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt;
-        const k = b.t / b.L; c.globalAlpha = clamp((1 - k) * 2.2, 0, 1); c.fillStyle = c.strokeStyle = b.c;
-        if (b.k === 'conf') { c.save(); c.translate(b.x + Math.sin(b.t * 5 + b.s) * 8, b.y); c.rotate(b.r); c.scale(1, Math.cos(b.t * 7 + b.s)); c.fillRect(-b.s / 2, -b.s * 0.3, b.s, b.s * 0.6); c.restore(); }
-        else if (b.k === 'star') star(b.x, b.y, b.s * (1 - k * 0.4), b.r);
-        else if (b.k === 'heart') heart(b.x, b.y, b.s * (1 - k * 0.3), b.r);
-        else if (b.k === 'ring') { c.lineWidth = 9 * (1 - k) + 1; c.beginPath(); c.arc(b.x, b.y, b.s * (1 - Math.pow(1 - k, 3)), 0, TAU); c.stroke(); }
-        else { c.beginPath(); c.arc(b.x, b.y, b.s * (1 - k * 0.5), 0, TAU); c.fill(); }
-      }
-      c.globalAlpha = 1; bits = bits.filter((b) => b.t < b.L);
-    }
+    const { add, confetti, firework, drawBits, glow, sky, rays } = DG.partyKit(c, () => [W, H]);
 
     /* ---------- the dumpling ---------- */
     const off = document.createElement('canvas'), oc = off.getContext('2d');
@@ -83,13 +96,6 @@
       DG.draw.dumpling(oc, Object.assign(o2, { x: q / 2, y: q * 0.8 }));
       oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.globalCompositeOperation = 'source-atop'; oc.globalAlpha = white; oc.fillStyle = '#fffdf0'; oc.fillRect(0, 0, q, q);
       c.drawImage(off, 0, 0, px, px, x - q / 2, y - q * 0.8, q, q);
-    }
-    function glow(x, y, r, col, a) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; }
-    function sky(cols, a) { const g = c.createLinearGradient(0, 0, 0, H); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
-    function rays(x, y, rot, a, reach) {
-      const n = 14; c.globalAlpha = a;
-      for (let i = 0; i < n; i++) { const b = rot + (i / n) * TAU; c.fillStyle = RAINBOW[i % RAINBOW.length]; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(b) * reach, y + Math.sin(b) * reach); c.lineTo(x + Math.cos(b + TAU / n / 2) * reach, y + Math.sin(b + TAU / n / 2) * reach); c.fill(); }
-      c.globalAlpha = 1;
     }
 
     /* ---------- the show ---------- */

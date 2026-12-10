@@ -8,7 +8,7 @@ window.DG = window.DG || {};
   DG.STAGES = [
     { id: 'baby',   name: 'Baby',   at: 0,        scale: 0.62, cap: 40,
       unlocks: ['Basic care', 'Gentle (Easy) training', 'Friend battles'] },
-    { id: 'small',  name: 'Small',  at: 1 * H,    scale: 0.7,  cap: 50,
+    { id: 'small',  name: 'Small',  at: H / 12,    scale: 0.7,  cap: 50,
       unlocks: ['Dumpling Town and the park', 'Arena battles', 'The first two challengers'] },
     { id: 'medium', name: 'Medium', at: 24 * H,   scale: 0.8,  cap: 60,
       unlocks: ['Starter special move', 'Medium training', 'Two new challengers'] },

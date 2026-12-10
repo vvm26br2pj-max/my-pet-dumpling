@@ -65,6 +65,8 @@
       const info = DG.updateNeeds(); if (info && DG.Menus.welcomeBack) DG.Menus.welcomeBack(info); return null;
     }],
     DAYPASS:  ['Age +1 day (also counts toward growing)', () => { const p = pet(); p.adoptedAt -= D; p.growMs = (p.growMs || 0) + D; return '+1 day'; }],
+    GIFT:     ['Get another daily present', () => { DG.state.gift.date = '-'; return 'A present is on its way'; }],
+    BIGGIFT:  ['Get a BIG present (the 7th one)', () => { const g = DG.state.gift; g.n = Math.floor(g.n / 7) * 7 + 6; g.date = '-'; return 'A BIG present is on its way'; }],
     RESET:    ['Erase this save and start over', () => {
       if (!confirm('Erase the pet and all progress in this browser?')) return null;
       DG.resetSave(); DG.ui.show('adopt'); return 'Save erased';

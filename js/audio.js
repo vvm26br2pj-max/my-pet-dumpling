@@ -81,6 +81,10 @@
       [784, 1046, 1318, 1568, 1318, 1568, 2093].forEach((f, i) => { tone(f, i === 6 ? 0.9 : 0.16, 'square', 0.045, null, 0.22 + i * 0.13); tone(f * 2, 0.3, 'sine', 0.06, null, 0.22 + i * 0.13); });
       noise(1.3, 0.1, 2600, 0.6); [698, 880, 1046, 1396].forEach((f) => tone(f, 0.5, 'triangle', 0.08, null, 1.05)); [784, 988, 1175, 1568].forEach((f) => tone(f, 1.3, 'triangle', 0.09, null, 1.5));
     },
+    /** The daily present: it whistles down and lands, rattles when you tap it, then pops open. */
+    giftin() { tone(1300, 0.5, 'sine', 0.09, 420); tone(150, 0.22, 'sine', 0.3, 70, 0.52); [1046, 1568].forEach((f, i) => tone(f, 0.3, 'sine', 0.09, null, 0.62 + i * 0.1)); },
+    giftshake() { for (let i = 0; i < 5; i++) { noise(0.04, 0.22, 2600, i * 0.065); tone(i % 2 ? 620 : 480, 0.05, 'triangle', 0.14, null, i * 0.065); } tone(880, 0.16, 'sine', 0.12, 1500, 0.3); },
+    giftopen() { tone(260, 0.2, 'triangle', 0.25, 900); noise(0.3, 0.25, 3000, 0.05); [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.13, null, 0.12 + i * 0.08); tone(f * 2, 0.25, 'sine', 0.06, null, 0.12 + i * 0.08); }); [1046, 1318, 1568].forEach((f) => tone(f, 0.9, 'triangle', 0.08, null, 0.64)); noise(0.9, 0.08, 2600, 0.6); },
     xylo() { [1046, 1318, 1568, 2093, 1568, 2093, 2637].forEach((f, i) => { tone(f, 0.45, 'sine', 0.2, null, i * 0.11); tone(f * 4, 0.07, 'sine', 0.05, null, i * 0.11); }); }, // happy xylophone run
     sad() { [392, 349, 311].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, null, i * 0.18)); },
     plod() { tone(150, 0.09, 'sine', 0.16, 95); noise(0.05, 0.06, 500); }, // a soft footstep

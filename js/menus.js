@@ -777,7 +777,7 @@
         <details class="howto"><summary>❓ How to play</summary>
           <ul class="nice-list small">
             <li><b>Care:</b> tap your dumpling to pet it. Tap the food bowl, toy basket, bath and bed to keep its four needs up. Tap anywhere else in the room and it walks there.</li>
-            <li><b>Grow:</b> your dumpling grows with real time — 1 hour to Small, 1 day to Medium, 7 days to Large, 1 month to Giant. Growing <b>pauses</b> while any need is below 20.</li>
+            <li><b>Grow:</b> your dumpling grows with real time — 5 minutes to Small, 1 day to Medium, 7 days to Large, 1 month to Giant. Growing <b>pauses</b> while any need is below 20.</li>
             <li><b>Night:</b> from 11 PM to 6 AM your dumpling sleeps in bed. Waking it up makes its energy drain fast. Sleeping refills energy slowly (about 8 hours from empty to full).</li>
             <li><b>Walk:</b> take your dumpling to the park. Tap to hop over puddles and grab coins.</li>
             <li><b>Decorate:</b> change wall colors, wallpaper, floors and decorations for free.</li>
@@ -825,11 +825,12 @@
   /* ================= Milestones ================= */
   function checkMilestones() {
     const p = DG.pet();
-    if (!p || DG._holdMilestones || DG.ui.current() !== 'home' || DG.ui.anyModal() || (DG.Home && DG.Home.isBusy())) return;
+    if (!p || DG._holdMilestones || DG.ui.current() !== 'home' || DG.ui.anyModal() || (DG.Home && DG.Home.isBusy()) || document.querySelector('.yd-wrap, .tm-wrap')) return; // you're out in the yard, town or park (or choosing on the map), so it waits until you're home
     const real = DG.realStageIndex();
     if (real > p.lastStageSeen) {
       celebrateStage(real, p.lastStageSeen);
     } else if (real >= 3 && !p.trait) traitPick();
+    else if (DG.Present.ready()) DG.Present.open();
   }
   const UNLOCK_ICONS = [[/town/i, '🏘️'], [/new look/i, '🎀'], [/arena battles/i, '🥊'], [/ultimate/i, '🌟'], [/move/i, '✨'], [/training/i, '🏋️'], [/entrance/i, '🎺'], [/arena/i, '🏟️'], [/challenger/i, '🥋']];
   /** The growing-up show. It counts as seen once it's finished, so closing the game halfway through doesn't lose it. */

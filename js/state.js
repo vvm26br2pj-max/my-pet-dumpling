@@ -57,6 +57,7 @@
                   battles: 0, practice: 0, spent: 0, meals: 0, gamesTried: {} },
       beaten: {},
       daily: { date: '', care: 0 },
+      gift: { date: '', n: 0 }, // the daily present: the day of the last one, and how many you've opened
       settings: { sound: true, music: true, touch: 'auto' },
       lastSeen: 0,
     };
