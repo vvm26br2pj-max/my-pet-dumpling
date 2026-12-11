@@ -35,7 +35,7 @@
     redDmg: 1.3, guardBreakDmg: 1.5,
   };
   /* Damage the existing special-move code already deals (as a multiple of base damage); tap mode rescales it to TAP_MOVES[id].power. */
-  const MOVE_BASE = { steampuff: 1.1, crispydash: 1.6, bunslam: 1.4, pleatflurry: 1.65, ladlesplash: 1.3, brothbubble: 1, grandsteamer: 2.6, goldenfry: 2.6, hotpot: 2.6 };
+  const MOVE_BASE = { steampuff: 1.1, crispydash: 1.6, bunslam: 1.4, brothsiphon: 1.4, pleatflurry: 1.65, ladlesplash: 1.3, peadeluge: 2.1, brothbubble: 1, grandsteamer: 2.6, goldenfry: 2.12, hotpot: 2.5 };
   let tapMoveTo = null; // where you last tapped on the floor
   let tapQ = null; // the one queued tap-mode input: 'attack' | 'block' | 'dodge' | 'sp0' | 'sp1'
 
@@ -49,7 +49,7 @@
     const p = DG.pet(), si = DG.stageIndex(), st = DG.state;
     const hasThree = !!window.THREE;
     const nx = DG.nextStage();
-    const OPP_IMG = Object.fromEntries(DG.OPPONENTS.map((o) => [o.id, assetSrc(`img/col/o-${o.id}.webp`, 1)])); // the Coliseum rival portraits
+    const OPP_IMG = Object.fromEntries(DG.OPPONENTS.map((o) => [o.id, assetSrc(`img/col/o-${o.id}.webp`, o.pic || 1)])); // the Coliseum rival portraits
     const STYLE_IMG = { charger: 'img/ar_style_charger.webp?v=1', blocker: 'img/ar_style_blocker.webp?v=1', dodger: 'img/ar_style_dodger.webp?v=1', mixed: 'img/ar_style_champion.webp?v=1' };
     const STYLE_TINT = { charger: '#ffe2cf', blocker: '#fff0c4', dodger: '#e3ecff', mixed: '#fff0b8' };
     const useViking = p.accessory === 'viking';
@@ -75,14 +75,14 @@
             const beaten = st.beaten[o.id];
             let lock = '';
             if (si < o.minStage) lock = `${DG.STAGES[o.minStage].name} stage`;
-            else if (prev && !st.beaten[prev.id]) lock = `Beat ${unknownArr[i - 1] ? '???' : prev.name}`; // don't give away a fighter you haven't unlocked
+            else if (prev && !beaten && !st.beaten[prev.id]) lock = `Beat ${unknownArr[i - 1] ? '???' : prev.name}`; // don't give away a fighter you haven't unlocked
             const unknown = !!lock && !beaten; // fighters you haven't unlocked yet stay a mystery
             unknownArr[i] = unknown;
             return `<section class="ar-card ${lock ? 'locked' : ''} ${unknown ? 'unknown' : ''}" style="--tint:${unknown ? '#e9e2da' : STYLE_TINT[o.style]}" ${unknown ? '' : `title="${DG.ui.esc(DG.STYLES[o.style].tip)}"`}>
               <span class="ar-num">${i + 1} / ${DG.OPPONENTS.length}</span>
               <img class="ar-big" src="${OPP_IMG[o.id]}" alt="${unknown ? 'Unknown fighter' : ''}">
               <div class="ar-card-txt"><b>${unknown ? '???' : o.name}${beaten ? ' <span class="won">✓</span>' : ''}</b>
-                <small>${unknown ? '<span class="q">???</span>' : `<img class="ar-style" src="${STYLE_IMG[o.style]}" alt="">${DG.STYLES[o.style].name}`} · <i>${'★'.repeat(o.tier + 1)}</i></small></div>
+                <small>${unknown ? '<span class="q">???</span>' : `<img class="ar-style" src="${STYLE_IMG[o.style]}" alt="">${DG.STYLES[o.style].name}`} · <i>${'★'.repeat(Math.floor(o.tier) + 1)}</i></small></div>
               ${lock ? `<span class="ar-lock">🔒 ${lock}</span>` : `<button class="ar-fight" data-fight="${i}" ${hasThree ? '' : 'disabled'}>Fight!</button>`}
             </section>`;
           }).join(''))([])}</div>
@@ -122,9 +122,13 @@
       const track = root.querySelector('.ar-track'), cards = [...track.children], dots = [...root.querySelectorAll('.ar-dot')];
       let cur = 0;
       const mark = (k) => { cur = k; dots.forEach((d, j) => d.classList.toggle('on', j === k)); cards.forEach((c, j) => c.classList.toggle('on', j === k));
-        root.querySelector('.ar-arrow.l').disabled = k === 0; root.querySelector('.ar-arrow.r').disabled = k === cards.length - 1; };
-      const goTo = (k, smooth) => { k = Math.max(0, Math.min(cards.length - 1, k)); track.scrollTo({ left: cards[k].offsetLeft - cards[0].offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); mark(k); };
-      track.addEventListener('scroll', () => { const k = Math.round(track.scrollLeft / Math.max(1, cards[0].offsetWidth)); if (k !== cur && cards[k]) mark(k); }, { passive: true });
+        const L = root.querySelector('.ar-arrow.l'), R = root.querySelector('.ar-arrow.r'); if (L) { L.disabled = k === 0; R.disabled = k === cards.length - 1; } };
+      const left = (k) => cards[k].getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft; // exactly where card k snaps to, gaps included
+      let going = false, settle = 0; // sliding to a card you picked: the cards it passes on the way don't count
+      const sync = () => { going = false; const k = Math.max(0, Math.min(cards.length - 1, Math.round((track.scrollLeft - left(0)) / Math.max(1, cards[1] ? left(1) - left(0) : 1)))); if (k !== cur) mark(k); };
+      const goTo = (k, smooth) => { k = Math.max(0, Math.min(cards.length - 1, k)); going = true; clearTimeout(settle); settle = setTimeout(sync, 900); track.scrollTo({ left: left(k), behavior: smooth ? 'smooth' : 'auto' }); mark(k); };
+      track.addEventListener('scroll', () => { if (!going) return sync(); clearTimeout(settle); settle = setTimeout(sync, 160); }, { passive: true });
+      ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => track.addEventListener(ev, () => { going = false; clearTimeout(settle); }, { passive: true })); // a swipe takes over
       root.querySelectorAll('.ar-arrow').forEach((b) => (b.onclick = () => { DG.audio.play('click'); goTo(cur + +b.dataset.step, true); }));
       dots.forEach((d) => (d.onclick = () => { DG.audio.play('click'); goTo(+d.dataset.k, true); }));
       // start on the next fighter to beat (the last one you can fight)
@@ -167,14 +171,15 @@
       <li>✨ Answer correctly and you get a moment to <b>counter</b> for a critical hit. Pressing too early or the wrong button won't stop the attack.</li>
       <li>😵 Don't just mash! Rivals read button-mashing and <b>block</b> — a blocked hit leaves you <b>stumbling</b> for a second or two.</li>
       <li>✍️ To cast a special, <b>trace its rune</b>: time stops, follow the glowing line from the dot in one swipe (lifting your finger ends it). Neater tracing hits harder; a miss keeps your charge.</li>
-      <li>🌟 Your two specials${eq ? ` (<b>${eq}</b>)` : ''} use half of the charge meter (<kbd>L</kbd> / <kbd>I</kbd>). Change them under <b>✨ Specials</b>.</li>
+      <li>🌟 Your two specials${eq ? ` (<b>${eq}</b>)` : ''} use about half of the charge meter (<kbd>L</kbd> / <kbd>I</kbd>). Change them under <b>✨ Specials</b>.</li>
     </ul>`;
   }
   /** Buy and equip the two tap-combat specials. */
   function specialsMenu() {
     DG.seedMoves();
     const A = (n) => assetSrc(`img/${n}.webp`, 3);
-    const ids = Object.keys(DG.TAP_MOVES);
+    const mine = DG.pet().type, theirs = (id) => (DG.TAP_MOVES[id].species && DG.TAP_MOVES[id].species !== mine ? 1 : 0);
+    const ids = Object.keys(DG.TAP_MOVES).sort((a, b) => theirs(a) - theirs(b)); // other species' ultimates go last
     const fmtCd = (s) => `${s}s`;
     const card = (id) => {
       const st = DG.state, m = st.moves, mv = DG.TAP_MOVES[id], owned = m.owned.includes(id), can = DG.canUseMove(id), slot = m.equipped.indexOf(id);
@@ -201,7 +206,7 @@
             <button class="dc-arrow ab-next" aria-label="Next">›</button>
           </div>
           <div class="dc-dots" id="ab-dots"></div>
-          <div class="ab-foot"><img class="ab-mascot" src="${A('ab_mascot')}" alt=""><div class="ab-note"><i class="sh-i">i</i>Each ability uses charge from your meter. Your hits fill it up!</div>
+          <div class="ab-foot"><img class="ab-mascot" src="${colSrc(`f-${DG.pet().type}-idle`)}" alt=""><div class="ab-note"><i class="sh-i">i</i>Each ability uses charge from your meter. Your hits fill it up!</div>
             <button class="dc-done ab-done" id="ab-done">Done</button></div>
         </div>`,
       onClose() { lobby(); },
@@ -290,7 +295,7 @@
     DG.STAT_KEYS.forEach((k) => (stats[k] = avg * factor * (tweak[k] || 1)));
     const si = pDef.stageIdx;
     return {
-      isPlayer: false, name, shape, hex, accessory: acc, trait: null, stats, stageIdx: si, sizeIdx: 3, style, skill, bonus: null, hpBonus: (!practiceStyle && opp.hpBonus) || 0,
+      isPlayer: false, name, shape, hex, accessory: acc, accessory2: (!practiceStyle && opp.extra) || null, cape: !practiceStyle && !!opp.cape, tapMoves: (!practiceStyle && opp.moves) || null, trait: null, stats, stageIdx: si, sizeIdx: 3, style, skill, bonus: null, hpBonus: (!practiceStyle && opp.hpBonus) || 0,
       look: { eyes: { charger: 'lash', blocker: 'round', dodger: 'sparkle', mixed: 'wide' }[style] || 'round', cheeks: 'blush' }, colors2d: DG.draw.colorsFromHex(hex),
       moves: DG.STARTERS[shape].moves, canSpecial: si >= 2, canMove2: si >= 3, canUlt: si >= 4,
     };
@@ -1337,8 +1342,8 @@
     hud.querySelector('#bt-time').textContent = Math.ceil(match.time);
   }
   /** A special's button: a glossy orb in the move's colour with its picture, and three charge pips. */
-  const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
-    brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#ffb347', 'e-ladle-icon'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'fireburst'], hotpot: ['#ffb347', 'e-hotpot-icon'] };
+  const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], brothsiphon: ['#2fb7a6', 'e-siphon-icon'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
+    brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#ffb347', 'e-ladle-icon'], peadeluge: ['#8fd14a', 'e-pea-icon'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'fireburst'], hotpot: ['#ffb347', 'e-hotpot-icon'] };
   function btOrb(id) { const o = ORB[id] || ['#ffb34a', 'sparkle']; return `<span class="bt-orb" style="--oc:${o[0]}"><img src="${o[1].startsWith('e-') ? colSrc(o[1]) : btSrc(o[1])}" alt=""></span>`; }
 
   /* ===================== Coliseum 2D stage (solo tap battles) =====================
@@ -1362,6 +1367,7 @@
     headband: ['hat', 1.0, 0.48, [64, 216, 960, 808]], ninja: ['band', 1.04, 0.6, [64, 252, 960, 772]], headphones: ['band', 0.92, 0.08, [64, 145, 960, 879]],
     shades: ['eyes', 1.75, 0, [64, 338, 960, 686]], glasses: ['eyes', 1.8, 0, [64, 315, 960, 708]],
     mustache: ['stache', 0.7, 0, [64, 349, 960, 674]], bowtie: ['chest', 1.05, 0, [64, 256, 960, 767]],
+    redbow: ['chest', 0.95, 0, [62, 252, 962, 772]], fangs: ['fangs', 0.3, 0, [170, 313, 854, 737]], // Count Dumplula's own
   };
   const DROP = { bao: 1, gyoza: 0.85, soup: 0.75 }; // the shumai's open top sits lower than a bao's knot
   /* Your dumpling's growth stage makes it a little bigger or smaller on screen (Baby → Giant). Arena opponents
@@ -1407,7 +1413,8 @@
     const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
     const x = c.getContext('2d');
     x.drawImage(im, 0, 0);
-    if (mode === 'white') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); }
+    if (mode === 'neg') { x.globalCompositeOperation = 'difference'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); } // a photo negative
+    else if (mode === 'white') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); }
     else { x.globalCompositeOperation = 'multiply'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); }
     return (TINT[key] = c);
   }
@@ -1432,15 +1439,28 @@
     ctx.globalAlpha = o.alpha == null ? 1 : o.alpha;
     ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.mirror ? -1 : 1) * (o.sx || 1), o.sy || 1); ctx.translate(-512 * k, -875 * k);
     const src = o.tint ? (tinted(`f-${o.species}-${o.pose}`, o.tint, 'mul') || body) : body;
+    if (o.cape && o.pose !== 'knocked-out') { // worn behind the body, following the tilt of the head
+      const cp = colImg('a-cape'), an = ANCH[o.species][o.pose], n0 = ANCH.soup['neutral-front'];
+      if (colOk(cp) && an) { ctx.save(); ctx.translate(an[0] * k, an[1] * k); ctx.rotate(an[2]); ctx.translate(-n0[0] * k, -n0[1] * k); ctx.drawImage(cp, 0, 0, 1024 * k, 1024 * k); ctx.restore(); }
+    }
     if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 34 * (o.size / 300); ctx.drawImage(src, 0, 0, 1024 * k, 1024 * k); ctx.drawImage(src, 0, 0, 1024 * k, 1024 * k); ctx.shadowBlur = 0; }
     ctx.drawImage(src, 0, 0, 1024 * k, 1024 * k);
     if (o.flash > 0) { const wc = tinted(`f-${o.species}-${o.pose}`, '#ffffff', 'white'); if (wc) { ctx.globalAlpha *= Math.min(1, o.flash * 5) * 0.7; ctx.drawImage(wc, 0, 0, 1024 * k, 1024 * k); ctx.globalAlpha = o.alpha == null ? 1 : o.alpha; } }
     if (o.acc) drawAccessory2D(ctx, o.species, o.pose, o.acc, k);
+    if (o.acc2) drawAccessory2D(ctx, o.species, o.pose, o.acc2, k);
+    if (o.neg > 0.01) { // fades over to its negative colours (Broth Siphon)
+      const nc = tinted(`f-${o.species}-${o.pose}`, '', 'neg'), soft = 110, edge = 60 + o.neg * (840 + soft); // the colour drains downward from the top, with a soft edge
+      if (nc) for (let i = 0; i < (o.neg >= 1 ? 1 : 6); i++) {
+        ctx.save(); ctx.beginPath(); ctx.rect(-200 * k, -400 * k, 1424 * k, (400 + (o.neg >= 1 ? 1100 : edge - (i / 5) * soft)) * k); ctx.clip();
+        if (o.neg < 1) ctx.globalAlpha *= i < 5 ? 0.35 : 1;
+        ctx.drawImage(nc, 0, 0, 1024 * k, 1024 * k); if (o.acc) drawAccessory2D(ctx, o.species, o.pose, o.acc, k, true); ctx.restore();
+      }
+    }
     ctx.restore();
   }
-  function drawAccessory2D(ctx, species, pose, id, k) {
-    const a = ACC[id], an = ANCH[species] && ANCH[species][pose], im = colImg('a-' + id);
-    if (!a || !an || !colOk(im)) return;
+  function drawAccessory2D(ctx, species, pose, id, k, neg) {
+    const a = ACC[id], an = ANCH[species] && ANCH[species][pose], im = neg ? tinted('a-' + id, '', 'neg') : colImg('a-' + id);
+    if (!a || !an || !im || (!neg && !colOk(im))) return;
     const [ex, ey, tilt, top, mouthY, headW, span] = an, [kind, wf, drop, cb] = a;
     const cw = cb[2] - cb[0], ch = cb[3] - cb[1];
     let w, ax, ay, ox, oy; // draw width; anchor point on the head; anchor point in the accessory's own content
@@ -1448,6 +1468,7 @@
     else if (kind === 'band') { w = headW * wf; ax = ex; ay = top + (ey - top) * drop; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else if (kind === 'eyes') { w = span * wf; ax = ex; ay = ey; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else if (kind === 'stache') { w = span * wf; ax = ex; ay = ey + (mouthY - ey) * 0.72; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
+    else if (kind === 'fangs') { w = span * wf; ax = ex; ay = mouthY + 6; ox = 512; oy = 330; }
     else { w = span * wf; ax = ex; ay = ey + (875 - ey) * 0.66; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     const s = w / cw;
     ctx.save();
@@ -1491,9 +1512,24 @@
     const e = F[1], sw = e && e.spWarn, a = sw ? { color: 'special' } : e && e.tap && e.tap.atk, warn = sw || (a && !a.resolved && e.state === 'windup');
     if (match.wave) { try { drawWave(ctx, match.wave, 'wave'); } catch (err) { match.wave = null; } } // the broth wave rolls behind the fighters
     if (match.hotpot) { try { drawHotPot(ctx, match.hotpot, 'floor'); } catch (err) { match.hotpot = null; } }
+    const si = match.siphon;
+    if (si) { // eases in and out, and lets go by itself if the move is cut short
+      if (si.f.state !== 'move') si.on = false;
+      if (!match.paused && !match.tracing) { si.t += dt; si.k = clamp(si.k + (si.on ? dt / 0.6 : -dt / 0.4), 0, 1); }
+      if (!si.on && si.k <= 0 && si.f.state !== 'move') match.siphon = null;
+    }
+    const pd = match.peas;
+    if (pd) { // the peas keep their own steady clock, so hit freezes never make them stutter (and the last ones finish tumbling)
+      if (!match.paused && !match.tracing) pd.t += dt;
+      if (pd.t > PEA.gone) match.peas = null;
+    }
+    const peas = (part, z0, z1) => { if (match.peas) { try { drawPeas(ctx, match.peas, part, z0, z1); } catch (err) { match.peas = null; } } };
+    peas('shadows');
     // fighters, back to front
     const order = F.slice().sort((p, q) => p.pos.z - q.pos.z);
-    order.forEach((f) => {
+    peas('peas', -1e9, order[0].pos.z);
+    order.forEach((f, fi) => {
+      if (fi) peas('peas', order[fi - 1].pos.z, f.pos.z);
       const o = f === F[0] ? F[1] : F[0], p = pj(f.pos), D = fighterPx(f, p.ds);
       if (f.state === 'move' && f.mvFace) f.mirror2d = f.mvFace < 0; // a special steers which way you face
       else if (Math.abs(o.pos.x - f.pos.x) > 0.15 * match.S) f.mirror2d = o.pos.x < f.pos.x; // face the rival
@@ -1508,6 +1544,7 @@
       if (pose === 'idle') { const b = Math.sin(T * 4 + (f.isPlayer ? 0 : 1.7)); syk = 1 + b * 0.025; sxk = 1 - b * 0.015; }
       if (pose === 'wind-up') { dx = Math.sin(T * 60) * 1.5; syk = 0.97; }
       if (pose === 'hurt') rot = f.stumbling ? Math.sin(T * 9) * 0.12 : (f.mirror2d ? 1 : -1) * 0.05;
+      if (match.siphon && match.siphon.o === f && f.state !== 'ko') { const q = match.siphon.k; dx += Math.sin(T * 42) * D * 0.013 * q; rot += Math.sin(T * 33) * 0.022 * q; } // trembles while it's being drained
       if (f.state === 'move') { if (f.mvRot) rot = f.mvRot * (f.mirror2d ? -1 : 1); if (f.mvSq) { syk = f.mvSq; sxk = 1 + (1 - f.mvSq) * 0.6; } }
       if (f.meteor) { // a blazing comet tail streaming up behind the falling bun
         const mx = p.x, my = p.y - lift - D * 0.3, len = D * 2.2, fl = Math.sin(T * 40) * D * 0.03;
@@ -1535,7 +1572,7 @@
       }
       const glow = f.meteor ? 'rgba(255,120,30,0.95)' : f.onFire ? `rgba(255,${90 + 40 * Math.sin(T * 30) | 0},20,0.95)` : f === e && warn ? (a.color === 'blue' ? `rgba(70,150,255,${0.75 + 0.25 * Math.sin(T * 20)})` : a.color === 'special' ? `rgba(170,90,255,${0.8 + 0.2 * Math.sin(T * 24)})` : `rgba(255,60,50,${0.75 + 0.25 * Math.sin(T * 20)})`) : null;
       const warnTint = f === e && warn ? (a.color === 'blue' ? '#5f9dff' : a.color === 'special' ? '#b98aff' : '#ff6a5a') : null; // the rival turns blue, red or purple
-      drawDumpling2D(ctx, p.x + dx, p.y - lift, { species: f.shape, pose, size: D, mirror: f.mirror2d, tint: warnTint || bodyTint(f), acc: f.isPlayer || match.pvp ? null : f.accessory, glow, flash: f.flash, sx: sxk, sy: syk, rot,
+      drawDumpling2D(ctx, p.x + dx, p.y - lift, { species: f.shape, pose, size: D, mirror: f.mirror2d, tint: warnTint || bodyTint(f), acc: f.isPlayer || match.pvp ? null : f.accessory, acc2: f.accessory2, cape: f.cape, glow, flash: f.flash, neg: match.siphon && match.siphon.o === f ? match.siphon.k : 0, sx: sxk, sy: syk, rot,
         alpha: f.state === 'ko' && f.stT > 2.4 ? Math.max(0.4, 1 - (f.stT - 2.4)) : 1 });
       if (f.stumbling && f.state === 'stun') { // dazed: little birds flap in circles around the head
         const hy = p.y - lift - D * ((875 - ANCH[f.shape].idle[3]) / 1024) - D * 0.02;
@@ -1567,6 +1604,8 @@
         ctx.save(); ctx.globalAlpha = al; ctx.drawImage(colImg('e-shield-bubble'), p.x - s / 2, p.y - lift - D * 0.36 - s / 2, s, s); ctx.restore();
       }
     });
+    peas('peas', order[order.length - 1].pos.z, 1e9);
+    if (match.siphon && match.siphon.k > 0) { try { drawSiphon(ctx, match.siphon); } catch (err) { match.siphon = null; } }
     if (match.wave) { try { drawWave(ctx, match.wave, 'splash'); } catch (err) { match.wave = null; } }
     if (match.hotpot) { try { drawHotPot(ctx, match.hotpot, 'top'); } catch (err) { match.hotpot = null; } }
   }
@@ -1629,7 +1668,8 @@
   }
   function colPreload(defs) {
     ['arena', 'e-attack-slash', 'e-shield-bubble', 'e-dodge-trail', 'e-hit-spark', 'e-block-shield', 'e-attack-warning', 'e-dodge-chevron'].forEach(colImg);
-    defs.forEach((d) => { POSES.forEach((p) => colImg(`f-${d.shape}-${p}`)); if (d.accessory && ACC[d.accessory]) colImg('a-' + d.accessory); });
+    if (defs.some((d) => (d.tapMoves || []).includes('peadeluge'))) peaPreload();
+    defs.forEach((d) => { POSES.forEach((p) => colImg(`f-${d.shape}-${p}`)); [d.accessory, d.accessory2, d.cape && 'cape'].forEach((a) => { if (a && (ACC[a] || a === 'cape')) colImg('a-' + a); }); });
   }
 
   /* ===================== Signature special animations (tap battles) ===================== */
@@ -1939,6 +1979,167 @@
     }
     ctx.restore();
   }
+  /** Broth Siphon: the rival turns negative while wisps of its health stream into you. The drain runs steadily for
+      two seconds (a point at a time, never in one hit) and half of what you take comes back as your own health. */
+  const SIPHON = { start: 0.5, drain: 2, end: 0.45 };
+  function tapBrothSiphon(f, o) {
+    const S = match.S, heal = DG.TAP_MOVES.brothsiphon.heal, sp = match.siphon = { f, o, t: 0, k: 0, on: false };
+    let t = 0, total = 0, taken = 0, healed = 0, shownD = 0, shownH = 0, pulse = 0, dry = false, hum = 0;
+    const show = () => { // running totals float up every half second
+      if (taken > shownD) { floatText(o, '-' + (taken - shownD), '#ff6b6b'); shownD = taken; }
+      if (healed > shownH) { floatText(f, '+' + (healed - shownH), '#8dffb0'); shownH = healed; }
+    };
+    f.lockFacing = true;
+    return { update(dt) {
+      t += dt; f.vel.set(0, 0, 0); f.mvFace = o.pos.x >= f.pos.x ? 1 : -1;
+      const d = t - SIPHON.start;
+      if (d < 0) { f.mvPose = 'wind-up'; f.mvSq = 1 - 0.1 * Math.sin((t / SIPHON.start) * Math.PI); return false; } // a big breath out…
+      if (!sp.on && !total) { // …then start drinking
+        const guarded = o.blocking || o.shieldT > 0 || o.spGuard;
+        sp.on = true; sfx('steam'); sfx('whoosh');
+        total = f.dmg * 1.4 * f.mvMul * (f.crit ? 1.5 : 1) * (o.dmgTaken || 1) * (guarded ? TAP.spBlock : 1) * (o.bubble > 0 ? TAP.bubbleTake : 1); f.crit = false;
+        total = Math.max(1, Math.round(total));
+        if (guarded) { floatText(o, 'Blocked!', '#9fc4ff', true); sfx('block'); match.stats.blocks++; }
+        else if (o.bubble > 0) floatText(o, 'Bubble!', '#9fe0ff');
+        if (o.state === 'dodge') { setState(o, 'idle'); o.dodgeTo = null; o.hopY = 0; }
+        o.invuln = 0;
+      }
+      if (d < SIPHON.drain + 0.05 && !dry) {
+        const k = Math.min(1, d / SIPHON.drain);
+        f.mvPose = 'attack'; f.mvSq = 1 + 0.05 * k + 0.025 * Math.sin(t * 13); // swelling up, gulp by gulp
+        if (o.state !== 'move' && o.state !== 'ko') { if (o.state !== 'stun') setState(o, 'stun'); o.stunDur = Math.max(o.stunDur || 0, o.stT + 0.25); } // held fast while it's drained
+        const want = Math.round(total * k);
+        if (want > taken) {
+          const n = Math.min(want - taken, o.hp); taken = want; o.hp = Math.max(0, o.hp - n);
+          const h = Math.round(taken * heal) - healed; healed += h; f.hp = Math.min(f.maxHp, f.hp + h);
+          if (o.hp <= 0) { show(); sp.on = false; dry = true; knockout(o, f); return false; }
+        }
+        hum -= dt; if (hum <= 0) { hum = 0.4; sfx('squeak'); }
+        pulse += dt; if (pulse >= 0.5) { pulse = 0; show(); }
+        return false;
+      }
+      if (sp.on || (dry && !sp.done)) { sp.on = false; sp.done = true; show(); sfx('good'); cheer(1.2);
+        for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; sprite('sparkle', { at: at(f, f.mesh.topY * 0.45), size: 1.1 * S, life: 0.6, z: 8, anim: (q) => ({ x: Math.sin(a) * 1.7 * ease.out(q) * S, y: Math.cos(a) * 1.2 * ease.out(q) * S, o: fade(q, 0.4) }) }); } }
+      f.mvPose = 'idle'; f.mvSq = 1 + 0.05 * Math.max(0, 1 - (d - SIPHON.drain) / 0.3);
+      if (d >= SIPHON.drain + SIPHON.end) { f.mvFace = 0; f.mvSq = 1; f.lockFacing = false; return true; }
+      return false;
+    }, t: () => t };
+  }
+  /** Screen point on a fighter's drawn body: (u, v) in its 1024-px pose picture. */
+  function bodyPt(f, u, v) {
+    const p = pj(f.pos), D = fighterPx(f, p.ds), k = D / 1024;
+    return { x: p.x + (f.mirror2d ? 512 - u : u - 512) * k, y: p.y - Math.max(0, f.hopY) * p.ppu + (v - 875) * k, D };
+  }
+  /** The wisps of broth streaming from the drained dumpling into the other one's mouth. */
+  function drawSiphon(ctx, sp) {
+    const an = ANCH[sp.f.shape][poseOf(sp.f)] || ANCH[sp.f.shape].idle, to = bodyPt(sp.f, an[0], an[4]), D = to.D, N = 11, SEG = 26, LEN = 0.6;
+    const src = bodyPt(sp.o, 512, 600), dx = to.x - src.x, dy = to.y - src.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    ctx.save(); ctx.lineCap = 'round';
+    for (let i = 0; i < N; i++) {
+      const sd = i * 2.399, sx = src.x + Math.cos(sd) * D * 0.2, sy = src.y + Math.sin(sd) * D * 0.15; // each leaves from its own spot
+      const bend = (((i * 5) % N) / (N - 1) - 0.5) * 2 * D * 0.5 - D * 0.1, head = ((sp.t * 0.7 + i / N) % 1) * (1 + LEN); // long streamers, evenly spaced in time
+      const pt = (u) => { const a = 1 - u, b = Math.sin(u * Math.PI), wob = Math.sin(u * 8 - sp.t * 7 + sd) * D * 0.035 * b;
+        return [sx * a + to.x * u + nx * (bend * b + wob), sy * a + to.y * u + ny * (bend * b + wob)]; };
+      for (let pass = 0; pass < 2; pass++) for (let j = 0; j < SEG; j++) {
+        const u0 = head - LEN + (j / SEG) * LEN, u1 = u0 + LEN / SEG; if (u1 <= 0 || u0 >= 1) continue;
+        const a = pt(Math.max(0, u0)), b = pt(Math.min(1, u1)), q = (j + 1) / SEG, edge = Math.min(1, Math.max(0, u1) * 6);
+        const w = D * 0.075 * Math.sin(q * Math.PI * 0.8) * (1 - 0.5 * Math.min(1, u1)); // a tapered ribbon, narrowing into the mouth
+        ctx.lineCap = pass ? 'round' : 'butt'; ctx.globalAlpha = sp.k * Math.min(1, q * 1.6) * edge * (pass ? 0.9 : 0.45); ctx.strokeStyle = pass ? (i % 3 ? '#d6fff4' : '#ffffff') : '#12a594'; ctx.lineWidth = pass ? w * 0.5 : w * 1.9;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+    // a soft glow where it's drunk up
+    const r = D * (0.13 + 0.02 * Math.sin(sp.t * 13)), g = ctx.createRadialGradient(to.x, to.y, 1, to.x, to.y, r);
+    g.addColorStop(0, 'rgba(235,255,250,0.9)'); g.addColorStop(0.4, 'rgba(110,235,210,0.5)'); g.addColorStop(1, 'rgba(60,200,180,0)');
+    ctx.globalAlpha = sp.k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /** Pea Deluge (art and tumbling from Pea Dodge): a downpour of startled peas over the whole ring. Plenty bonk the
+      rival and a giant one finishes it off, but a few land on you too: you take 20% of the damage the rival took. */
+  const PEA = { start: 0.65, end: 2.35, fall: 0.55, after: 1.1, hits: 7, big: 2.8, done: 3.45, gone: 4.1 };
+  const PEAS = {};
+  function peaImg(n) { let im = PEAS[n]; if (!im) { im = PEAS[n] = new Image(); im.src = assetSrc(`img/pd_${n}.webp`, 1); } return im; }
+  const peaPreload = () => ['pea', 'pea_roll', 'pea_fall', 'pea_squish', 'pea_flat'].forEach(peaImg);
+  function tapPeaDeluge(f, o) {
+    peaPreload();
+    const S = match.S, R = match.R, share = DG.TAP_MOVES.peadeluge.recoil, pd = match.peas = { t: 0, list: [], own: f };
+    const add = (at, p) => pd.list.push(Object.assign({ at, size: rand(0.85, 1.25), dir: Math.random() < 0.5 ? -1 : 1, end: pick(['roll', 'roll', 'bounce', 'flat']), ph: rand(0, TAU) }, p));
+    const span = PEA.end - PEA.start;
+    for (let i = 0; i < 130; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.96; add(PEA.start + (i / 130) * span + rand(0, 0.06), { x: Math.sin(a) * r, z: Math.cos(a) * r }); }
+    const hitAt = Array.from({ length: PEA.hits }, (_, i) => PEA.start + 0.12 + i * (span - 0.15) / PEA.hits), selfAt = [1.02, 1.6, 2.14];
+    hitAt.forEach((at) => add(at, { on: o, size: 1.3 }));
+    selfAt.forEach((at) => add(at, { on: f, size: 1.15 }));
+    add(PEA.big, { on: o, size: 3.6, big: true });
+    let n = 0, sn = 0, bigHit = false, dealt = 0, taken = 0, bonk = 0, patT = 0;
+    const strike = (mult, opt) => { const was = o.hp; applyHit(f, o, f.dmg * mult, Object.assign({ aoe: true, noParry: true }, opt)); dealt += Math.max(0, was - o.hp); };
+    const recoil = () => { // whatever is owed so far, so the total always comes out at 20%
+      if (match.over || (match.pvp && o.hp <= 1)) return; // the rival is already down
+      const hurt = Math.round(dealt * share) - taken; if (hurt <= 0) return;
+      taken += hurt; f.hp = Math.max(0, f.hp - hurt); f.flash = 0.18; bonk = 0.28;
+      floatText(f, '-' + hurt, '#ffb36b'); sfx('hit');
+      if (f.hp <= 0) endMatch(f === F[0] ? 'lose' : 'win', 'ko');
+    };
+    f.lockFacing = true; f.mvFace = o.pos.x >= f.pos.x ? 1 : -1;
+    return { update(dt) {
+      const t = pd.t; f.vel.set(0, 0, 0); bonk = Math.max(0, bonk - dt);
+      // call the peas down, then hunker under them
+      if (t < 0.4) { f.mvPose = 'wind-up'; f.mvSq = 0.88; f.hopY = 0; }
+      else if (t < 0.75) { f.mvPose = 'attack'; f.mvSq = 1.06; f.hopY = Math.sin(((t - 0.4) / 0.35) * Math.PI) * 0.7 * S; if (!pd.called) { pd.called = true; sfx('whoosh'); } }
+      else { f.hopY = 0; f.mvPose = bonk > 0 ? 'hurt' : t < PEA.done - 0.3 ? 'block' : 'idle'; f.mvSq = bonk > 0 ? 1 - 0.2 * (bonk / 0.28) : 1; }
+      patT -= dt;
+      if (t > PEA.start && t < PEA.end + 0.1) { if (patT <= 0) { patT = 0.11; sfx('pop'); } }
+      while (n < PEA.hits && !match.over && t >= hitAt[n]) { n++; const sh = match.shake; strike(0.2, { kb: 0.3, stun: 0.5 }); if (!match.over) { match.hitstop = 0; match.shake = Math.max(sh, 0.04 * S); } } // light taps: no freeze or jolt, so the downpour stays smooth
+      while (sn < selfAt.length && !match.over && t >= selfAt[sn]) { sn++; recoil(); }
+      if (!bigHit && !match.over && t >= PEA.big) { // the giant pea
+        bigHit = true; sfx('thud'); match.shake = Math.max(match.shake, 0.6 * S); cheer(1.6);
+        sprite('e-dust-burst', { at: at(o, 0.5), size: 6 * S, life: 0.6, z: 7, anim: (q) => ({ s: 0.5 + q * 0.7, o: fade(q, 0.4) }) });
+        sprite('impact2', { at: at(o, 1.2), size: 4 * S, life: 0.4, z: 9, anim: (q) => ({ s: ease.pop(q), o: fade(q, 0.5) }) });
+        strike(0.7, { kb: 5, stun: 0.7, heavy: true }); recoil();
+      }
+      if (t >= PEA.done) { f.mvFace = 0; f.mvSq = 1; f.lockFacing = false; return true; }
+      return false;
+    }, t: () => pd.t };
+  }
+  /** Draws the peas standing between two depths of the ring (so they pass behind and in front of the fighters);
+      'shadows' paints only the spots they're about to land on. */
+  function drawPeas(ctx, pd, part, z0, z1) {
+    const S = match.S;
+    // (x, y) is the middle of the pea's underside when it stands on the floor, so squashing presses it down, not up
+    const put = (n, x, y, w, rot, alpha, sx = 1, sy = 1) => { const im = peaImg(n); if (!colOk(im) || alpha <= 0.01) return; const h = w * im.naturalHeight / im.naturalWidth;
+      ctx.save(); ctx.globalAlpha = Math.min(1, alpha); ctx.translate(x, y); ctx.scale(sx, sy);
+      if (rot) { ctx.translate(0, -w * 0.48); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); } else ctx.drawImage(im, -w / 2, -h, w, h);
+      ctx.restore(); };
+    pd.list.forEach((q) => {
+      const u = pd.t - q.at; if (u < -PEA.fall || u > PEA.after) return;
+      if (q.on && u >= 0 && !q.hit) q.hit = { x: q.on.pos.x, z: q.on.pos.z }; // it bounced off here, wherever they get knocked to next
+      const src = q.hit || (q.on ? q.on.pos : q), wx = src.x, wz = src.z + (q.on ? 0.02 * S : 0);
+      if (part !== 'shadows' && (wz < z0 || wz >= z1)) return;
+      const g = pj(new THREE.Vector3(wx, 0, wz)), w = q.size * 0.8 * S * g.ppu;
+      const k = 1 + u / PEA.fall; // 0 → 1 while falling
+      const fadeOut = (from) => 1 - smooth(clamp((u / PEA.after - from) / (1 - from), 0, 1));
+      if (part === 'shadows') {
+        if (q.on) return;
+        const a = u < 0 ? k * k : fadeOut(0.5); if (a <= 0.02) return;
+        const dx = u > 0 && q.end === 'roll' ? q.dir * Math.max(0, ease.out(u / PEA.after) - ease.out(0.17 / PEA.after)) * 1.7 * S * g.ppu : 0;
+        ctx.fillStyle = `rgba(60,40,20,${0.3 * a})`; ctx.beginPath(); ctx.ellipse(g.x + dx, g.y, w * 0.48 * (0.35 + 0.65 * a) + 1, w * 0.17 * (0.35 + 0.65 * a) + 1, 0, 0, TAU); ctx.fill(); return;
+      }
+      let y0 = g.y;
+      if (q.on) { const D = fighterPx(q.on, g.ds), an = ANCH[q.on.shape]; y0 = g.y - D * ((875 - ((an && an.idle[3]) || 300)) / 1024) * 0.88; }
+      if (u < 0) { const st = 0.1 * k * k; put('pea_fall', g.x, y0 - (1 - k * k) * (y0 + w * 0.5), w, 0, 1, 1 - st * 0.6, 1 + st); return; } // in from above the screen, stretching as it speeds up
+      const SQ = 0.17, sq = Math.sin(Math.min(1, u / SQ) * Math.PI); // press down and spring back up
+      if (u < SQ && !(q.end === 'flat' && !q.on)) { put('pea_squish', g.x, y0 + w * 0.03, w, 0, 1, 1 + 0.2 * sq, 1.08 - 0.34 * sq); return; }
+      const v = (u - SQ) / (PEA.after - SQ);
+      if (q.on) { // bounces off a head in one long arc and tumbles to the floor
+        const up = 1.1 * w, fall = g.y - y0, p = Math.min(1, v * 1.25), arc = -up * 4 * p * (1 - p) + fall * p * p;
+        put('pea_roll', g.x + q.dir * ease.out(v) * (w * 0.6 + 2 * S * g.ppu), y0 + arc, w, q.dir * ease.out(v) * 6, fadeOut(0.6));
+      } else if (q.end === 'flat') { const f1 = ease.pop(Math.min(1, u / 0.3)); put('pea_flat', g.x, g.y + w * 0.06, w * 1.3, 0, fadeOut(0.5), 0.75 + 0.25 * f1, 1.7 - 0.7 * f1); }
+      else { // a couple of shrinking bounces; some roll off at the same time
+        const b1 = v < 0.5 ? 4 * (v / 0.5) * (1 - v / 0.5) * 0.55 : v < 0.8 ? 4 * ((v - 0.5) / 0.3) * (1 - (v - 0.5) / 0.3) * 0.16 : 0, roll = ease.out(u / PEA.after) - ease.out(SQ / PEA.after);
+        if (q.end === 'roll') { const go = q.dir * roll * 1.7 * S * g.ppu; put('pea_roll', g.x + go, g.y - b1 * w, w, go / (w * 0.5), fadeOut(0.55)); }
+        else put('pea', g.x, g.y - b1 * 1.2 * w, w, 0, fadeOut(0.55));
+      }
+    });
+  }
   /** Hot Pot Tsunami (art: your sprite sheet): a giant pot of broth drops in, tips and pours; a broth wave rolls
       into the rival, then the broth floods the whole ring and keeps scalding the rival, before steaming away. */
   function tapHotPot(f, o) {
@@ -2027,10 +2228,12 @@
   const RUNES = { // points in a unit box (0..1), drawn in order
     steampuff: { name: 'Swirl', pts: [[0.72, 0.18], [0.35, 0.16], [0.24, 0.36], [0.5, 0.5], [0.76, 0.64], [0.66, 0.85], [0.28, 0.84]] }, // S
     bunslam: { name: 'Slam', pts: [[0.15, 0.18], [0.5, 0.86], [0.85, 0.18]] }, // V
+    brothsiphon: { name: 'Heart', pts: Array.from({ length: 49 }, (_, i) => { const a = (i / 48) * TAU; return [0.5 + 0.4 * Math.sin(a) ** 3, 0.47 - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 40]; }) },
     crispydash: { name: 'Bolt', pts: [[0.18, 0.2], [0.82, 0.2], [0.18, 0.8], [0.82, 0.8]] }, // Z
     pleatflurry: { name: 'Pleats', pts: [[0.08, 0.2], [0.29, 0.82], [0.5, 0.35], [0.71, 0.82], [0.92, 0.2]] }, // W
     brothbubble: { name: 'Bubble', circle: true },
     ladlesplash: { name: 'Wave', pts: [[0.06, 0.5], [0.2, 0.28], [0.36, 0.5], [0.52, 0.72], [0.68, 0.5], [0.82, 0.28], [0.94, 0.45]] },
+    peadeluge: { name: 'Pea Pod', pts: Array.from({ length: 41 }, (_, i) => { const back = i > 20, k = back ? (40 - i) / 20 : i / 20; return [0.06 + k * 0.88, 0.5 + (back ? 1 : -1) * Math.sin(k * Math.PI) * 0.27]; }) }, // a pod: over the top, back underneath
     grandsteamer: { name: 'Tornado', spiral: true },
     goldenfry: { name: 'Flame', pts: [[0.5, 0.1], [0.86, 0.86], [0.14, 0.86], [0.5, 0.1]] }, // triangle
     hotpot: { name: 'Frost', pts: [[0.18, 0.18], [0.82, 0.18], [0.82, 0.82], [0.18, 0.82], [0.18, 0.18]] }, // square
@@ -2147,7 +2350,7 @@
   /** The opponent's difficulty tier (0 = Chili Wonton … 6 = Grand Bao Champion); practice sparring counts as tier 0. */
   function tapTier() { return match && match.opp ? match.opp.tier : 0; }
   const TIER_WINDUP = [1.5, 1.25, 1.08, 1.0, 0.94, 0.89, 0.84]; // tougher rivals give you a little less time to block / dodge
-  function tapWindup(e) { const t = Math.max(0, Math.min(6, tapTier())); return TAP.windup * TIER_WINDUP[t]; }
+  function tapWindup(e) { const t = Math.max(0, Math.min(6, tapTier())); const a = Math.floor(t), b = Math.min(6, a + 1); return TAP.windup * (TIER_WINDUP[a] + (TIER_WINDUP[b] - TIER_WINDUP[a]) * (t - a)); }
   function tapSpWarn() { return TAP.spWarn * (1 - Math.max(0, tapTier()) * 0.025); } // rival specials: 0.9s down to ~0.77s
   function tapQueue(kind) {
     if (!match || match.mode !== 'tap' || match.paused || match.tracing || match.over || match.phase !== 'fight') return;
@@ -2229,7 +2432,7 @@
       if (s.id === 'grandsteamer' || s.id === 'crispydash' || s.id === 'hotpot') { speedLines(0.9); return ultimate(f, o, s.id); }
       return MOVES[s.id](f, o);
     };
-    const SIG = { steampuff: tapSteamPuff, bunslam: tapBunSlam, crispydash: tapCrispyDash, pleatflurry: tapPleatFlurry, goldenfry: tapFieryBreath, ladlesplash: tapLadleSplash, brothbubble: tapBubble, hotpot: tapHotPot };
+    const SIG = { steampuff: tapSteamPuff, bunslam: tapBunSlam, brothsiphon: tapBrothSiphon, crispydash: tapCrispyDash, pleatflurry: tapPleatFlurry, goldenfry: tapFieryBreath, ladlesplash: tapLadleSplash, peadeluge: tapPeaDeluge, brothbubble: tapBubble, hotpot: tapHotPot };
     f.mv = SIG[s.id] ? SIG[s.id](f, o) : tapCloseIn(f, o, make);
     f.mvSlot = 'tap' + i;
     btSpecialFx(s.id, f, o);
@@ -2250,13 +2453,26 @@
       return inner.update(dt);
     }, t: () => (inner ? inner.t() : 0) };
   }
-  /** Broth Bubble in tap mode: a short protective bubble that pops outward for bonus damage. */
+  /** Broth Bubble in tap mode: a protective bubble that bursts over the rival when it runs out (see bubbleBurst).
+      Computer rivals' bubbles only protect, so nobody is hit by a burst they couldn't see coming. */
   function tapBubble(f, o) {
     let t = 0;
     f.bubble = f.isPlayer || match.pvp ? TAP.bubbleTime : TAP.bubbleTimeRival; sfx('pop'); sfx('splash');
     sprite('e-shield-bubble', { at: at(f, f.mesh.topY * 0.45), size: 5 * match.S, life: 0.5, z: 8, anim: (k) => ({ s: 0.3 + ease.pop(k) * 0.9, o: fade(k, 0.4) }) });
+    f.bubbleBurst = f.isPlayer || match.pvp ? f.mvMul : 0;
     floatText(f, 'Bubble shield!', '#9fe0ff', true);
     return { update(dt) { t += dt; f.vel.set(0, 0, 0); f.mvPose = t < 0.25 ? 'wind-up' : 'block'; return t >= 0.5; }, t: () => t };
+  }
+  /** The bubble runs out: it bursts and the splash rolls over the rival, wherever it is in the ring. */
+  function bubbleBurst(f, o) {
+    const S = match.S, mul = f.bubbleBurst, own = f.mvMul; f.bubbleBurst = 0;
+    if (match.over || f.state === 'ko') return;
+    sfx('pop'); sfx('splash');
+    sprite('ring_b2', { at: at(f, f.mesh.topY * 0.4), size: 4 * S, life: 0.5, z: 6, anim: (k) => ({ s: 1 + ease.out(k) * 1.8, r: k, o: fade(k, 0.2) }) });
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; sprite('ic_drop', { at: at(f, 1.0), size: 0.9 * S, life: 0.6, z: 7,
+      anim: (k) => ({ x: Math.sin(a) * 3.4 * ease.out(k) * S, y: (Math.cos(a) * 1.8 * ease.out(k) - k * k * 1.2) * S, o: fade(k, 0.5) }) }); }
+    sprite('e-broth-splash', { at: at(o, o.mesh.topY * 0.5), size: 4 * S, life: 0.5, z: 9, anim: (k) => ({ s: ease.pop(k), o: fade(k, 0.5) }) });
+    f.mvMul = null; applyHit(f, o, f.dmg * mul, { kb: 4, stun: 0.5, aoe: true, noParry: true, heavy: true }); f.mvMul = f.state === 'move' ? own : null; // whatever you're casting right now doesn't boost it
   }
   /** A Broth Bubble soaks up most of a hit and bounces damage back at the attacker. */
   function bubbleReflect(att, def, dmg) {
@@ -2348,7 +2564,8 @@
     if (res === 'hit') {
       btBurst(e, mult > 1 ? 'impact1' : 'impact2', mult > 1 ? 3 : 2.2, 0.35, 1.0);
       const before = p.special; p.special = Math.min(100, p.special + TAP.hitCharge * (p.chargeMul || 1));
-      if (before < 50 && p.special >= 50) { floatText(p, 'Special ready! ✨', '#ffe066', true); sfx('special'); }
+      const need = Math.min(...(p.tapMoves || []).map((id) => DG.TAP_MOVES[id].cost), 100);
+      if (before < need && p.special >= need) { floatText(p, 'Special ready! ✨', '#ffe066', true); sfx('special'); }
     }
     else if (res === 'blocked') sprite('shield', { at: at(e, 1.2), size: 2 * match.S, life: 0.45, z: 7, anim: (k) => ({ s: ease.pop(k), o: fade(k, 0.5) }) });
   }
@@ -2440,7 +2657,7 @@
       f.stT += dt; f.flash = Math.max(0, f.flash - dt); f.msgT -= dt; f.invuln = Math.max(0, f.invuln - dt);
       f.defCd = Math.max(0, (f.defCd || 0) - dt); f.tapShieldT = Math.max(0, (f.tapShieldT || 0) - dt);
       if (f.chainT > 0) { f.chainT -= dt; if (f.chainT <= 0) f.chain = 0; }
-      if (f.bubble > 0) f.bubble = Math.max(0, f.bubble - dt);
+      if (f.bubble > 0) { f.bubble = Math.max(0, f.bubble - dt); if (!f.bubble && f.bubbleBurst) bubbleBurst(f, f === p ? e : p); }
       if (f.bubbleHit > 0) f.bubbleHit = Math.max(0, f.bubbleHit - dt);
       Object.keys(f.tapCd || {}).forEach((k) => (f.tapCd[k] = Math.max(0, f.tapCd[k] - dt)));
     });
@@ -2507,8 +2724,9 @@
           const side = new THREE.Vector3(-dirTo(e, p).z, 0, dirTo(e, p).x).multiplyScalar(e.ai.side * 1.2 * S);
           const want = p.pos.clone().addScaledVector(dirTo(p, e), ready ? atkRange * 0.95 : keep).add(ready ? new THREE.Vector3() : side);
           walk1 = [want, e.speed * S * (ready ? 1.5 : 0.7) * (t === 0 ? 0.8 : 1)];
-          if (ready && !e.spWarn && e.special >= 50 && e.tapMoves && e.tapMoves.length && d <= atkRange + 2.5 * S && p.state !== 'ko') { // a full meter: unleash a special
-            e.spWarn = { t: 0, i: Math.floor(Math.random() * e.tapMoves.length) }; walk1 = null;
+          const canCast = ready && !e.spWarn && d <= atkRange + 2.5 * S && p.state !== 'ko' ? (e.tapMoves || []).map((id, i) => i).filter((i) => tapSpecialState(e, i).ready) : []; // charged up and not cooling down
+          if (canCast.length) { // unleash a special
+            e.spWarn = { t: 0, i: pick(canCast) }; walk1 = null;
             tapCueEl({ color: 'special' }); sfx('charge'); floatText(e, '⚡ Special incoming!', '#d9b8ff', true);
           } else if (ready && !e.spWarn && d <= atkRange + 0.3 * S) tapEnemyStart(e, p);
           if (e.spWarn) walk1 = null; // stands still while powering up
@@ -2663,7 +2881,7 @@
         <div class="a-floats"></div>
         <button class="a-pause" id="a-pause" aria-label="Pause">⏸</button>
         ${mode === 'tap' ? `<div class="bt-fx" id="bt-fx"></div>
-        ${btHudHtml(pDef, oDef, opp ? colSrc('o-' + opp.id) : '')}
+        ${btHudHtml(pDef, oDef, opp ? assetSrc(`img/col/o-${opp.id}.webp`, opp.pic || 1) : '')}
         <img class="bt-tele" id="bt-tele" alt="">
         <div class="a-cue" id="a-cue" role="status" aria-live="assertive"></div>
         <div class="a-taphint ${DG.state.settings.tapHintDone ? 'gone' : ''}" id="a-taphint"><img src="${btSrc('taphint')}" alt="${DG.ui.isTouch() ? 'Tap' : 'Click'} the opponent to attack!"><small>${DG.ui.isTouch() ? 'Tap the floor to move' : 'Click the floor to move'}</small></div>
@@ -2718,7 +2936,7 @@
       F[0].special = 0; // the special meter starts empty and fills from your hits
       F[0].sta = F[0].maxSta; // dodge energy starts full
       F[0].chargeMul = Math.max(0.8, 0.85 + (F[0].charge - 4) / 10); // Focus training (and snack / cozy bonuses) make each hit charge more
-      F[1].special = 0; F[1].tapMoves = (match.pvp && oDef.tapMoves ? oDef.tapMoves : match.opp && match.opp.id === 'champion' ? ['brothbubble', 'bunslam'] : DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too (the Grand Bao Champion: Broth Bubble and his double Bun Slam)
+      F[1].special = 0; F[1].tapMoves = (oDef.tapMoves || DG.TAP_STARTERS[F[1].shape] || []).slice(); F[1].tapCd = {}; F[1].spWarn = null; // rivals have their species' specials too (the Grand Bao Champion: Broth Bubble and his double Bun Slam)
       if (match.pvp) { F[1].sta = F[1].maxSta; F[1].chargeMul = 1; }
       if (!F[1].isPlayer) F[1].tint2d = DG.draw.mix('#' + new THREE.Color(F[1].hex).getHexString(), '#ffffff', 0.3);
       // feet at the art pack's anchors: you at (0.32, 0.50), the rival at (0.75, 0.51) of the plate

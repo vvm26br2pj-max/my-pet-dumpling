@@ -388,7 +388,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       } else if (G.phase === 'oppServe') {
         ball.u = opp.u - 0.2; ball.v = opp.v;
         if (G.phaseT < 1.1) ball.h = DROP_H; else ball.h = Math.max(0, dropH(G.phaseT - 1.1));
-        if (G.phaseT >= 1.1 + DROP_IDEAL) { setPhase('rally'); G.hint = ''; picklesShot({ serve: true, error: Math.random() < (wired ? 0.22 : 0.05) ? 'net' : null }); }
+        if (G.phaseT >= 1.1 + DROP_IDEAL) { setPhase('rally'); G.hint = ''; picklesShot({ serve: true, error: Math.random() < (wired ? 0.28 : 0.05) ? 'net' : null }); }
       } else if (G.phase === 'rally' && G.shot) {
         const s = G.shot, b = ballAt(s, G.t); ball.u = b.u; ball.v = b.v; ball.h = b.h;
         trail.push({ u: b.u, v: b.v, h: b.h }); if (trail.length > 7) trail.shift();
@@ -407,7 +407,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
             if (s.slice) { errChance += 0.1 * Math.min(1, -s.spin.top); if (Math.abs(s.B.u) > 0.65 && Math.random() < 0.18) s.beaten = 'slice'; }
             // a dink: from the back of the court he often can't get up in time, and even close in it's a low ball to lift
             if (s.dink) { errChance += 0.12; if (s.oppV > 0.85 && Math.random() < 0.42) s.beaten = 'dink'; else if (Math.random() < 0.1) s.beaten = 'dink'; }
-            if (wired) errChance += 0.32; // shaky hands
+            if (wired) errChance += 0.42; // shaky hands
             if (!reach || s.beaten || Math.random() < errChance * 0.4) { s.missed = true; s.why = reach ? 'err' : 'reach'; s.gap = [+(opp.u - opp.tu).toFixed(2), +(opp.v - opp.tv).toFixed(2)]; opp.swing = 1; opp.side = ball.u >= opp.u ? 1 : -1; say(opp, pick(s.beaten === 'dink' ? ['So short!', 'Sneaky!', 'Not the dink!'] : s.beaten === 'slice' ? ['It stayed so low!', 'Slippery!', 'Eek!'] : wired ? ['S-s-so shaky!', 'Too much c-coffee!', 'My paddle won\'t stay still!'] : ['Whoa!', 'Too fast!', 'Eek!']), 1); }
             else if (Math.random() < errChance * 0.6) picklesShot({ error: Math.random() < 0.5 ? 'net' : 'out' });
             else picklesShot({ smash: s.popUp, weak: s.q === 'poor' || s.q === 'ok' || s.pace < 1.35, hard: s.pace > 2.0 });

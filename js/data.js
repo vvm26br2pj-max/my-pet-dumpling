@@ -13,7 +13,7 @@ window.DG = window.DG || {};
     { id: 'medium', name: 'Medium', at: 24 * H,   scale: 0.8,  cap: 60,
       unlocks: ['Starter special move', 'Medium training', 'Two new challengers'] },
     { id: 'large',  name: 'Large',  at: 7 * 24 * H,  scale: 1.0,  cap: 80,
-      unlocks: ['Advanced (Hard) training', 'A second battle move', 'A new look based on training', 'A tough new challenger'] },
+      unlocks: ['Advanced (Hard) training', 'A second battle move', 'A new look based on training', 'Three tough new challengers'] },
     { id: 'giant',  name: 'Giant',  at: 30 * 24 * H, scale: 1.32, cap: 100,
       unlocks: ['Ultimate move', 'Grand arena entrance', 'The Giant arena', 'The final challengers'] },
   ];
@@ -30,10 +30,12 @@ window.DG = window.DG || {};
   DG.MOVES = {
     steampuff:   { name: 'Steam Puff',   desc: 'Releases a cloud that pushes opponents back.' },
     goldenfry:   { name: 'Fiery Breath', desc: 'Breathes a stream of searing flames at the opponent.' },
-    brothbubble: { name: 'Broth Bubble', desc: 'Creates a temporary protective bubble.' },
+    brothbubble: { name: 'Broth Bubble', desc: 'Blocks over half the damage, then bursts on your rival.' },
     bunslam:     { name: 'Bun Slam',     desc: 'Hops high and lands with a squishy shockwave.' },
-    pleatflurry: { name: 'Pleat Flurry', desc: 'A quick flurry of three pleat-slaps.' },
+    brothsiphon: { name: 'Broth Siphon', desc: 'Slowly drains your rival and heals you for half.' },
+    pleatflurry: { name: 'Pleat Flurry', desc: 'A quick flurry of eight pleat-slaps.' },
     ladlesplash: { name: 'Ladle Splash', desc: 'Sends a rolling wave of warm broth forward.' },
+    peadeluge:   { name: 'Pea Deluge',   desc: 'Peas rain on everyone! You take 20% too.' },
     grandsteamer:{ name: 'Grand Steamer',     desc: 'ULTIMATE: a giant steam eruption that blasts the whole area.' },
     crispydash:  { name: 'Crispy Dash',       desc: 'ULTIMATE: laps the ring faster and hotter, then crashes in as a fire dragon.' },
     hotpot:      { name: 'Hot Pot Tsunami',   desc: 'ULTIMATE: pours out a giant pot of broth that floods the arena.' },
@@ -42,14 +44,17 @@ window.DG = window.DG || {};
   /* Tap-combat specials. Every dumpling equips two. Starters are free for their own species; the rest are bought
      with coins (price), may need a growth stage (minStage) and may be tied to one species (species).
      cost = charge-meter points per use, cd = seconds before the same move can be used again,
-     power = damage multiplier on the fighter's base damage. Tune freely. */
+     power = damage multiplier on the fighter's base damage. Tune freely.
+     This is also the order they're listed in (your own species' ultimate is moved ahead of the other two). */
   DG.TAP_MOVES = {
     steampuff:    { icon: '♨️', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.5, starter: 'bao' },
-    bunslam:      { icon: '💥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.7, starter: 'bao' },
     goldenfry:    { icon: '🔥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.6, starter: 'gyoza' },
-    pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.8, starter: 'gyoza' },
-    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 9,   power: 1.4, starter: 'soup' },
     ladlesplash:  { icon: '🥣', price: 60,  minStage: 1, species: null,   cost: 50, cd: 7,   power: 1.6, starter: 'soup' },
+    bunslam:      { icon: '💥', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.7, starter: 'bao' },
+    brothsiphon:  { icon: '🌀', price: 120, minStage: 1, species: null,   cost: 60, cd: 10,  power: 1.4, heal: 0.5 }, // heal = share of the drained health you get back
+    peadeluge:    { icon: '🫛', price: 120, minStage: 1, species: null,   cost: 50, cd: 12,  power: 2.1, recoil: 0.2 }, // recoil = share of the damage dealt that you take too
+    pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.8, starter: 'gyoza' },
+    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 9,   power: 0.8, starter: 'soup' }, // power = the burst when the bubble runs out
     grandsteamer: { icon: '🌋', price: 150, minStage: 2, species: 'bao',   cost: 50, cd: 15,   power: 2.1 },
     crispydash:   { icon: '🐉', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 15,   power: 2.1 },
     hotpot:       { icon: '🍲', price: 150, minStage: 2, species: 'soup',  cost: 50, cd: 15,   power: 2.1 },
@@ -291,14 +296,19 @@ window.DG = window.DG || {};
     mixed:   { name: 'Champion', icon: '⭐', tip: 'Switches styles. Watch closely!' },
   };
 
+  /* tier sets how strong and quick a rival is (in-between values are fine; its whole part + 1 = stars shown).
+     moves = the specials it uses; without it, the two its species starts with. The Champion always stays last. */
   DG.OPPONENTS = [
     { id: 'chili',    name: 'Chili Wonton',      shape: 'gyoza', color: '#ffb08a', hex: 0xffb08a, style: 'charger', tier: 0, minStage: 1, acc: 'headband' },
     { id: 'shumai',   name: 'Sir Shumai',        shape: 'soup',  color: '#ffe08a', hex: 0xffe08a, style: 'blocker', tier: 1, minStage: 1, acc: 'tinyhat' },
     { id: 'hargow',   name: 'Zippy Har Gow',     shape: 'gyoza', color: '#ffd3df', hex: 0xffd3df, style: 'dodger',  tier: 2, minStage: 2, acc: 'bow' },
     { id: 'pierogi',  name: 'Big Pierogi',       shape: 'gyoza', color: '#f2d7a6', hex: 0xf2d7a6, style: 'charger', tier: 3, minStage: 2, acc: 'beret' },
     { id: 'momo',     name: 'Momo the Wall',     shape: 'soup',  color: '#d4ecc4', hex: 0xd4ecc4, style: 'blocker', tier: 4, minStage: 3, acc: 'chef' },
+    { id: 'sweetpea', name: 'Sweet Pea',         shape: 'bao',   color: '#b0e270', hex: 0xb0e270, style: 'dodger',  tier: 4.35, minStage: 3, acc: null, pic: 2, moves: ['peadeluge'] },
+    { id: 'dumplula', name: 'Count Dumplula',    shape: 'soup',  color: '#ceb2e8', hex: 0xceb2e8, style: 'charger', tier: 4.7, minStage: 3, acc: 'redbow', extra: 'fangs', cape: true, moves: ['brothsiphon'] },
     { id: 'mandu',    name: 'Mandu Flash',       shape: 'gyoza', color: '#c9dbf5', hex: 0xc9dbf5, style: 'dodger',  tier: 5, minStage: 4, acc: 'glasses' },
-    { id: 'champion', name: 'Grand Bao Champion',shape: 'bao',   color: '#ffd76a', hex: 0xffd76a, style: 'mixed',   tier: 6, minStage: 4, acc: 'crown', hpBonus: 100 },
+    { id: 'chasiu',   name: 'Captain Cha Siu',   shape: 'bao',   color: '#f4907a', hex: 0xf4806a, style: 'charger', tier: 5.5, minStage: 4, acc: 'viking', moves: ['hotpot', 'ladlesplash'] },
+    { id: 'champion', name: 'Grand Bao Champion',shape: 'bao',   color: '#ffd76a', hex: 0xffd76a, style: 'mixed',   tier: 6, minStage: 4, acc: 'crown', hpBonus: 100, moves: ['brothbubble', 'bunslam'] },
   ];
 
   DG.ACHIEVEMENTS = {

@@ -143,11 +143,7 @@
     let W = 0, H = 0, dpr = 1;
     const size = () => { dpr = Math.min(2, window.dgDpr ? window.dgDpr() : window.devicePixelRatio || 1); W = ov.clientWidth; H = ov.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); };
     size(); window.addEventListener('resize', size);
-    ov.querySelectorAll('.pr-toy').forEach((k) => { // draw the toy, then crop to it so every toy fills its card
-      const b = document.createElement('canvas'); b.width = b.height = 480; const t = b.getContext('2d'); t.translate(240, 330); t.scale(2.4, 2.4); DG.draw.toy(t, k.dataset.toy, 0, 0, 1, { t: 0 });
-      const d = t.getImageData(0, 0, 480, 480).data; let x0 = 480, y0 = 480, x1 = 0, y1 = 0; for (let y = 0; y < 480; y += 2) for (let x = 0; x < 480; x += 2) if (d[(y * 480 + x) * 4 + 3] > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const w = x1 - x0 + 4, h = y1 - y0 + 4, q = Math.min(220 / w, 220 / h); k.getContext('2d').drawImage(b, x0 - 1, y0 - 1, w, h, 120 - (w * q) / 2, 120 - (h * q) / 2, w * q, h * q);
-    });
+    ov.querySelectorAll('.pr-toy').forEach((k) => DG.ui.toyIcon(k, k.dataset.toy));
     const { add, confetti, firework, drawBits, glow, sky, rays } = DG.partyKit(c, () => [W, H], ['star', 'dot']);
 
     let t = 0, last = performance.now(), raf = 0, taps = 0, hit = -9, burst = -1, boom = 0, over = false, spark = 0;

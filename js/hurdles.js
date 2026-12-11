@@ -761,7 +761,7 @@
       await new Promise((resolve, reject) => {
         image.onload = resolve;
         image.onerror = () => reject(new Error('Could not load ' + name));
-        image.src = (global.DG_ASSETS && global.DG_ASSETS['img/ch_' + name + '.webp']) || 'img/ch_' + name + '.webp?v=1';
+        image.src = (global.DG_ASSETS && global.DG_ASSETS['img/ch_' + name + '.webp']) || 'img/ch_' + name + '.webp?v=' + (/tree-[ab]$/.test(name) ? 2 : 1);
       });
       return [key, image];
     }));

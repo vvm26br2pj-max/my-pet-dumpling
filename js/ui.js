@@ -79,6 +79,15 @@
       window.addEventListener('resize', fit);
       el._refit = fit;
     },
+    /** Draws a toy so it fills the canvas, centered, with nothing cut off (toys are all different shapes). */
+    toyIcon(k, id) {
+      const N = 480, b = document.createElement('canvas'); b.width = b.height = N;
+      const t = b.getContext('2d'); t.translate(N / 2, 330); t.scale(2.4, 2.4); DG.draw.toy(t, id, 0, 0, 1, { t: 0 });
+      const d = t.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = 0, y1 = 0;
+      for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (d[(y * N + x) * 4 + 3] > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const w = x1 - x0 + 4, h = y1 - y0 + 4, q = Math.min((k.width * 0.92) / w, (k.height * 0.92) / h), c = k.getContext('2d');
+      c.clearRect(0, 0, k.width, k.height); c.drawImage(b, x0 - 1, y0 - 1, w, h, (k.width - w * q) / 2, (k.height - h * q) / 2, w * q, h * q);
+    },
     anyModal: () => !!$('#modal-root').children.length,
 
     bar(value, max, color, label) {

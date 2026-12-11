@@ -1886,7 +1886,6 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .wh-cc-art { position: relative; height: 64px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .wh-cc-art img, .wh-cc-art canvas { max-width: 92%; max-height: 64px; object-fit: contain; }
 .wh-cc-art canvas { width: 58px; height: 58px; }
-.wh-z { position: absolute; top: -2px; right: 6px; font-weight: 900; color: #3d6fd6; font-size: 1em; }
 .wh-cc .wh-tag { margin-top: 2px; }
 .wh-cc small { margin-top: 4px; font-size: clamp(0.62em, 2.9vw, 0.9em); font-weight: 800; line-height: 1.15; color: #4a2c1a; }
 .wh-go { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 6px; width: min(80%, 360px); padding: 12px 0; border-radius: 999px; font: inherit; font-weight: 900; font-size: clamp(1.4em, 7vw, 2em); color: #fff; cursor: pointer;
@@ -2117,13 +2116,13 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .ab-buy[data-poor] { filter: grayscale(0.5); opacity: 0.7; }
 .ab-lock { padding: 6px 8px; border-radius: 999px; font-weight: 800; font-size: 0.75em; color: #6a5a7a; background: #eee6f6; }
 .ab-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.ab-mascot { width: 92px; flex: none; margin: -24px -6px -6px -4px; }
+.ab-mascot { width: 112px; aspect-ratio: 1; flex: none; margin: -24px -12px -14px -12px; } /* your own dumpling, smiling (the picture has empty space around it) */
 .ab-note { flex: 1; padding: 8px 10px; border-radius: 16px; background: #fff8ea; border: 2px solid #f0dcc0; font-size: 0.85em; line-height: 1.3; }
 .ab-done { flex: none; padding: 10px 22px; font-size: 1.2em; }
 @media (max-width: 600px) {
   .ab-card { flex-basis: calc((100% - 10px) / 2); }
   .ab-card p { font-size: 0.74em; }
-  .ab-mascot { width: 72px; }
+  .ab-mascot { width: 96px; margin: -20px -11px -12px -11px; }
   .ab-note { font-size: 0.72em; }
   .ab-done { padding: 9px 16px; font-size: 1.05em; }
   .ab-ribbon { padding: 5px 26px 8px; } .ab-ribbon::before, .ab-ribbon::after { display: none; }
@@ -2292,8 +2291,10 @@ img.bt-face { object-fit: cover; object-position: 50% 62%; }
 .tg2-home:active { background: rgba(255, 255, 255, 0.25); }
 .tg2-energy { position: absolute; left: 74.6%; top: 4.65%; width: 21.2%; height: 2.8%; display: flex; align-items: center; gap: 1cqw;
   font-weight: 700; font-size: 3.9cqw; color: #4a2a12; white-space: nowrap; }
-.tg2-info { position: absolute; left: 8.2%; top: 27%; width: 84%; height: 5.35%; margin: 0; display: flex; align-items: center; justify-content: center;
-  text-align: center; font-size: 3.15cqw; line-height: 1.3; color: #4a3524; }
+/* a clean sign drawn exactly over the painted one, whose ends were badly joined */
+.tg2-info { position: absolute; left: 5.5%; top: 26.05%; width: 89%; height: 6.85%; box-sizing: border-box; margin: 0; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 3.3cqw; line-height: 1.32; color: #4a3524; border-radius: 6cqw; border: 0.75cqw solid #fff3d8; background: linear-gradient(180deg, #fde2c0, #fdefca);
+  box-shadow: inset 0 0 0 0.35cqw #e9c9a0, 0 0 0 0.2cqw #d9b184, 0 0.8cqw 1.4cqw rgba(20, 70, 50, 0.45); }
 .tg2-arrow { position: absolute; top: 35.6%; width: 6.6%; height: 3.9%; border: 0; padding: 0; background: none; cursor: pointer; }
 .tg2-arrow svg { width: 100%; height: 100%; filter: drop-shadow(0 0.5cqw 0.6cqw rgba(90, 50, 20, 0.3)); }
 .tg2-arrow:active { transform: scale(0.9); }

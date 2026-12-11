@@ -1413,6 +1413,18 @@
     tgWfRaf = requestAnimationFrame(frame);
   }
 
+  /* The menu's own pictures (about half a megabyte) are fetched quietly once home has finished loading, so the Training
+     Grounds are ready when you open them. The hurdles scenery is ten times bigger, so it always waits until these are in. */
+  let tgPics = null;
+  function tgPreload() {
+    if (tgPics || typeof Image === 'undefined') return tgPics || Promise.resolve();
+    const keep = tgPreload.keep = [];
+    return (tgPics = Promise.all(['tg2_bg.webp', 'tg2_card.webp', 'tg2_wf_mask.png', ...['hurdles', 'jumprope', 'peadodge', 'ricesack', 'balance'].flatMap((id) => [`tg2_tile_${id}.webp`, `tg2_pic_${id}.webp`])].map((f) => new Promise((ok) => {
+      const im = new Image(); keep.push(im); im.onload = ok; im.onerror = ok; im.src = ASSET(f);
+    }))));
+  }
+  if (typeof window !== 'undefined') window.addEventListener('load', () => setTimeout(tgPreload, 800));
+
   /** Training Grounds: the painted scene, a row of game tiles, and one big signboard per game that you swipe between. */
   function menu() {
     phase = 'menu'; cancelAnimationFrame(raf); g = null; DG.audio.homeTrack();
@@ -1424,7 +1436,7 @@
         <canvas class="tg2-wf" width="${TGWF.w * 4}" height="${TGWF.h * 4}" aria-hidden="true"></canvas>
         <button class="tg2-home" id="t-home" aria-label="Home"></button>
         <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
-        <p class="tg2-info"><span>Once a day per game: <b>Easy +1 · Medium +2 · Hard +3</b><br>Reach <b>${cap}</b> at the ${DG.STAGES[si].name} stage.</span></p>
+        <p class="tg2-info"><span>Each game gives skill points once a day!<br><b>Easy +1 · Medium +2 · Hard +3</b><br>${DG.STAGES[si].name} dumplings can go up to <b>${cap}</b>.</span></p>
         <button class="tg2-arrow l" data-step="-1" aria-label="Previous game">${CHEV(-1)}</button>
         <div class="tg2-tiles">${ids.map((id, k) => `<button class="tg2-tile" data-k="${k}" aria-label="${GAMES[id].name}"><img src="${ASSET(`tg2_tile_${id}.webp`)}" alt=""></button>`).join('')}</div>
         <button class="tg2-arrow r" data-step="1" aria-label="Next game">${CHEV(1)}</button>
@@ -1733,7 +1745,7 @@
   window.addEventListener('keyup', (e) => onKey(e, false));
 
   DG.Training = {
-    enter() { root = document.getElementById('screen-train'); if (tiltOn()) listenTilt(); hurdlesLoad(); menu(); },
+    enter() { root = document.getElementById('screen-train'); if (tiltOn()) listenTilt(); menu(); tgPreload().then(() => { if (DG.ui.current() === 'train') hurdlesLoad(); }); },
     exit() { cancelAnimationFrame(raf); phase = 'menu'; g = null; def = null; if (root) root.classList.remove('playing'); },
     GAMES,
     // test hooks (used by the verification script; not part of normal play)

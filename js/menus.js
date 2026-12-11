@@ -184,10 +184,10 @@
   function welcomeHome() {
     const p = DG.pet(), sp = DG.STARTERS[p.type];
     const rm = (n) => (window.DG_ASSETS && window.DG_ASSETS[`img/rm_${n}.webp`]) || `img/rm_${n}.webp?v=6`;
-    const when = (ms) => { const h = ms / DG.HOUR; return h < 24 ? `After ${h} hour${h > 1 ? 's' : ''}` : h < 24 * 28 ? `After ${h / 24} day${h > 24 ? 's' : ''}` : 'After 1 month'; };
+    const when = (ms) => { const h = ms / DG.HOUR; return h < 1 ? `After ${Math.round(h * 60)} min` : h < 24 ? `After ${h} hour${h > 1 ? 's' : ''}` : h < 24 * 28 ? `After ${h / 24} day${h > 24 ? 's' : ''}` : 'After 1 month'; };
     const stages = [1, 2, 3, 4].map((i) => ({ i, st: DG.STAGES[i] }));
-    const care = [['feed', 'Feed', 'Raise Fullness!', `<img src="${rm('bowl')}" alt="">`], ['play', 'Play', 'Raise Happiness!', '<canvas class="wh-ball" width="120" height="120"></canvas>'],
-      ['sleep', 'Sleep', 'Increase Energy!', `<img src="${rm('bed')}" alt=""><b class="wh-z">z<sup>z</sup><sup>z</sup></b>`], ['wash', 'Wash', 'Increase Cleanliness!', `<img src="${rm('bath')}" alt="">`]];
+    const care = [['feed', 'Feed', 'Raise Fullness!', `<img src="${(window.DG_ASSETS && window.DG_ASSETS['img/r2_bowl.webp']) || 'img/r2_bowl.webp?v=17'}" alt="">`], ['play', 'Play', 'Raise Happiness!', '<canvas class="wh-ball" width="120" height="120"></canvas>'],
+      ['sleep', 'Sleep', 'Increase Energy!', `<img src="${rm('bed')}" alt="">`], ['wash', 'Wash', 'Increase Cleanliness!', `<img src="${rm('bath')}" alt="">`]];
     let stop = null;
     DG.ui.modal({
       cls: 'wh-modal', wide: true,
@@ -214,7 +214,7 @@
           const i = +cv.dataset.stage, k = DG.STAGES[i].scale / DG.STAGES[4].scale;
           draw(cv, { x: 100, y: 154, size: 165 * (0.4 + 0.6 * k), stage: i, mood: ['happy', 'happy', 'joy', 'happy', 'joy'][i] });
         });
-        const ball = el.querySelector('.wh-ball'); if (ball && DG.draw.toy) DG.draw.toy(ball.getContext('2d'), 'ball', 60, 64, 1.9);
+        const ball = el.querySelector('.wh-ball'); if (ball) DG.ui.toyIcon(ball, 'ball');
         el.querySelector('#wh-go').onclick = () => { DG.audio.play('click'); close(); };
       },
     });
@@ -316,8 +316,8 @@
     const PER = 12;
     const A = (path) => (window.DG_ASSETS && window.DG_ASSETS[path]) || `${path}?v=1`;
     const ico = (n) => `<img class="sh-ico" src="${A(`img/sh_${n}.webp`)}" alt="">`;
-    const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
-      brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#3fa0ff', 'e-broth-splash'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'bt_fireburst'], hotpot: ['#58c8ff', 'e-ice-burst'] };
+    const ORB = { steampuff: ['#b78cff', 'e-steam-burst'], bunslam: ['#ffb34a', 'e-ground-shockwave'], brothsiphon: ['#2fb7a6', 'e-siphon-icon'], crispydash: ['#ff5a2a', 'e-fire-dragon'], pleatflurry: ['#5fb0ff', 'e-attack-slash'],
+      brothbubble: ['#4cc2ff', 'e-shield-bubble'], ladlesplash: ['#3fa0ff', 'e-broth-splash'], peadeluge: ['#8fd14a', 'e-pea-icon'], grandsteamer: ['#a54cf0', 'e-purple-tornado'], goldenfry: ['#ff7a3a', 'bt_fireburst'], hotpot: ['#58c8ff', 'e-ice-burst'] };
     const RM = ['lantern', 'painting', 'poster', 'clock', 'shelf', 'fish', 'plant'];
     const TABS = {
       outfits:     { label: 'Outfits',     note: 'Dress up! Outfits are cosmetic and can be worn in the Closet.' },
