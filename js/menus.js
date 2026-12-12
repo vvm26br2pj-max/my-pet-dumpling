@@ -812,7 +812,8 @@
             <li><b>Start over:</b> the 🐣 button at the bottom of Settings lets you adopt a brand new baby dumpling.</li>
           </ul></details>
         <p class="save-note">💾 Your save lives in <b>this browser</b> on this device and is saved automatically. Clearing browser data or using a different browser starts fresh.</p>
-        ${DG.pet() ? '<button class="btn ghost start-over" id="st-restart">🐣 Start over with a new baby dumpling</button>' : ''}`,
+        ${DG.pet() ? '<button class="btn ghost start-over" id="st-restart">🐣 Start over with a new baby dumpling</button>' : ''}
+        <p class="copyright">My Pet Dumpling © ${Math.max(2026, new Date().getFullYear())} Mansfield Games. All rights reserved.</p>`,
       buttons: [{ label: 'Done', cls: 'primary' }],
       onOpen(el) {
         el.querySelector('#st-touch').value = s.touch || 'auto';

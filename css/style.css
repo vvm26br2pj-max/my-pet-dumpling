@@ -2882,3 +2882,5 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .t-unwell { background: #fff3d6; border: 2px solid #f0c060; border-radius: 12px; padding: 8px 10px; color: #7a4a10; font-weight: 600; font-size: 0.9em; }
 /* the adoption screen already shrinks to fit the screen; the app's own bottom padding was pushing it into a scroll */
 #app:has(#screen-adopt:not([hidden])) { padding-bottom: 0; }
+/* the copyright line at the bottom of Settings */
+.settings ~ .copyright, .modal .copyright { margin: 14px 0 0; text-align: center; font-size: 0.78em; color: #9a7a60; opacity: 0.85; }
