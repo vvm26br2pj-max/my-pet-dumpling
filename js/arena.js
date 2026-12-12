@@ -89,7 +89,7 @@
             <button class="ar-arrow r" data-step="1" aria-label="Next opponent">›</button>
           </div>
           <div class="ar-dots">${DG.OPPONENTS.map((o, i) => `<button class="ar-dot" data-k="${i}" aria-label="Opponent ${i + 1}"></button>`).join('')}</div>
-          <p class="ar-fine">Win to unlock the next challenger. Each opponent gives <i class="dcoin"></i>1 for your first win against them each day.</p>
+          <p class="ar-fine">Win to unlock the next challenger. Each opponent gives <i class="dcoin"></i>3 for your first win against them each day.</p>
         </div>
         <div class="ar-section">
           <img class="ar-ribbon" src="img/ar_rib_mp.webp?v=1" alt="Multiplayer">
@@ -3144,12 +3144,12 @@
           champFirst = true; lines.push('🏆 The <b>Champion Trophy</b> now stands in your room!');
         } else lines.push('👑 Still the Grand Champion!');
       }
-      // coins: 1 for your first win against each opponent each day; 20 for the first ever win over the Grand Bao Champion
+      // coins: 3 for your first win against each opponent each day (none for repeats); 20 for the first ever win over the Grand Bao Champion
       if (result === 'win') {
         const id = match.opp.id, pay = st.arenaPay && st.arenaPay.date === DG.today() ? st.arenaPay : (st.arenaPay = { date: DG.today(), ids: [] });
         if (champFirst) { coins = 20; if (!pay.ids.includes(id)) pay.ids.push(id); }
-        else if (!pay.ids.includes(id)) { coins = 1; pay.ids.push(id); }
-        else lines.push(`You already won today's coin from ${DG.ui.esc(match.opp.name)}. Beat them again tomorrow for another!`);
+        else if (!pay.ids.includes(id)) { coins = 3; pay.ids.push(id); }
+        else lines.push(`You already won today's coins from ${DG.ui.esc(match.opp.name)}. Beat them again tomorrow for 3 more!`);
         if (coins) DG.addCoins(coins);
       }
       const idx = DG.OPPONENTS.indexOf(match.opp), next = DG.OPPONENTS[idx + 1];

@@ -669,9 +669,9 @@
   function finishEat(id) {
     if (String(id).startsWith('g:')) { // from the garden
       const p0 = DG.pet(), d = DG.Yard.PRODUCE[id.slice(2)];
-      DG.addNeeds(d.food); p0.care.meals++; DG.state.counters.meals++; DG.unlock('firstMeal');
+      DG.addNeeds(d.food); const gr = DG.eatGrown(id.slice(2)); p0.care.meals++; DG.state.counters.meals++; DG.unlock('firstMeal');
       P.mood = 'joy'; P.moodT = 1.5; hearts(3); say(pick(['Yum!', 'So fresh!', 'From our garden!', 'Mmm~']), 1.6);
-      DG.ui.toast(`${d.icon} ${pname()} ate ${d.name}! ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}`);
+      DG.ui.toast(`${d.icon} ${pname()} ate ${d.name}! ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}${DG.grownText(id.slice(2), gr)}`); if (gr && gr.gain) DG.audio.play('good');
       bowlFood = null; busy = false; P.flip = false; DG.save(); renderHud(); return;
     }
     const p = DG.pet(), f = DG.FOODS[id];

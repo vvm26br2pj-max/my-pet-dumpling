@@ -229,7 +229,7 @@
     const Y = DG.Yard, stock = Y ? Y.produce() : {}, grown = Y ? Object.keys(Y.PRODUCE).filter((k) => stock[k] > 0) : [];
     const gcard = (k) => { const d = Y.PRODUCE[k], src = Y.produceArt(k);
       return `<div class="fd-g"><div class="fd-g-art">${src ? `<img src="${src}" alt="">` : `<span>${d.icon}</span>`}</div>
-        <b class="fd-g-name">${d.name}</b><small>× ${stock[k]}</small><button class="fd-feed fd-g-feed" data-grow="${k}">Feed</button></div>`; };
+        <b class="fd-g-name">${d.name}</b><small>× ${stock[k]}</small>${DG.GROWN_STAT[k] ? `<small class="fd-g-boost">${DG.GROWN_STAT[k] === 'lowest' ? '+1 weakest skill' : `+1 ${DG.STAT_INFO[DG.GROWN_STAT[k]].icon} ${DG.STAT_INFO[DG.GROWN_STAT[k]].name}`}</small>` : ''}<button class="fd-feed fd-g-feed" data-grow="${k}">Feed</button></div>`; };
     const art = (id) => ['rice', 'veg', 'broth', 'tofu', 'noodle', 'butter', 'peach', 'cake'].includes(id) ? `<img src="${(window.DG_ASSETS && window.DG_ASSETS[`img/fd_${id}.webp`]) || `img/fd_${id}.webp?v=3`}" alt="">` : `<span class="fd-emoji">${DG.FOODS[id].icon}</span>`;
     const card = (id) => {
       const f = DG.FOODS[id], have = f.free ? '∞' : inv[id] || 0, fav = p.favoriteKnown && p.favoriteFood === id;

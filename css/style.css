@@ -2798,6 +2798,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .fd-g-art span { font-size: 2.2em; }
 .fd-g-name { font-size: 0.85em; color: #4a3a20; line-height: 1.1; }
 .fd-g small { font-weight: 800; color: #5a6a3a; }
+.fd-g small.fd-g-boost { white-space: normal; overflow: visible; max-width: 100%; font-size: 0.72em; font-weight: 700; color: #4f8a3a; text-align: center; line-height: 1.15; }
 .fd-g-feed { width: 92%; font-size: 0.95em; padding: 4px 0; margin-top: 2px; }
 .fd-g-empty { margin: 0; text-align: center; font-size: 0.85em; color: #5a6a3a; }
 

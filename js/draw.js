@@ -1026,6 +1026,9 @@
     const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=17`; A2[n] = im;
   });
   DG.atticReady = () => A2N.every((n) => A2[n].complete && A2[n].naturalWidth);
+  /* the bed with its star cushion taken away, for while the dumpling is asleep (otherwise the star pokes out beside it) */
+  const BED_SLEEP = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: (window.DG_ASSETS && window.DG_ASSETS['img/r2_bed_sleep.webp']) || 'img/r2_bed_sleep.webp?v=1' }) : null;
+  const sleepBed = () => { const p = DG.pet && DG.pet(); return p && p.asleep && BED_SLEEP && BED_SLEEP.complete && BED_SLEEP.naturalWidth ? BED_SLEEP : null; };
   // where each piece sits in the picture: [centre x, bottom y, width, height squash]
   const APX = { lights: [540, 500, 650], window: [545, 771, 330], painting: [775, 588, 110], poster: [770, 737, 92],
     clock: [927, 575, 109], shelf: [930, 772, 207], lantern: [330, 632, 83], plant: [322, 872, 130], fish: [708, 885, 105],
@@ -1195,7 +1198,7 @@
         if (o.bowlFood) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, ob.x + ob.w / 2, ob.y + ob.h * 0.12 + Math.sin(t * 10) * 1.5); } // sits up on the rim, not over the front of the trough
       } },
       { y: kb.y + kb.h - 4, draw: () => { floorShadow(ctx, kb.x + kb.w / 2, kb.y + kb.h - 3, kb.w * 0.5, 8, 0.3); aput(ctx, 'basket'); } },
-      { y: bb.y + bb.h * 0.94, draw: () => { aput(ctx, 'bed'); if (decor.includes('teddy')) aput(ctx, 'teddy'); } },
+      { y: bb.y + bb.h * 0.94, draw: () => { const sb = sleepBed(); if (sb) ctx.drawImage(sb, bb.x, bb.y, bb.w, bb.h); else aput(ctx, 'bed'); if (decor.includes('teddy')) aput(ctx, 'teddy'); } },
     ].concat(o.sprites || []);
     items.sort((p, q) => p.y - q.y).forEach((it) => it.draw());
     // sunbeams from the window and drifting dust
@@ -1219,11 +1222,46 @@
     if (night > 0.02 && !o.noNight) { ctx.fillStyle = `rgba(30,30,90,${0.22 * night})`; ctx.fillRect(0, -E, W, Hf + E);
       if (decor.includes('lights') || decor.includes('lantern') || decor.includes('floorlamp')) { ctx.fillStyle = `rgba(255,210,120,${0.07 * night})`; ctx.fillRect(0, -E, W, Hf + E); } }
   }
-  /** The bath, with its bubbles swaying gently from side to side behind the duck, towel and rim. */
+  /* The bath foam: cut once into soft overlapping strips (their fades add back up to the whole picture), and each strip
+     bobs and leans on its own slow, never-quite-repeating rhythm, so the foam ripples like real suds instead of
+     sliding about as one stiff block. The strips are put back together on a small canvas each frame. */
+  const FOAM_N = 9, FOAM_PAD = 6;
+  let foamStrips = null, foamCv = null;
+  function bathFoam(ctx, x, y, k, t) {
+    const bb = A2.bath_bubbles; if (!bb || !bb.naturalWidth) return;
+    const W = bb.naturalWidth, H = bb.naturalHeight;
+    if (!foamStrips) {
+      foamStrips = [];
+      const step = W / (FOAM_N - 1);
+      for (let i = 0; i < FOAM_N; i++) {
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+        g.drawImage(bb, 0, 0);
+        // a raised-cosine window centred on this strip: neighbouring windows always add up to exactly 1
+        const mask = g.createLinearGradient((i - 1) * step, 0, (i + 1) * step, 0);
+        for (let j = 0; j <= 8; j++) { const u = j / 8, w = 0.5 - 0.5 * Math.cos(u * 2 * Math.PI); mask.addColorStop(u, `rgba(0,0,0,${w.toFixed(4)})`); }
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = mask; g.fillRect(0, 0, W, H);
+        foamStrips.push(c);
+      }
+      foamCv = document.createElement('canvas'); foamCv.width = W + FOAM_PAD * 2; foamCv.height = H + FOAM_PAD * 2;
+    }
+    const f = foamCv.getContext('2d'); f.clearRect(0, 0, foamCv.width, foamCv.height); f.globalCompositeOperation = 'lighter';
+    const sway = Math.sin(t * 0.53) * 1.8 + Math.sin(t * 0.91 + 2) * 1.1; // the whole lot drifts a little, slowly
+    for (let i = 0; i < FOAM_N; i++) {
+      const ph = i * 0.9;
+      const dy = Math.sin(t * 1.3 + ph) * 1.6 + Math.sin(t * 2.17 + ph * 1.7) * 0.8; // each strip bobs on two mixed rhythms
+      const dx = sway + Math.sin(t * 0.77 + ph * 1.3) * 0.9;
+      f.drawImage(foamStrips[i], FOAM_PAD + dx, FOAM_PAD + dy);
+    }
+    f.globalCompositeOperation = 'source-over';
+    const breathe = 1 + Math.sin(t * 0.7) * 0.012; // the foam swells and settles a touch
+    const w = foamCv.width * k * breathe, h = foamCv.height * k * breathe;
+    ctx.drawImage(foamCv, x - FOAM_PAD * k - (w - foamCv.width * k) / 2, y - FOAM_PAD * k - (h - foamCv.height * k), w, h);
+  }
+  /** The bath, with its foam rippling gently behind the duck, towel and rim. */
   function atticBath(ctx, b, t) {
     ctx.drawImage(A2.bath, b.x, b.y, b.w, b.h);
-    const k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.1) * 5 * k, dy = Math.sin(t * 1.6 + 1) * 1.4 * k;
-    ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
+    const k = b.w / 528;
+    bathFoam(ctx, b.x + 45 * k, b.y + 44 * k, k, t);
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
   }
   /** The fishbowl: the goldfish drifts gently back and forth (always facing the same way) and now and then blows a bubble. */
@@ -1248,8 +1286,8 @@
   }
   /** Bubbles, duck, towel and rim drawn again over a pet sitting in the bath. */
   DG.atticBathOver = (ctx, t) => {
-    const b = abox('bath'), k = b.w / 528, bb = A2.bath_bubbles, dx = Math.sin(t * 1.1) * 5 * k, dy = Math.sin(t * 1.6 + 1) * 1.4 * k;
-    ctx.drawImage(bb, b.x + 45 * k + dx, b.y + 44 * k + dy, bb.naturalWidth * k, bb.naturalHeight * k);
+    const b = abox('bath'), k = b.w / 528;
+    bathFoam(ctx, b.x + 45 * k, b.y + 44 * k, k, t);
     ctx.drawImage(A2.bath_front, b.x, b.y, b.w, b.h);
     return b;
   };
@@ -2320,7 +2358,7 @@
   function bedBlanket(ctx) {
     if (ROOM.painted === 'attic') { const b = abox('bed');
       ctx.save(); ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h * 0.62); ctx.lineTo(b.x + b.w, b.y + b.h * 0.5); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.lineTo(b.x, b.y + b.h); ctx.closePath(); ctx.clip();
-      ctx.drawImage(A2.bed, b.x, b.y, b.w, b.h); ctx.restore(); return; }
+      ctx.drawImage(sleepBed() || A2.bed, b.x, b.y, b.w, b.h); ctx.restore(); return; }
     if (!ROOM.painted) { drawBedFront(ctx, true); return; }
     const b = ROOM.bed, o = SPR.bed;
     ctx.save(); ctx.beginPath(); ctx.moveTo(b.x, b.y + o.h * 0.5); ctx.lineTo(b.x + o.w, b.y + o.h * 0.4); ctx.lineTo(b.x + o.w, b.y + o.h); ctx.lineTo(b.x, b.y + o.h); ctx.closePath(); ctx.clip();

@@ -451,6 +451,39 @@
     return { before, after, gain: Math.round((after - before) * 10) / 10, coins: 0, already, capped: after >= cap, cap };
   };
 
+  /* ---------- Home-grown food: each kind raises one skill by 1, once a day (like training, up to the stage's cap) ---------- */
+  DG.GROWN_STAT = { lettuce: 'agility', carrot: 'focus', potato: 'strength', strawberry: 'stamina', apple: 'defense', cherry: 'lowest' };
+  /** Which skill a food would raise right now ('lowest' = the dumpling's weakest skill). */
+  DG.grownStat = function (k) {
+    const s = DG.GROWN_STAT[k]; if (!s) return null; if (s !== 'lowest') return s;
+    const st = DG.pet().stats; return DG.STAT_KEYS.slice().sort((a, b) => st[a] - st[b])[0];
+  };
+  /** Short label for menus, e.g. "+1 💨 Agility once a day". */
+  DG.grownLabel = function (k) {
+    const s = DG.GROWN_STAT[k]; if (!s) return '';
+    if (s === 'lowest') return '+1 to your weakest skill, once a day';
+    const i = DG.STAT_INFO[s]; return `+1 ${i.icon} ${i.name}, once a day`;
+  };
+  /** Call when the dumpling eats home-grown food k. Returns { stat, gain, why } (why: 'already' | 'capped' | 'unwell'). */
+  DG.eatGrown = function (k) {
+    const p = DG.pet(), stat = DG.grownStat(k); if (!stat) return null;
+    if (!p.grownDay || p.grownDay.date !== today()) p.grownDay = { date: today(), foods: [] };
+    if (p.grownDay.foods.includes(k)) return { stat, gain: 0, why: 'already' };
+    if (DG.neglected && DG.neglected()) return { stat, gain: 0, why: 'unwell' };
+    const cap = DG.statCap(); if (p.stats[stat] >= cap) return { stat, gain: 0, why: 'capped' };
+    p.stats[stat] = Math.min(cap, Math.round((p.stats[stat] + 1) * 10) / 10); p.grownDay.foods.push(k);
+    return { stat, gain: 1 };
+  };
+  /** A line to show after eating, or '' when nothing to say. */
+  DG.grownText = function (k, r) {
+    if (!r) return ''; const i = DG.STAT_INFO[r.stat], d = DG.Yard && DG.Yard.PRODUCE[k], nm = d ? d.name : 'that';
+    if (r.gain) return ` · +1 ${i.icon} ${i.name}!`;
+    if (r.why === 'already') return ` · today's ${i.name} boost from ${nm} is used up (back tomorrow!)`;
+    if (r.why === 'capped') return ` · ${i.name} is at its max for now`;
+    if (r.why === 'unwell') return ' · too worn out to get stronger (bring every need back up)';
+    return '';
+  };
+
   /* ---------- Battle numbers (shared by player & opponents) ---------- */
   DG.battleStats = function (st, bonusType, cozy) {
     return {

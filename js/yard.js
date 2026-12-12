@@ -18,8 +18,8 @@
     strawberry: { name: 'Strawberries', icon: '🍓', price: 30, grow: 5 * HOUR, value: 12, food: { fullness: 5, happiness: 6 } },
   };
   const TREES = { // once picked, a tree stays full grown with no fruit, and new fruit is ready 3 days later
-    apple:  { name: 'Apple Tree',  fruit: 'apple',  icon: '🍎', price: 60,  grow: 24 * HOUR, refruit: 72 * HOUR, yield: 6 },
-    cherry: { name: 'Cherry Tree', fruit: 'cherry', icon: '🍒', price: 100, grow: 48 * HOUR, refruit: 72 * HOUR, yield: 8 },
+    apple:  { name: 'Apple Tree',  fruit: 'apple',  icon: '🍎', price: 30,  grow: 24 * HOUR, refruit: 72 * HOUR, yield: 6 },
+    cherry: { name: 'Cherry Tree', fruit: 'cherry', icon: '🍒', price: 50,  grow: 48 * HOUR, refruit: 72 * HOUR, yield: 8 },
   };
   const PRODUCE = { // everything that ends up in your produce basket
     lettuce: CROPS.lettuce, carrot: CROPS.carrot, potato: CROPS.potato, strawberry: CROPS.strawberry,
@@ -347,14 +347,15 @@
       const close = DG.ui.modal({
         title: '🧺 Your produce',
         html: ids.length ? `<div class="yd-picks">${ids.map((k) => { const d = PRODUCE[k]; return `<div class="yd-pick yd-prod">${art(k)}
-            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}${d.sell ? ` · sells for <i class="dcoin"></i>${d.value} each` : ' · or feed it at home'}</small></span>
+            <span class="yd-pick-t"><b>${d.name} × ${yd.produce[k]}</b><small>Eat: ${Object.entries(d.food).map(([n, v]) => `+${v} ${n}`).join(', ')}${DG.grownLabel(k) ? `<br>🌱 ${DG.grownLabel(k)}` : ''}${d.sell ? ` · sells for <i class="dcoin"></i>${d.value} each` : ' · or feed it at home'}</small></span>
             <span class="yd-acts"><button class="btn small" data-eat="${k}">Eat</button>${d.sell ? `<button class="btn small primary" data-sell="${k}">Sell all</button>` : ''}</span></div>`; }).join('')}</div>`
           : '<p>Your basket is empty. Grow something in the plots, then pick it when it sparkles ✨</p>',
         onOpen(el, cl) {
           el.querySelectorAll('[data-eat]').forEach((b) => (b.onclick = () => {
             const k = b.dataset.eat; if (!(yd.produce[k] > 0)) return;
-            yd.produce[k]--; DG.addNeeds(PRODUCE[k].food); DG.save(); refresh(); cl();
+            yd.produce[k]--; DG.addNeeds(PRODUCE[k].food); const gr = DG.eatGrown(k); DG.save(); refresh(); cl();
             DG.audio.play('pop'); pet.mood = 'joy'; pet.moodT = 1.5; pet.hop = 1; say(`${PRODUCE[k].icon} Nom nom!`);
+            if (gr) { DG.ui.toast(`${PRODUCE[k].icon} Fresh from the garden${DG.grownText(k, gr)}`); if (gr.gain) DG.audio.play('good'); }
           }));
           el.querySelectorAll('[data-sell]').forEach((b) => (b.onclick = () => {
             const k = b.dataset.sell, n = yd.produce[k] || 0; if (!n || !PRODUCE[k].sell) return;
