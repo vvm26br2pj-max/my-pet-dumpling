@@ -33,7 +33,7 @@ window.DG = window.DG || {};
     brothbubble: { name: 'Broth Bubble', desc: 'Blocks over half the damage, then bursts on your rival.' },
     bunslam:     { name: 'Bun Slam',     desc: 'Hops high and lands with a squishy shockwave.' },
     brothsiphon: { name: 'Broth Siphon', desc: 'Slowly drains your rival and heals you for half.' },
-    pleatflurry: { name: 'Pleat Flurry', desc: 'A quick flurry of eight pleat-slaps.' },
+    pleatflurry: { name: 'Pleat Flurry', desc: 'Slaps 3 to 8 times. Feeling lucky?' },
     ladlesplash: { name: 'Ladle Splash', desc: 'Sends a rolling wave of warm broth forward.' },
     peadeluge:   { name: 'Pea Deluge',   desc: 'Peas rain on everyone! You take 20% too.' },
     grandsteamer:{ name: 'Grand Steamer',     desc: 'ULTIMATE: a giant steam eruption that blasts the whole area.' },
@@ -201,7 +201,7 @@ window.DG = window.DG || {};
               desc: 'Fullness + small stamina boost for the next battle.' },
     broth:  { name: 'Warm Broth',        icon: '🥣', price: 8,  full: 12, hap: 3, en: 18,
               desc: 'Some fullness + extra energy.' },
-    butter: { name: '4 oz Stick of Butter', icon: '🧈', price: 20, full: 12, hap: 10, en: 0, freeze: 24,
+    butter: { name: 'Stick of Butter', icon: '🧈', price: 20, full: 12, hap: 10, en: 0, freeze: 24,
               bonus: { type: 'charge', label: '+15% special charge' },
               desc: "Dumpling's love butter! Freezes needs for 24 hours." },
     peach:  { name: 'Peach Slices',      icon: '🍑', price: 8,  full: 6,  hap: 8, en: 7,
@@ -259,11 +259,11 @@ window.DG = window.DG || {};
     ball:     { name: 'Bouncy Ball',      icon: '⚽', price: 0,  tip: 'Tap the floor to throw the ball!' },
     mushroom: { name: 'Squeaky Mushroom', icon: '🍄', price: 0,  tip: 'Tap the squeaky mushroom!' },
     hoop:     { name: 'Rolling Hoop',     icon: '⭕', price: 20, tip: 'Tap anywhere to roll the hoop!' },
-    bubbles:  { name: 'Bubble Wand',      icon: '🫧', price: 15, tip: 'Tap to blow bubbles for your dumpling to pop!' },
-    drum:     { name: 'Tiny Drum',        icon: '🥁', price: 20, tip: 'Tap the drum. Your dumpling dances to the beat!' },
-    soccer:   { name: 'Soccer Ball',      icon: '⚽', price: 0, award: 'Beat Messy by 4+', tip: 'Tap the ball to kick it!' }, // Messy's spare: won by beating his team by 4 goals or more, never sold
+    bubbles:  { name: 'Bubble Wand',      icon: '🫧', price: 15, tip: 'Tap to blow bubbles for it to pop!' },
+    drum:     { name: 'Tiny Drum',        icon: '🥁', price: 20, tip: 'Tap the drum and dance to the beat!' },
+    soccer:   { name: 'Soccer Ball',      icon: '⚽', price: 0, award: 'Beat Messy by 4+', tip: 'Keepie-ups! Tap as it drops to your feet.' }, // Messy's spare: won by beating his team by 4 goals or more, never sold
     blocks:   { name: 'Stacking Blocks',  icon: '🧱', price: 25, tip: 'Tap to stack blocks, then watch the crash!' },
-    kite:     { name: 'Little Kite',      icon: '🪁', price: 30, tip: 'Tap to make the kite swoop. Your dumpling jumps for it!' },
+    kite:     { name: 'Little Kite',      icon: '🪁', price: 30, tip: 'Tap to swoop the kite. Jump for it!' },
   };
 
   DG.DECOR = {

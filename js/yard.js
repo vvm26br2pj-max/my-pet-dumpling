@@ -17,9 +17,9 @@
     potato:     { name: 'Potatoes',     icon: '🥔', price: 20, grow: 4 * HOUR, value: 8,  food: { fullness: 10 } },
     strawberry: { name: 'Strawberries', icon: '🍓', price: 30, grow: 5 * HOUR, value: 12, food: { fullness: 5, happiness: 6 } },
   };
-  const TREES = { // after a harvest a tree blossoms again and its fruit comes back
-    apple:  { name: 'Apple Tree',  fruit: 'apple',  icon: '🍎', price: 60,  grow: 24 * HOUR, refruit: 12 * HOUR, yield: 6 },
-    cherry: { name: 'Cherry Tree', fruit: 'cherry', icon: '🍒', price: 100, grow: 48 * HOUR, refruit: 24 * HOUR, yield: 8 },
+  const TREES = { // once picked, a tree stays full grown with no fruit, and new fruit is ready 3 days later
+    apple:  { name: 'Apple Tree',  fruit: 'apple',  icon: '🍎', price: 60,  grow: 24 * HOUR, refruit: 72 * HOUR, yield: 6 },
+    cherry: { name: 'Cherry Tree', fruit: 'cherry', icon: '🍒', price: 100, grow: 48 * HOUR, refruit: 72 * HOUR, yield: 8 },
   };
   const PRODUCE = { // everything that ends up in your produce basket
     lettuce: CROPS.lettuce, carrot: CROPS.carrot, potato: CROPS.potato, strawberry: CROPS.strawberry,
@@ -172,7 +172,7 @@
     ['yard_bg', 'yard_clouds', 'leaf_l', 'leaf_c', 'leaf_bl', 'leaf_br', 'build_slide', 'build_statue', 'build_sundial', 'build_bridge', 'build_bridge_front', 'occ_fountain', 'occ_mailbox', 'build_trellis', 'tree_mound', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6', 'icon_hammer', 'icon_produce'].forEach(img);
     ['pond_mask', 'swing_mask'].forEach(png);
     Object.keys(CROPS).forEach((k) => { for (let i = 1; i <= 5; i++) img(k + i); img(k + '_sign'); });
-    Object.keys(TREES).forEach((k) => { for (let i = 1; i <= 5; i++) img(k + i); });
+    Object.keys(TREES).forEach((k) => { for (let i = 1; i <= 5; i++) img(k + i); img(k + '5_bare'); });
   }
 
   /* ---------- saved garden ---------- */
@@ -191,10 +191,12 @@
   function stageOf(item, isTree) {
     if (!item) return 0;
     const def = isTree ? TREES[item.kind] : CROPS[item.kind], now = Date.now();
-    if (isTree && item.fruitAt) return now >= item.fruitAt ? 5 : 4; // blossoming again after a harvest
+    if (isTree && item.fruitAt) return 5; // picked before: still full grown (picked() says whether the fruit is back yet)
     const k = (now - item.at) / def.grow;
     return k >= 1 ? 5 : 1 + Math.min(3, Math.floor(k * 4));
   }
+  /** A tree that has been picked and whose new fruit isn't ready yet. */
+  const picked = (item, isTree) => !!(isTree && item && item.fruitAt && Date.now() < item.fruitAt);
   function msLeft(item, isTree) {
     const def = isTree ? TREES[item.kind] : CROPS[item.kind];
     return Math.max(0, (isTree && item.fruitAt ? item.fruitAt : item.at + def.grow) - Date.now());
@@ -333,9 +335,9 @@
     function tend(kind, idx) {
       const isTree = kind === 'tree', item = (isTree ? yd.trees : yd.plots)[idx];
       if (!item) return plantMenu(kind, idx);
-      if (stageOf(item, isTree) >= 5) return harvest(kind, idx);
+      if (stageOf(item, isTree) >= 5 && !picked(item, isTree)) return harvest(kind, idx);
       const icon = isTree ? TREES[item.kind].icon : CROPS[item.kind].icon;
-      DG.audio.play('click'); say(`${icon} ${fmt(msLeft(item, isTree))} to go!`, 2);
+      DG.audio.play('click'); say(picked(item, isTree) ? `${icon} More fruit in ${fmt(msLeft(item, isTree))}!` : `${icon} ${fmt(msLeft(item, isTree))} to go!`, 2);
     }
 
     /* ---------- the produce basket: eat it (or feed it at home); only apples and cherries can be sold ---------- */
@@ -762,7 +764,7 @@
         const r = 18 + s * 16, sg = ctx.createRadialGradient(t.x + 6, t.y + 2, 2, t.x + 6, t.y + 2, r);
         sg.addColorStop(0, 'rgba(30,60,10,0.32)'); sg.addColorStop(1, 'rgba(30,60,10,0)'); ctx.fillStyle = sg;
         ctx.beginPath(); ctx.ellipse(t.x + 6, t.y + 2, r, r * 0.32, 0, 0, TAU); ctx.fill();
-        drawSprite(it.kind + s, t.x, t.y + 8, TREE_SCALE); }, ready: s >= 5 ? { x: t.x, y: t.y - 250 } : null }); });
+        const bare = picked(it, true); drawSprite(it.kind + s + (bare ? '_bare' : ''), t.x, t.y + 8, TREE_SCALE); }, ready: s >= 5 && !picked(it, true) ? { x: t.x, y: t.y - 250 } : null }); });
       if (pet.building && pet.building.k === 'slide') things.push({ y: SLIDE.y + 175, draw: () => { const im = img('build_slide'); if (!im) return; ctx.save(); ctx.globalAlpha = Math.min(0.85, pet.building.t / 3.2); ctx.drawImage(im, ...SLIDE_DRAW); ctx.restore(); } });
       Object.keys(PLACED).forEach((k) => {
         const ghost = pet.building && pet.building.k === k; if (!built[k] && !ghost) return;
@@ -813,7 +815,7 @@
       ctx.restore();
       raf = requestAnimationFrame(frame);
     }
-    DG.Yard._test = { walkTo, pet, crossBridge, toYard }; // for testing routes
+    DG.Yard._test = { walkTo, pet, crossBridge, toYard, tend, toScreen: null }; // for testing routes and the garden
     raf = requestAnimationFrame(frame);
 
     function close() {

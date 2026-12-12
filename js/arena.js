@@ -1370,6 +1370,7 @@
     redbow: ['chest', 0.95, 0, [62, 252, 962, 772]], fangs: ['fangs', 0.3, 0, [170, 313, 854, 737]], // Count Dumplula's own
   };
   const DROP = { bao: 1, gyoza: 0.85, soup: 0.75 }; // the shumai's open top sits lower than a bao's knot
+  const HATDROP = { 'soup:tinyhat': 0.55, 'gyoza:bow': 0.4 }; // hand-set: Sir Shumai's top hat sits down in his rim, Zippy's bow on her pleats
   /* Your dumpling's growth stage makes it a little bigger or smaller on screen (Baby → Giant). Arena opponents
      stay one size (sizeIdx 3), so your own size shows. Upright iPads get slightly smaller sprites: their screen is
      shorter for its width, so the full-size fighters crowded the ring. */
@@ -1464,7 +1465,7 @@
     const [ex, ey, tilt, top, mouthY, headW, span] = an, [kind, wf, drop, cb] = a;
     const cw = cb[2] - cb[0], ch = cb[3] - cb[1];
     let w, ax, ay, ox, oy; // draw width; anchor point on the head; anchor point in the accessory's own content
-    if (kind === 'hat') { w = headW * wf; ax = ex; ay = top + (ey - top) * drop * DROP[species]; ox = (cb[0] + cb[2]) / 2; oy = cb[3] - ch * 0.06; }
+    if (kind === 'hat') { w = headW * wf; ax = ex; ay = top + (ey - top) * (HATDROP[species + ':' + id] || drop * DROP[species]); ox = (cb[0] + cb[2]) / 2; oy = cb[3] - ch * 0.06; }
     else if (kind === 'band') { w = headW * wf; ax = ex; ay = top + (ey - top) * drop; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else if (kind === 'eyes') { w = span * wf; ax = ex; ay = ey; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
     else if (kind === 'stache') { w = span * wf; ax = ex; ay = ey + (mouthY - ey) * 0.72; ox = (cb[0] + cb[2]) / 2; oy = (cb[1] + cb[3]) / 2; }
@@ -1592,16 +1593,16 @@
         f.shieldT -= dt; f.shieldHit = Math.max(0, (f.shieldHit || 0) - dt);
         const kk = Math.min(1, (TAP.blockHold + 0.15 - f.shieldT) / 0.12), fadeK = Math.min(1, f.shieldT / 0.15);
         const s = D * 1.02 * (0.7 + 0.3 * ease.pop(kk)) * (1 + f.shieldHit * 0.25), cy0 = p.y - lift - D * 0.32;
-        ctx.save(); ctx.globalAlpha = 0.9 * fadeK; ctx.drawImage(colImg('e-shield-bubble'), p.x - s / 2, cy0 - s / 2, s, s);
+        ctx.save(); ctx.globalAlpha = 0.9 * fadeK; ctx.drawImage(colImg('e-shield-bubble'), p.x + dx - s / 2, cy0 - s / 2, s, s);
         const sh = colImg('e-block-shield');
-        if (colOk(sh)) { const ss = D * 0.42, sx0 = p.x + (f.mirror2d ? -1 : 1) * D * 0.34; ctx.drawImage(sh, sx0 - ss / 2, cy0 - ss / 2, ss, ss); }
+        if (colOk(sh)) { const ss = D * 0.42, sx0 = p.x + dx + (f.mirror2d ? -1 : 1) * D * 0.34; ctx.drawImage(sh, sx0 - ss / 2, cy0 - ss / 2, ss, ss); }
         ctx.restore();
       }
       if (f.ladle && f.state === 'move') drawLadle(ctx, p.x, p.y - lift, D, f.mirror2d, f.ladle);
       if (f.bubble > 0 && colOk(colImg('e-shield-bubble'))) { // Broth Bubble (flickers in its last seconds)
         const s = D * 1.12 * (1.0 + 0.04 * Math.sin(T * 9)) * (1 + (f.bubbleHit || 0) * 0.3);
         const al = f.bubble < 2 ? 0.35 + 0.4 * Math.abs(Math.sin(T * 14)) : 0.78;
-        ctx.save(); ctx.globalAlpha = al; ctx.drawImage(colImg('e-shield-bubble'), p.x - s / 2, p.y - lift - D * 0.36 - s / 2, s, s); ctx.restore();
+        ctx.save(); ctx.globalAlpha = al; ctx.drawImage(colImg('e-shield-bubble'), p.x + dx - s / 2, p.y - lift - D * 0.36 - s / 2, s, s); ctx.restore();
       }
     });
     peas('peas', order[order.length - 1].pos.z, 1e9);
@@ -1823,7 +1824,11 @@
   }
   /** Pleat Flurry: spin like a top and ricochet off the rival again and again — lots of little hits. */
   function tapPleatFlurry(f, o) {
-    const S = match.S, HITS = 8, GAP = 0.17, start = f.pos.clone();
+    // 3 to 8 slaps, by luck: five coin flips, so 5 or 6 is usual and 3 or 8 rare. 0.3 a slap averages the move's power
+    // (5.5 × 0.3 = MOVE_BASE 1.65), so it's as strong as the others on the whole, just swingier.
+    let HITS = f.flurryN || 3 + [0, 0, 0, 0, 0].reduce((a) => a + (Math.random() < 0.5 ? 1 : 0), 0);
+    f.flurryN = null; f.lastFlurry = HITS;
+    const S = match.S, GAP = 0.17, start = f.pos.clone();
     let t = 0, n = 0, side = null;
     f.lockFacing = true;
     return { update(dt) {
@@ -1841,12 +1846,12 @@
         f.hopY = Math.sin(ph * Math.PI) * 0.25 * S;
         if (n < HITS && tt >= n * GAP) {
           n++; sfx('hit');
-          applyHit(f, o, f.dmg * 0.21, { kb: 0.4, stun: 0.2, blockCost: 3, aoe: true, noParry: true });
+          applyHit(f, o, f.dmg * 0.3, { kb: 0.4, stun: 0.2, blockCost: 3, aoe: true, noParry: true });
           const nm = ['slash1', 'slash4', 'slash2', 'e-attack-slash'][n % 4];
           sprite(nm, { at: at(o, o.mesh.topY * rand(0.35, 0.65)), size: 3.2 * S, life: 0.25, z: 8, flip: n % 2 === 1, anim: (q) => ({ s: 0.7 + q * 0.5, r: (n % 2 ? 1 : -1) * (0.5 - q), o: fade(q, 0.4) }) });
           sprite('impact2', { at: at(o, o.mesh.topY * 0.5), size: 1.8 * S, life: 0.25, z: 9, anim: (q) => ({ s: ease.pop(q), o: fade(q, 0.5) }) });
           match.shake = Math.max(match.shake, 0.12 * S);
-          if (n === HITS) { cheer(1.2); floatText(o, HITS + ' hits!', '#bfe3ff', true); }
+          if (n === HITS) { cheer(HITS >= 7 ? 1.6 : 1.2); floatText(o, HITS + ' hits!' + (HITS === 8 ? ' Max!' : ''), HITS >= 7 ? '#ffe08a' : '#bfe3ff', true); }
         }
       } else { // spin down and hop back
         const k = Math.min(1, (t - 0.3 - HITS * GAP) / 0.3); f.mvRot = (1 - k) * 2; f.mvPose = 'idle'; f.hopY = Math.sin(k * Math.PI) * 0.5 * S;
@@ -2594,7 +2599,7 @@
     if (a.color === 'red' && a.choice === 'block') { floatText(p, 'GUARD BREAK!', '#ff9f40', true); dmg = e.dmg * TAP.guardBreakDmg; }
     else if (a.choice) floatText(p, a.color === 'blue' ? 'Blue = Block!' : 'Red = Dodge!', '#ffffff');
     e.facing = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-    applyHit(e, p, dmg, { kb: a.color === 'red' ? 3 : 2, stun: TAP.hitStun, noParry: true, aoe: true, heavy: a.color === 'red' });
+    applyHit(e, p, dmg, { kb: a.color === 'red' ? 1.5 : 1, stun: TAP.hitStun, noParry: true, aoe: true, heavy: a.color === 'red' });
     btSlash(e, p, a.color === 'red' ? 'slash2' : 'slash3', a.color === 'red'); btBurst(p, a.color === 'red' ? 'impact3' : 'impact2', a.color === 'red' ? 3.2 : 2.4, 0.4, 1.0);
   }
 
@@ -2634,17 +2639,19 @@
       }
       case 'recover': if (p.stT >= TAP.atkRecover / (p.atkRate || 1)) { setState(p, 'idle'); p.goal = p.pos.clone(); } break;
       case 'dodge': {
-        if (!p.dodgeTo) { // retreat straight back from the rival (sliding along the ring edge if needed)
-          const back = p.pos.clone().addScaledVector(dirTo(p, e), -TAP.dodgeBack * S), lim = match.R - p.radius, d = Math.hypot(back.x, back.z);
-          if (d > lim) back.multiplyScalar(lim / d);
-          p.dodgeTo = back;
+        if (!p.dodgeTo) { // hop back across the screen, away from the rival (never up or down it), then come back to your spot
+          const lim = match.R - p.radius, sd = p.pos.x <= e.pos.x ? -1 : 1, to = p.pos.clone();
+          to.x += sd * TAP.dodgeBack * S;
+          if (Math.hypot(to.x, to.z) > lim) to.x = sd * Math.sqrt(Math.max(0, lim * lim - to.z * to.z));
+          if ((to.x - p.pos.x) * sd < 0) to.x = p.pos.x; // already at the edge: hop on the spot
+          p.dodgeTo = to;
         }
         walk0 = [p.dodgeTo, 14 * S];
         p.hopY = Math.sin(Math.min(1, p.stT / TAP.dodgeHold) * Math.PI) * 0.45 * S;
-        if (p.stT >= TAP.dodgeHold) { setState(p, 'idle'); p.goal = p.pos.clone(); p.dodgeTo = null; p.hopY = 0; }
+        if (p.stT >= TAP.dodgeHold) { setState(p, 'idle'); p.goal = (p.home || p.pos).clone(); p.dodgeTo = null; p.hopY = 0; }
         break;
       }
-      case 'stun': if (p.stT >= p.stunDur) { setState(p, 'idle'); p.goal = p.pos.clone(); p.stumbling = false; } break;
+      case 'stun': if (p.stT >= p.stunDur) { setState(p, 'idle'); p.goal = (p.home || p.pos).clone(); p.stumbling = false; } break; // knocked back: walk back to your spot
       case 'move': if (p.mv && p.mv.update(dt)) { p.mv = null; p.mvMul = null; p.spin = false; p.lockFacing = false; p.hopY = 0; p.mvPose = p.mvRot = p.mvSq = null; p.mvFace = 0; p.meteor = false; p.onFire = false; setState(p, 'recover'); p.goal = p.pos.clone(); } break;
     }
     if (p.state !== 'dodge') p.dodgeTo = null;
@@ -2674,12 +2681,12 @@
     const k = E('KeyJ') ? 'attack' : E('KeyK') ? 'block' : E('Space') ? 'dodge' : E('KeyL') ? 'sp0' : E('KeyI') ? 'sp1' : null;
     let inp = tapQ || k; tapQ = null;
     if (p.stumbling) { inp = null; tapMoveTo = null; } // dazed: no moving, attacking or defending
-    if (tapMoveTo) { if (['idle', 'recover', 'dodge'].includes(p.state) && !p.blocking) { p.goal = tapMoveTo.clone(); if (p.state === 'recover') setState(p, 'idle'); if (match.pvp) pvpSend({ k: 'go', x: p.goal.x, z: p.goal.z }); } tapMoveTo = null; }
+    if (tapMoveTo) { if (['idle', 'recover', 'dodge'].includes(p.state) && !p.blocking) { p.goal = tapMoveTo.clone(); p.home = tapMoveTo.clone(); if (p.state === 'recover') setState(p, 'idle'); if (match.pvp) pvpSend({ k: 'go', x: p.goal.x, z: p.goal.z }); } tapMoveTo = null; }
     if (inp && !match.over) {
       const was = p.state, cd0 = p.defCd;
       if (inp === 'attack') { tapAttack(p); if (match.pvp && p.state === 'windup' && was !== 'windup') pvpSend({ k: 'atk' }); }
       else if (inp === 'block' || inp === 'dodge') { tapDefend(p, inp); if (match.pvp && p.defCd > cd0) pvpSend({ k: inp }); }
-      else { const i = inp === 'sp0' ? 0 : 1; tapStartSpecial(p, e, i, match.pvp ? 1 : undefined); if (match.pvp && p.state === 'move' && was !== 'move') pvpSend({ k: 'sp', i, id: p.tapMoves[i] }); }
+      else { const i = inp === 'sp0' ? 0 : 1; tapStartSpecial(p, e, i, match.pvp ? 1 : undefined); if (match.pvp && p.state === 'move' && was !== 'move') pvpSend({ k: 'sp', i, id: p.tapMoves[i], n: p.lastFlurry || 0 }); }
     }
 
     // --- you ---  (you walk to wherever you tapped; an attack runs into range first)
@@ -2942,7 +2949,7 @@
       // feet at the art pack's anchors: you at (0.32, 0.50), the rival at (0.75, 0.51) of the plate
       F[0].pos.set(((0.32 - PLATE.U0) / PLATE.AU) * Rt, 0, ((0.50 - PLATE.V0) / PLATE.AV) * Rt);
       F[1].pos.set(((0.75 - PLATE.U0) / PLATE.AU) * Rt, 0, ((0.51 - PLATE.V0) / PLATE.AV) * Rt);
-      F.forEach((f) => (f.goal = f.pos.clone()));
+      F.forEach((f) => { f.goal = f.pos.clone(); f.home = f.pos.clone(); });
       const fc = root.querySelector('#bt-face');
       if (fc) drawFace2D(fc, F[0]);
       const fc2 = root.querySelector('#bt-face2'); // a friend's portrait is drawn from their dumpling
@@ -3263,7 +3270,7 @@
       if (e.state === 'ko') return;
       let i = e.tapMoves.indexOf(msg.id); if (i < 0) { e.tapMoves[msg.i] = msg.id; i = msg.i; }
       if (e.state !== 'move') setState(e, 'idle');
-      e.special = 100; e.tapCd = {}; tapStartSpecial(e, p, i, 1);
+      e.special = 100; e.tapCd = {}; e.flurryN = msg.id === 'pleatflurry' && msg.n ? msg.n : null; tapStartSpecial(e, p, i, 1);
     }
   }
   function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }

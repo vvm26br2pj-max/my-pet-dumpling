@@ -49,7 +49,7 @@
     if (x.cat === 'food') { const f = DG.FOODS[x.id]; return { tag: 'Yummy food', name: f.name + (x.n > 1 ? ` × ${x.n}` : ''), note: "It's in your kitchen, ready to eat!", art: x.id === 'broth' ? `<span class="pr-emoji">${f.icon}</span>` : `<img src="${A(`img/fd_${x.id}.webp`, 2)}" alt="">` }; }
     const d = table[x.cat]()[x.id];
     if (x.cat === 'accessories') return { tag: 'New accessory', name: d.name, note: 'Find it in the Closet any time.', art: `<img src="${A(`img/col/a-${x.id}.webp`)}" alt="">` };
-    if (x.cat === 'decor') return { tag: 'New decoration', name: d.name, note: "It's already up in your room!", art: `<img src="${A(`img/r2_${x.id}.webp`)}" alt="">` };
+    if (x.cat === 'decor') return { tag: 'New decoration', name: d.name, note: "It's already up in your room!", art: `<img src="${A(`img/r2_${DG.decorFile(x.id)}.webp`)}" alt="">` };
     return { tag: 'New toy', name: d.name, note: "It's in the Toy Basket. Let's play!", art: `<canvas class="pr-toy" data-toy="${x.id}" width="240" height="240"></canvas>` };
   }
 

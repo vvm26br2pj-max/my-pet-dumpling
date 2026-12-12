@@ -230,7 +230,7 @@
     const gcard = (k) => { const d = Y.PRODUCE[k], src = Y.produceArt(k);
       return `<div class="fd-g"><div class="fd-g-art">${src ? `<img src="${src}" alt="">` : `<span>${d.icon}</span>`}</div>
         <b class="fd-g-name">${d.name}</b><small>× ${stock[k]}</small><button class="fd-feed fd-g-feed" data-grow="${k}">Feed</button></div>`; };
-    const art = (id) => ['rice', 'veg', 'tofu', 'noodle', 'butter', 'peach', 'cake'].includes(id) ? `<img src="${(window.DG_ASSETS && window.DG_ASSETS[`img/fd_${id}.webp`]) || `img/fd_${id}.webp?v=2`}" alt="">` : `<span class="fd-emoji">${DG.FOODS[id].icon}</span>`;
+    const art = (id) => ['rice', 'veg', 'broth', 'tofu', 'noodle', 'butter', 'peach', 'cake'].includes(id) ? `<img src="${(window.DG_ASSETS && window.DG_ASSETS[`img/fd_${id}.webp`]) || `img/fd_${id}.webp?v=3`}" alt="">` : `<span class="fd-emoji">${DG.FOODS[id].icon}</span>`;
     const card = (id) => {
       const f = DG.FOODS[id], have = f.free ? '∞' : inv[id] || 0, fav = p.favoriteKnown && p.favoriteFood === id;
       return `<div class="fd-card fd-${id} ${fav ? 'fav' : ''}">
@@ -266,29 +266,41 @@
     });
     return close;
   }
-  /** The toy basket: your painted menu, with a tap area over each card (and its red ✕). Toys you don't own yet are
-      dimmed with their shop price. Card positions are in the picture's own pixels (960 × 1639). */
-  const TOY_CARDS = { ball: [38, 222], mushroom: [486, 222], hoop: [38, 536], bubbles: [486, 536],
-    drum: [38, 847], soccer: [486, 847], blocks: [38, 1160], kite: [486, 1160] };
+  /** The toy basket, laid out like the food menu: a card for each toy with its picture, how to play, and a Play button
+      (or Buy, for shop toys you don't have yet, or how to win it). */
+  const TOY_ORDER = ['ball', 'mushroom', 'hoop', 'bubbles', 'drum', 'soccer', 'blocks', 'kite'];
   function toys() {
-    const own = DG.state.inventory.toys, pct = (v, of) => `${((v / of) * 100).toFixed(2)}%`;
-    const src = (window.DG_ASSETS && window.DG_ASSETS['img/toy_menu.webp']) || 'img/toy_menu.webp?v=2';
-    const spot = (id) => {
-      const [x, y] = TOY_CARDS[id], t = DG.TOYS[id], have = own.includes(id), h = id === 'blocks' || id === 'kite' ? 322 : 300;
-      const pos = `left:${pct(x, 960)};top:${pct(y, 1639)};width:${pct(436, 960)};height:${pct(h, 1639)}`;
-      return have ? `<button class="tb-spot" data-toy="${id}" style="${pos}" aria-label="Play with the ${t.name}"></button>`
-        : `<div class="tb-spot locked" style="${pos}"><span>🔒 ${t.award || `Shop · <i class="dcoin"></i>${t.price}`}</span></div>`;
+    const own = DG.state.inventory.toys, coins = DG.state.coins;
+    const A = (path, v) => (window.DG_ASSETS && window.DG_ASSETS[path]) || `${path}?v=${v}`;
+    const card = (id) => {
+      const t = DG.TOYS[id], have = own.includes(id), best = id === 'soccer' && have && DG.state.keepieBest;
+      const foot = have ? `<button class="fd-feed tb2-play" data-toy="${id}">Play</button>`
+        : t.award ? `<span class="tb2-win"><img src="${A('img/tb_lock.webp', 1)}" alt="">${DG.ui.esc(t.award)}</span>`
+        : `<button class="fd-buy" data-buy="${id}" ${coins < t.price ? 'disabled' : ''}>Buy <i class="fd-coin"></i>${t.price}</button>`;
+      return `<div class="fd-card tb2-card ${have ? '' : 'locked'}">
+        ${best ? `<span class="fd-fav tb2-best">🏆 Best ${best}</span>` : ''}
+        <div class="fd-art tb2-art"><img src="${A(`img/tb_${id}.webp`, 3)}" alt=""></div>
+        <div class="fd-body"><h4 class="fd-name ${t.name.length > 13 ? 'long' : ''}">${t.name}</h4><p class="fd-desc">${DG.ui.esc(t.tip)}</p>${foot}</div></div>`;
     };
-    DG.ui.modal({
-      cls: 'tb-modal no-fit', dismissable: true,
-      html: `<div class="tb"><img class="tb-art" src="${src}" alt="Toy Basket">
-        ${Object.keys(TOY_CARDS).map(spot).join('')}
-        <button class="tb-x" aria-label="Close" style="left:${pct(852, 960)};top:${pct(14, 1639)};width:${pct(96, 960)};height:${pct(96, 1639)}"></button></div>`,
+    const close = DG.ui.modal({
+      cls: 'fd-modal tb2-modal', wide: true,
+      html: `<div class="fd tb2">
+          <div class="fd-sign"><span class="fd-bowl" aria-hidden="true">🧸</span><h2>What should we play?</h2></div>
+          <div class="tb2-grid">${TOY_ORDER.filter((id) => DG.TOYS[id]).map(card).join('')}</div>
+          <div class="fd-note tb2-note"><p>Playing makes your dumpling happy but uses a little energy. Every 5 plays completes a care challenge for coins.</p></div>
+        </div>`,
       onOpen(el, cl) {
+        const box = el.querySelector('.fd'), fit = () => { // shrink the whole menu to fit the screen, so it never needs scrolling
+          box.style.zoom = 1;
+          const need = box.offsetHeight + 46, room = window.innerHeight - 12;
+          if (need > room) box.style.zoom = Math.max(0.6, room / need).toFixed(3);
+        };
+        fit(); el.querySelectorAll('.tb2-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
         el.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { DG.audio.play('click'); cl(); DG.Home.startPlay(b.dataset.toy); }));
-        el.querySelector('.tb-x').onclick = () => { DG.audio.play('click'); cl(); };
+        el.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { if (buy('toys', b.dataset.buy)) { cl(); toys(); } }));
       },
     });
+    return close;
   }
 
   /* ================= Shop ================= */
@@ -334,7 +346,7 @@
       if (tab === 'accessories') return Object.entries(DG.ACCESSORIES).filter(([, x]) => !x.award).map(([id, x]) => ({ cat: 'accessories', id, name: x.name, price: x.price, own: inv.accessories.includes(id), art: `<img src="${A(`img/col/a-${id}.webp`)}" alt="">` }));
       if (tab === 'toys') return Object.entries(DG.TOYS).filter(([, x]) => x.price > 0).map(([id, x]) => ({ cat: 'toys', id, name: x.name, price: x.price, own: inv.toys.includes(id), art: `<canvas class="sh-cv" data-toy="${id}" width="120" height="120"></canvas>` }));
       if (tab === 'decor') return Object.entries(DG.DECOR).filter(([, x]) => !x.award).map(([id, x]) => ({ cat: 'decor', id, name: x.name, price: x.price, own: inv.decor.includes(id),
-        art: `<img src="${A(`img/r2_${id}.webp`)}" alt="">` }));
+        art: `<img src="${A(`img/r2_${DG.decorFile(id)}.webp`)}" alt="">` }));
       return Object.entries(DG.TAP_MOVES).map(([id, x]) => {
         const can = DG.canUseMove(id), o = ORB[id] || ['#ffb34a', ''];
         return { cat: 'abilities', id, name: DG.MOVES[id].name, price: x.price, own: st.moves && st.moves.owned.includes(id), why: can.ok ? '' : can.why,
@@ -742,8 +754,12 @@
           mood: (t % 5) < 1.4 ? 'joy' : 'happy', blink: (t % 3.3) < 0.12, hop: Math.max(0, Math.sin(t * 2.5)) * 5, y: 176 }), 240, 200);
         el.querySelector('#st-close').onclick = () => { DG.audio.play('click'); close(); };
         // tap a stat to see what it does (tap again, or another stat, to swap)
+        // it pops up as a bubble just under the stat, over the rest of the card, so the screen never grows
+        const shut = () => { el.querySelectorAll('.st-tip').forEach((t) => (t.hidden = true)); el.querySelectorAll('.st-tap').forEach((x) => x.classList.remove('on')); };
+        el.addEventListener('click', (e) => { if (!e.target.closest('.st-tap, .st-tip')) shut(); });
+        el.querySelectorAll('.st-tip').forEach((t) => (t.onclick = shut));
         el.querySelectorAll('.st-tap').forEach((r) => { r.onclick = () => { DG.audio.play('click'); const tip = el.querySelector(`[data-tip=${r.dataset.stat}]`), open = tip.hidden;
-          el.querySelectorAll('.st-tip').forEach((t) => (t.hidden = true)); el.querySelectorAll('.st-tap').forEach((x) => x.classList.remove('on')); tip.hidden = !open; r.classList.toggle('on', open); };
+          shut(); if (open) { tip.style.top = `${r.offsetTop + r.offsetHeight + 4}px`; tip.hidden = false; r.classList.add('on'); } };
           r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.onclick(); } }; });
         // long names: shrink the text until the whole name fits (never cut it off)
         const shrink = (t, min) => { let fs = parseFloat(getComputedStyle(t).fontSize); while (t.scrollWidth > t.clientWidth + 1 && fs > min) { fs -= 1; t.style.fontSize = fs + 'px'; } };
@@ -869,6 +885,18 @@
     }
   }
 
+  // a need under DG.GROWTH_FREEZE stops growing: said plainly whenever you come back to the game
+  function lowNeedNote() {
+    const low = DG.frozenNeeds(); if (!low.length) return '';
+    const names = low.map((k) => `<b>${DG.NEED_NAMES[k]}</b>`), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    return `<div class="low-need-note">⚠️ ${pname()} can't grow while a need is below ${DG.GROWTH_FREEZE}! Bring ${list} back up to start growing again.</div>`;
+  }
+  function lowNeedsWarning() {
+    if (!DG.pet() || !DG.frozenNeeds().length) return false;
+    DG.ui.modal({ title: `${pname()} needs you! 🥺`, html: lowNeedNote(), buttons: [{ label: "I'm on it! 💪", cls: 'primary' }], onClose() { setTimeout(checkMilestones, 500); } });
+    return true;
+  }
+
   function welcomeBack(info) {
     const p = DG.pet();
     const grewFrom = info.stageBefore, grewTo = DG.realStageIndex();
@@ -879,8 +907,7 @@
           <li>🌱 ${pname()} is now ${DG.fmtAge(DG.ageMs())}${grewTo > grewFrom ? ` — and grew into a <b>${DG.STAGES[grewTo].name}</b>!` : '.'}</li>
           <li>Needs dipped a little while you were gone, but nothing a snack, a cuddle and a nap can't fix.</li>
           ${p.asleep ? (DG.isNight() ? `<li>🌙 It's night time, so ${pname()} is tucked into bed. It wakes up at 6 AM.</li>` : '<li>😴 Still napping.</li>') : info.wokeUp ? '<li>☀️ It woke up and is ready for the day.</li>' : ''}
-          ${DG.frozenNeeds().length ? `<li>⏸ Growing is <b>paused</b> until ${DG.frozenNeeds().map((k) => DG.NEED_NAMES[k]).join(' and ')} ${DG.frozenNeeds().length > 1 ? 'are' : 'is'} above ${DG.GROWTH_FREEZE}.</li>` : ''}
-        </ul>`,
+        </ul>${lowNeedNote()}`,
       buttons: [{ label: 'Hello again! 👋', cls: 'primary' }],
       onClose() { if (!DG.pet().asleep) DG.Home.celebrate("You're back!!"); else DG.Home.say('zzz... ♥', 2); setTimeout(checkMilestones, 500); },
     });
@@ -937,5 +964,5 @@
     clearInterval(el._t); el._t = setInterval(() => { if (!el.hidden && !el.contains(document.activeElement)) render(); }, 2000);
   }
 
-  DG.Menus = { arenaLook, welcomeHome, startOver, feed, toys, shop, closet, decorate, stats, trophies, settings, checkMilestones, celebrateStage, traitPick, welcomeBack, devPanel, buy };
+  DG.Menus = { arenaLook, welcomeHome, startOver, feed, toys, shop, closet, decorate, stats, trophies, settings, checkMilestones, celebrateStage, traitPick, welcomeBack, lowNeedsWarning, devPanel, buy };
 })(window.DG);

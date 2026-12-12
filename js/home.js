@@ -21,7 +21,58 @@
   function floatText(text, color, x, y) {
     parts.push({ kind: 'text', text, x: x || P.x, y: y || P.y - size() * 1.1, vy: -40, size: 22, life: 1.6, max: 1.6, color: color || '#e8607a', bold: true });
   }
-  function walkTo(spot, cb) { P.tx = spot.x; P.ty = spot.y; P.walking = true; P.onArrive = cb || null; P.action = null; }
+  function walkTo(spot, cb) { const w = route(P.x, P.y, spot.x, spot.y, size()); const n = w.shift(); P.path = w; P.tx = n.x; P.ty = n.y; P.walking = true; P.onArrive = cb || null; P.action = null; }
+  /* The furniture is solid: each piece blocks the patch of floor it stands on, so dumplings walk round it.
+     Footprints are the floor under each piece (where it's depth-sorted from), widened by half a dumpling. */
+  const FOOT = { tub: [1, 0.5], bowl: [1, 0.5], basket: [1, 0.5], bed: [0.94, 0.45] }; // [bottom, depth] as parts of the piece's height
+  function footprints(sz) {
+    const rx = Math.min(64, sz * 0.3), py = 7;
+    return Object.keys(FOOT).filter((k) => R[k] && R[k].w > 0 && R[k].x > -999).map((k) => {
+      const b = R[k], bot = b.y + b.h * FOOT[k][0] - 4, top = bot - b.h * FOOT[k][1];
+      return { x0: b.x - rx, x1: b.x + b.w + rx, y0: top - py, y1: bot + py, raw: { x0: b.x, x1: b.x + b.w, y0: top, y1: bot } };
+    });
+  }
+  const inside = (o, x, y) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
+  function crosses(o, ax, ay, bx, by) { // does the straight line a→b pass through o's inside?
+    let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay, e = 0.5;
+    for (const [p, q] of [[-dx, ax - (o.x0 + e)], [dx, o.x1 - e - ax], [-dy, ay - (o.y0 + e)], [dy, o.y1 - e - ay]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return t0 < t1;
+  }
+  /** The way from (ax,ay) to (bx,by) round the furniture: a list of points ending at the goal. */
+  function route(ax, ay, bx, by, sz) {
+    for (const k of [1, 0.5, 0.15]) { const w = routeAt(ax, ay, bx, by, sz * k); if (w) return w; } // a big dumpling squeezes through tight gaps
+    return [{ x: bx, y: by }];
+  }
+  function routeAt(ax, ay, bx, by, sz) {
+    let obs = footprints(sz).filter((o) => !inside(o, ax, ay)); // already standing in one (dropped there): just walk out
+    for (const o of obs) if (inside(o.raw, bx, by)) { // asked to stand in the furniture: stop just in front of it
+      const opts = [[bx, o.y1 + 1], [o.x0 - 1, by], [o.x1 + 1, by], [bx, o.y0 - 1]].filter(([x, y]) => x > 40 && x < R.W - 40 && y >= (R.walkMin || 410) - 10);
+      if (opts.length) [bx, by] = opts.sort((p, q) => Math.hypot(p[0] - bx, p[1] - by) - Math.hypot(q[0] - bx, q[1] - by))[0];
+    }
+    obs = obs.filter((o) => !inside(o, bx, by)); // a spot right beside a piece (the bowl, the bath) is fine
+    if (!obs.some((o) => crosses(o, ax, ay, bx, by))) return [{ x: bx, y: by }];
+    const yMin = (R.walkMin || 410) - 30, yMax = (CAM.on ? CAM.walkMax : 495) + 30;
+    const nodes = [{ x: ax, y: ay }, { x: bx, y: by }];
+    obs.forEach((o) => [[o.x0 - 2, o.y0 - 2], [o.x1 + 2, o.y0 - 2], [o.x0 - 2, o.y1 + 2], [o.x1 + 2, o.y1 + 2]].forEach(([x, y]) => {
+      if (x > 20 && x < R.W - 20 && y > yMin && y < yMax && !obs.some((q) => inside(q, x, y))) nodes.push({ x, y });
+    }));
+    const n = nodes.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false); dist[0] = 0;
+    for (;;) {
+      let u = -1; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0 || u === 1) break; done[u] = true;
+      for (let v = 0; v < n; v++) {
+        if (done[v]) continue; const a = nodes[u], b = nodes[v];
+        if (obs.some((o) => crosses(o, a.x, a.y, b.x, b.y))) continue;
+        const d = dist[u] + Math.hypot(a.x - b.x, a.y - b.y); if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+      }
+    }
+    if (prev[1] < 0) return null; // no way round at this size
+    const out = []; for (let i = 1; i > 0; i = prev[i]) out.unshift({ x: nodes[i].x, y: nodes[i].y });
+    return out;
+  }
   function wakeIfAsleep() { if (DG.pet().asleep) wake(false); }
 
   /* EXPERIMENT (easy to undo): trophies as a mini button beside Settings instead of in the bottom bar.
@@ -384,12 +435,13 @@
       if (o.sayT > 0) o.sayT -= dt;
       if (o.walking) {
         const dx = o.tx - o.x, dy = o.ty - o.y, dd = Math.hypot(dx, dy), sp = 110 * dt;
-        if (dd < 4) { o.walking = false; o.wait = rand(4, 10); o.flip = P.x < o.x; }
+        if (dd < 4 && o.path && o.path.length) { const nx = o.path.shift(); o.tx = nx.x; o.ty = nx.y; }
+        else if (dd < 4) { o.walking = false; o.wait = rand(4, 10); o.flip = P.x < o.x; }
         else { o.x += (dx / dd) * Math.min(dd, sp); o.y += (dy / dd) * Math.min(dd, sp); if (Math.abs(dx) > 2) o.flip = dx < 0; if (o.hop <= 0 && o.hopV === 0) o.hopV = 150; }
       } else if ((o.wait -= dt) <= 0) {
         if (Math.random() < (thrilled ? 0.55 : 0.25)) { o.hopV = 300; o.mood = 'joy'; o.moodT = 1; o.wait = thrilled ? rand(1, 3) : rand(3, 7);
           if (thrilled && Math.random() < 0.4) { o.say = pick(['I love it here!', 'So cozy!', 'Can we play?', 'I\'m not sleepy at all!', 'Wheee!']); o.sayT = 2.2; } }
-        else { const sp = pickSpot(o); o.tx = sp.x; o.ty = sp.y; o.walking = true; }
+        else { const sp = pickSpot(o), w = route(o.x, o.y, sp.x, sp.y, otherSize(d)), nx = w.shift(); o.path = w; o.tx = nx.x; o.ty = nx.y; o.walking = true; }
       }
       if (o.hop > 0 || o.hopV !== 0) { o.hopV -= 1500 * dt; o.hop += o.hopV * dt; if (o.hop <= 0) { o.hop = 0; o.hopV = 0; } }
       if (o.moodT > 0 && (o.moodT -= dt) <= 0) o.mood = null;
@@ -399,7 +451,8 @@
   function drawOther(d) {
     const o = oState(d), si = DG.stageForAge(d.growMs || 0), sz = otherSize(d);
     DG.draw.dumpling(ctx, { type: d.type, look: d.look, x: o.x, y: o.y, size: sz, t: T + d.adoptedAt % 7, mood: o.mood || otherMood(d), stage: si, flip: o.flip, hop: o.hop,
-      squash: Math.sin(T * 2.5 + 1) * 0.02, accessory: d.accessory, trait: DG.traitShown(d), blink: o.blinkT < 0, gaze: o.flip ? -1 : 1 });
+      squash: Math.sin(T * 2.5 + 1) * 0.02, accessory: partyT > 0 ? 'party' : d.accessory, trait: DG.traitShown(d), blink: o.blinkT < 0, gaze: o.flip ? -1 : 1,
+      rot: partyT > 0 ? Math.sin(T * 8 + d.adoptedAt % 7) * 0.16 : 0 }); // dancing in a party hat at a cake party
   }
   function hitOther(pt) {
     return others().find((d) => { const o = oState(d), sz = otherSize(d); return Math.hypot(pt.x - o.x, pt.y - (o.y - sz * 0.5 - o.hop)) < sz * 0.62; });
@@ -515,10 +568,23 @@
     const over = hitPet(pt) || !!hitOther(pt) || ['bowl', 'tub', 'bed', 'basket', 'door'].some((k) => inRect(pt, R[k])) || !!play;
     canvas.style.cursor = over ? 'pointer' : 'default';
   }
+  /** Tapping a party balloon pops it (just that one): a bang, rubber scraps and a puff of confetti. */
+  function popBalloon(pt) {
+    if ((DG.state.partyUntil || 0) <= DG.now()) return false;
+    const b = balloonHit.slice().reverse().find((q) => Math.hypot(pt.x - q.x, pt.y - q.y) < q.r);
+    if (!b) return false;
+    popped.add(b.i); balloonHit = balloonHit.filter((q) => q !== b);
+    DG.audio.play('pop');
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; parts.push({ kind: 'dot', color: b.col, x: b.x, y: b.y, vx: Math.cos(a) * (90 + Math.random() * 90), vy: Math.sin(a) * (90 + Math.random() * 90) - 30, g: 420, size: 3 + Math.random() * 3, life: 0.7, max: 0.7 }); }
+    DG.draw.confetti(parts, b.x, b.y, 14);
+    if (popped.size >= 7) say('All popped! 🎈', 2); else if (Math.random() < 0.4) say(pick(['Pop!', 'Eek! 🎈', 'Hee hee!']), 1.4);
+    return true;
+  }
   function onPointer(e) {
     DG.audio.unlock();
     const pt = toRoom(e);
     if (play) { playClick(pt); return; }
+    if (popBalloon(pt)) return;
     if (hitPet(pt)) return petPet();
     const od = hitOther(pt); if (od) return switchDumpling(0, od);
     if (inRect(pt, R.bowl)) return DG.Menus.feed();
@@ -572,6 +638,18 @@
       inv[id]--;
     }
     busy = true;
+    if (id === 'cake' && DG.Cake) { // tap-to-bite cake time (like opening a present), then the party in the room
+      const friends = others();
+      setTimeout(() => DG.Cake.open(() => {
+        P.flip = false; finishEat('cake');
+        if (friends.length) { // everyone at home got a share
+          friends.forEach((d) => { if (!d.needs) return; d.needs.fullness = Math.min(100, (d.needs.fullness || 0) + f.full); d.needs.happiness = Math.min(100, (d.needs.happiness || 0) + f.hap); });
+          const names = friends.map((d) => `<b>${DG.ui.esc(d.name)}</b>`), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+          setTimeout(() => DG.ui.toast(`🎂 Shared with ${list}! Everyone's happy and full.`), 1800); DG.save();
+        }
+      }, friends), 250);
+      return true;
+    }
     walkTo(R.spots.bowl, () => {
       P.flip = true; bowlFood = f.icon; P.action = 'eat'; P.actionT = 2.4; P.eatId = id; P.munchT = 0;
     });
@@ -626,12 +704,129 @@
       P.mood = 'joy'; P.moodT = 1.5; hearts(3); say(pick(['Yum!', 'Nom nom!', 'Delicious!', 'Mmm~']), 1.6);
     }
     if (id === 'cake') {
-      partyT = 4.5; DG.draw.confetti(parts, P.x, P.y - 100, 60); DG.audio.play('fanfare');
-      say('PARTY TIME!!', 3); DG.unlock('party');
+      startParty(); DG.unlock('party');
     }
     DG.ui.toast(msg);
     bowlFood = null; busy = false; P.flip = false;
     DG.save(); renderHud();
+  }
+
+  /* ---------- Celebration Cake party ----------
+     A big burst (PARTY_BIG seconds): disco lights, a colour wash, fireworks, confetti cannons from both corners, a
+     rainbow banner and a dancing dumpling. After it, the room stays decorated (bunting, curly streamers, bunches of
+     balloons) for PARTY_STAY of real time, fading out over the last 20 seconds. */
+  const PARTY_BIG = 9, PARTY_STAY = 2 * 60e3;
+  const BALLOONS = typeof Image === 'undefined' ? [] : ['red', 'blue', 'yellow', 'green', 'pink', 'orange', 'purple'].map((c) => {
+    const im = new Image(), f = `img/balloon_${c}.webp`; im.src = (window.DG_ASSETS && window.DG_ASSETS[f]) || `${f}?v=1`; return im; });
+  const PCOLS = ['#ff5d8f', '#ffc93c', '#3ec7a2', '#4d9bff', '#a66cff', '#ff8a3d', '#ff6bd5'];
+  let partyStart = -99, partyFw = 0, partyCan = 0;
+  let popped = new Set(), balloonHit = []; // party balloons you've popped (tap one to pop it), and where each one is right now
+  function startParty() {
+    popped = new Set();
+    partyT = PARTY_BIG; partyStart = T; partyFw = 0.3; partyCan = 0;
+    DG.state.partyUntil = DG.now() + PARTY_STAY;
+    P.mood = 'joy'; P.moodT = PARTY_BIG;
+    DG.draw.confetti(parts, P.x, P.y - 100, 70);
+    DG.audio.play('fanfare'); setTimeout(() => DG.audio.play('cheer'), 700); setTimeout(() => DG.audio.play('champion'), 1600);
+    say('Woo-hoo!!', 3);
+    setTimeout(() => { if (partyT > 0) say(pick(['Best day EVER!', 'Cake party!!', 'Let\'s dance!']), 2.5); }, 4200);
+  }
+  const partyTop = () => (CAM.on ? -CAM.E : 0);
+  function firework() {
+    const x = rand(R.W * 0.12, R.W * 0.88), y = partyTop() + rand(60, 220), c = pick(PCOLS), c2 = pick(PCOLS), n = 26;
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU, v = rand(170, 260);
+      parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 140, size: rand(3, 5), color: i % 3 ? c : c2, life: rand(0.9, 1.3), max: 1.3 }); }
+    for (let i = 0; i < 6; i++) parts.push({ kind: 'star', x: x + rand(-30, 30), y: y + rand(-30, 30), vx: rand(-40, 40), vy: rand(-40, 20), g: 60, size: rand(5, 8), color: '#fff6c2', life: 1, max: 1 });
+    if (Math.random() < 0.6) DG.audio.play('pop');
+  }
+  function cannon(left) {
+    const x = left ? 20 : R.W - 20, y = R.H - 40;
+    for (let i = 0; i < 7; i++) parts.push({ kind: 'confetti', x, y, vx: (left ? 1 : -1) * rand(150, 420), vy: -rand(650, 950), g: 520,
+      size: 8 + Math.random() * 6, color: pick(PCOLS), life: 2.6 + Math.random(), max: 3.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14 });
+  }
+  function updateParty(dt) {
+    partyT -= dt;
+    partyFw -= dt; if (partyFw <= 0 && partyT > 0.8) { firework(); partyFw = rand(0.35, 0.7); }
+    partyCan -= dt; if (partyCan <= 0 && partyT > 1.5) { cannon(true); cannon(false); partyCan = 0.22; }
+    if (Math.random() < 0.4) DG.draw.confetti(parts, rand(40, R.W - 40), partyTop(), 1);
+    if (P.hop <= 0) P.hopV = 330; P.rot = Math.sin(T * 8) * 0.16;
+    others().forEach((d) => { const o = oState(d); o.walking = false; o.wait = 1.5; if (o.hop <= 0 && o.hopV === 0) o.hopV = rand(280, 360); o.mood = 'joy'; o.moodT = 0.5; });
+    if (Math.random() < dt * 2.5) hearts(1);
+    if (partyT <= 0) { P.rot = 0; partyT = 0; }
+  }
+  // the burst: sweeping disco spotlights, a shifting rainbow wash, and the banner
+  function drawPartyBig() {
+    const k = T - partyStart, fade = Math.min(1, k * 3, partyT / 1.2), top = partyTop(), H = R.H + CAM.F + 40 - top; // down past the room's bottom edge (the extra floor strip too)
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.45 * fade;
+    ctx.fillStyle = `hsl(${(k * 90) % 360},90%,60%)`; ctx.fillRect(-R.W, top - 40, R.W * 3, H + 40);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = R.W / 2 + Math.sin(k * (1.1 + i * 0.35) + i * 2) * R.W * 0.42, y = top + H * (0.55 + 0.25 * Math.sin(k * 1.7 + i));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 170); const c = PCOLS[(i * 2 + Math.floor(k * 1.5)) % PCOLS.length];
+      g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.32 * fade; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 170, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // the banner: each letter its own colour, popping in one by one and bouncing
+    const txt = 'PARTY TIME!', sz = 54, cx = (CAM.on ? CAM.x + CAM.vw / 2 : R.W / 2), by = top + 96;
+    ctx.save(); ctx.font = `700 ${sz}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const ws = [...txt].map((ch) => ctx.measureText(ch).width), tw = ws.reduce((a, b) => a + b, 0), sc = Math.min(1, (CAM.on ? CAM.vw : R.W) * 0.9 / tw);
+    let x = cx - tw * sc / 2;
+    [...txt].forEach((ch, i) => {
+      const w = ws[i] * sc, a = Math.max(0, Math.min(1, (k - i * 0.06) * 5)), pop = a < 1 ? 0.4 + a * 0.8 : 1 + Math.sin(k * 7 + i) * 0.06;
+      ctx.save(); ctx.translate(x + w / 2, by + Math.sin(k * 6 + i * 0.7) * 6); ctx.rotate(Math.sin(k * 4 + i) * 0.08); ctx.scale(pop * sc, pop * sc); ctx.globalAlpha = a * fade;
+      if (ch !== ' ') { ctx.lineWidth = 12; ctx.strokeStyle = '#fff'; ctx.strokeText(ch, 0, 0); ctx.lineWidth = 5; ctx.strokeStyle = '#5a3a28'; ctx.strokeText(ch, 0, 0);
+        ctx.fillStyle = PCOLS[(i + Math.floor(k * 4)) % PCOLS.length]; ctx.fillText(ch, 0, 0); }
+      ctx.restore(); x += w;
+    });
+    ctx.restore();
+  }
+  // what stays after: bunting and streamers along the top, balloon bunches in both corners
+  function drawPartyDecor() {
+    const until = DG.state.partyUntil || 0, left = until - DG.now();
+    if (left <= 0) return;
+    const k = T - partyStart, rise = partyT > 0 ? Math.min(1, Math.max(0, (k - 0.6) / 1.6)) : 1, ease = 1 - Math.pow(1 - rise, 3);
+    const alpha = Math.min(1, left / 20e3), top = partyTop();
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // two swags of pennant bunting
+    for (let row = 0; row < 2; row++) {
+      const y0 = top + 26 + row * 34, sag = 46, n = 3;
+      for (let sw = 0; sw < n; sw++) {
+        const xa = (sw / n) * R.W, xb = ((sw + 1) / n) * R.W, yAt = (u) => y0 + Math.sin(u * Math.PI) * sag + Math.sin(T * 1.6 + sw + row) * 2;
+        ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 2; ctx.beginPath();
+        for (let u = 0; u <= 1.001; u += 0.05) { const xx = xa + (xb - xa) * u; u === 0 ? ctx.moveTo(xx, yAt(u)) : ctx.lineTo(xx, yAt(u)); } ctx.stroke();
+        const flags = 6;
+        for (let f = 0; f < flags; f++) {
+          const u = (f + 0.5) / flags, xx = xa + (xb - xa) * u, yy = yAt(u), sway = Math.sin(T * 2.2 + f + sw * 3) * 0.12;
+          ctx.save(); ctx.translate(xx, yy); ctx.rotate(sway); ctx.fillStyle = PCOLS[(f + sw * 2 + row * 3) % PCOLS.length];
+          ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.lineTo(0, 30); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(-2, 0); ctx.lineTo(-1, 22); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+      }
+    }
+    // curly streamers hanging between the swags
+    for (let i = 0; i < 9; i++) {
+      const x = (i + 0.5) / 9 * R.W + Math.sin(i * 7) * 14, y = top + 30 + (i % 2) * 30, len = 90 + (i * 37) % 70;
+      ctx.strokeStyle = PCOLS[(i * 3) % PCOLS.length]; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let d = 0; d <= len; d += 4) ctx.lineTo(x + Math.sin(d * 0.16 + T * 2.5 + i) * (5 + d * 0.06), y + d * ease);
+      ctx.stroke();
+    }
+    // balloons bumping along under the ceiling: they float up from the floor when the party starts, then drift and
+    // bob, each on its own rhythm, strings dangling (lower toward the sides, under the sloping roof)
+    if (BALLOONS.every((im) => im.complete && im.naturalWidth)) {
+      const n = 7, bw = Math.min(60, R.W * 0.1); balloonHit = [];
+      for (let i = 0; i < n; i++) {
+        if (popped.has(i)) continue;
+        const im = BALLOONS[(i * 3) % BALLOONS.length], bh = bw * im.naturalHeight / im.naturalWidth;
+        const u = (i + 0.5) / n, ph = i * 1.7, x = u * R.W + Math.sin(T * 0.35 + ph) * 14 + Math.sin(i * 5.3) * 10;
+        const y = top + 128 + Math.abs(u - 0.5) * 2 * 38 + Math.sin(T * 1.3 + ph) * 4 + (i % 2) * 18;
+        const k = partyT > 0 ? Math.max(0, Math.min(1, (T - partyStart - 0.4 - i * 0.12) / 2.2)) : 1, up = (1 - (1 - Math.pow(1 - k, 3))) * (R.H - y + bh);
+        if (up < 1) balloonHit.push({ i, x, y: y - bw * 0.62 + bw * 0.5, r: bw * 0.6, col: ['#ff5a5a', '#4ea8de', '#ffd23f', '#5cbf6a', '#ff8fc8', '#ff9f1c', '#9b5de5'][(i * 3) % 7] });
+        ctx.save(); ctx.translate(x, y + up); ctx.rotate(Math.sin(T * 0.9 + ph) * 0.06); ctx.drawImage(im, -bw / 2, -bw * 0.62, bw, bh); ctx.restore();
+      }
+    }
+    ctx.restore();
   }
 
   function goSleep() {
@@ -681,13 +876,13 @@
     play = { toy, count: 0 };
     if (P.walking) { P.walking = false; P.onArrive = null; }
     if (toy === 'ball') play.ball = { state: 'held', x: P.x, y: P.y };
-    if (toy === 'mushroom') play.mush = { x: Math.min(820, P.x + 170), y: 470, sq: 0 };
+    if (toy === 'mushroom') play.mush = { x: Math.min(820, P.x + 170), y: 470, sq: 0, t0: -9 };
     if (toy === 'hoop') play.hoop = null;
     if (toy === 'bubbles') play.bubs = [];
     if (toy === 'drum') { play.drum = { x: P.x, y: P.y + 34, hit: 0, side: 1 }; play.beats = []; play.dance = 0; P.flip = false; }
-    if (toy === 'soccer') { // put down on the floor in front of you, on the side with more room
+    if (toy === 'soccer') { // put down on the floor in front of you, on the side with more room; tap to start keepie-ups
       const [x0, x1] = ballWalls(), side = P.x < (x0 + x1) / 2 ? 1 : -1;
-      play.soc = { x: Math.max(x0, Math.min(x1, P.x + side * 110)), y: Math.min(CAM.on ? CAM.walkMax + 14 : 512, Math.max(P.y + 22, ...['bowl', 'basket'].map((k) => R[k].y + R[k].h + 8))), z: 60, vx: 0, vz: 0, rot: 0, kickT: -9, hopT: -9, fast: false };
+      play.soc = { x: Math.max(x0, Math.min(x1, P.x + side * 90)), y: Math.min(CAM.on ? CAM.walkMax + 14 : 512, Math.max(P.y + 22, ...['bowl', 'basket'].map((k) => R[k].y + R[k].h + 8))), z: 60, vx: 0, vz: 0, rot: 0, spin: 1, state: 'drop', n: 0, lock: 0, going: 0, rec: false };
     }
     if (toy === 'blocks') {
       // stack on open floor next to the dumpling, away from the furniture
@@ -699,11 +894,32 @@
     if (toy === 'kite') play.kite = { x: 450, y: 120, tx: 450, ty: 120, swoop: 0, t: 0 };
     const bar = root.querySelector('#h-play');
     bar.hidden = false;
-    bar.innerHTML = `<span>${DG.TOYS[toy].icon} ${DG.TOYS[toy].tip}</span> <b id="play-count">0</b> <button class="btn small">Done</button>`;
+    bar.innerHTML = toy === 'soccer'
+      ? `<span>⚽ Keepie-ups! Tap as it drops to your feet.</span> <b id="ku-n" title="In a row">0</b> <small class="ku-best">Best <b id="ku-best">${DG.state.keepieBest || 0}</b></small> <button class="btn small">Done</button>`
+      : `<span>${DG.TOYS[toy].icon} ${DG.TOYS[toy].tip}</span> <b id="play-count">0</b> <button class="btn small">Done</button>`;
     bar.querySelector('button').onclick = () => endPlay();
   }
   /** Where the soccer ball bounces back: the room's walls, or the edges of what you can see when zoomed in. */
   const ballWalls = () => { const a = CAM.on ? CAM.x : 0, b = CAM.on ? CAM.x + CAM.vw : R.W; return [Math.max(45, a + 24), Math.min(R.W - 45, b - 24)]; };
+  /* keepie-ups, kicked from your dumpling's feet: how high the ball is when a foot meets it, and how fast it falls (a bit quicker every touch) */
+  const kuFoot = () => 16;
+  const kuGrav = (n) => 1350 * (1 + Math.min(1.1, n * 0.035));
+  const kuUp = (n) => Math.sqrt(2 * kuGrav(n) * (size() * 1.05 + 50)); // up to about head height and a bit over
+  const KU_LO = -16, KU_HI = 78, KU_PERF = [-9, 24]; // the tap window: as the ball comes down to your feet (it misses once it hits the floor)
+  const kuX = (b) => P.x + b.foot * size() * 0.24; // in front of the left or right foot
+  function kuBar() {
+    const b = play && play.soc; if (!b || !root) return;
+    const n = root.querySelector('#ku-n'), best = root.querySelector('#ku-best');
+    if (n) n.textContent = b.n; if (best) best.textContent = DG.state.keepieBest || 0;
+  }
+  function kuEnd(b) { // the ball got past you: the run ends
+    const n = b.n, best = DG.state.keepieBest || 0;
+    if (b.rec) { DG.ui.toast(`🏆 New keepie-up record: <b>${n}</b> in a row!`, 'gold'); DG.audio.play('cheer'); say('New record! 🏆', 1.8); P.mood = 'joy'; P.moodT = 1.5; }
+    else if (n >= 3) say(pick([`${n} in a row!`, `${n}! Not bad!`, `Ooh, ${n}!`]), 1.4);
+    else say(pick(['Oops!', 'Whoops!', 'Again!']), 1);
+    if (n >= best && n) DG.save();
+    b.rec = false;
+  }
   function endPlay() {
     if (!play) return;
     play = null; P.rot = 0; const bar = root && root.querySelector('#h-play'); if (bar) bar.hidden = true;
@@ -734,7 +950,7 @@
     } else if (play.toy === 'mushroom') {
       const m = play.mush;
       if (Math.hypot(pt.x - m.x, pt.y - (m.y - 30)) < 70) {
-        m.sq = 1; DG.audio.play('squeak');
+        m.sq = 1; m.t0 = T; DG.audio.play('squeak');
         P.hopV = 380; P.mood = 'joy'; P.moodT = 1;
         parts.push({ kind: 'text', text: 'SQUEAK!', x: m.x, y: m.y - 80, vy: -50, size: 18, life: 1, max: 1, color: '#d65c4a', bold: true });
         playReward('Hee hee!');
@@ -766,14 +982,33 @@
       }
     } else if (play.toy === 'soccer') {
       const b = play.soc;
-      if (Math.hypot(pt.x - b.x, pt.y - (b.y - b.z - 20)) < 48) { // a kick: away from where you tapped, or on the way it was already going
-        const dir = Math.abs(b.vx) > 120 ? Math.sign(b.vx) : Math.abs(pt.x - b.x) > 5 ? Math.sign(b.x - pt.x) : b.x < P.x ? -1 : 1;
-        b.vx = dir * rand(1000, 1200); b.vz = rand(300, 420); b.fast = true;
-        DG.audio.play('pop'); DG.audio.play('whoosh');
-        for (let i = 0; i < 5; i++) parts.push({ kind: 'star', x: b.x + rand(-14, 14), y: b.y - b.z - rand(6, 30), vy: rand(-60, -20), size: rand(8, 13), life: 0.5, max: 0.5, color: '#ffd75a' });
-        P.flip = b.x < P.x; P.mood = 'joy'; P.moodT = 1.2;
-        if (T - b.kickT > 1) { b.kickT = T; if (Math.random() < 0.4) say(pick(['Goooal!', 'Zoom!', 'Wheee!', 'Kick it again!', 'Just like Messy!']), 1.2); playReward('Great kick!'); }
-      } else if (Math.abs(b.vx) < 60) walkTo({ x: Math.max(70, Math.min(R.W - 70, pt.x)), y: Math.max((R.walkMin || 410), Math.min(b.y - 4, pt.y)) }, null);
+      if (b.state !== 'air') { // go over and flick it up (even if it's still rolling)
+        if (b.going && T - b.going < 4) return;
+        b.going = T;
+        walkTo({ x: b.x + (P.x < b.x ? -6 : 6), y: Math.max(R.walkMin || 410, b.y - 8) }, () => {
+          if (!play || play.soc !== b || b.state === 'air') return;
+          b.going = 0; b.state = 'air'; b.n = 0; b.rec = false; b.foot = 1; b.x = kuX(b); b.y = P.y + 8; b.z = 6; b.vz = kuUp(0); b.spin = Math.random() < 0.5 ? -1 : 1;
+          P.hopV = 260; DG.audio.play('whoosh'); say(pick(['Keepie-ups!', 'Here goes!', 'Watch this!']), 1.1); kuBar();
+        });
+      } else if (b.state === 'air') {
+        if (T < b.lock) return;
+        const d = b.z - kuFoot();
+        if (b.vz < 0 && d > KU_LO && d < KU_HI) { // a kick!
+          const perf = d > KU_PERF[0] && d < KU_PERF[1];
+          b.n++; b.vz = kuUp(b.n) * (perf ? 1.04 : 1); b.spin = -b.spin; b.z = Math.max(b.z, 4); if (Math.random() < 0.45) b.foot = -b.foot;
+          P.hopV = perf ? 200 : 150; P.flip = b.foot < 0; P.mood = 'joy'; P.moodT = 0.8;
+          DG.audio.play(perf ? 'coin' : 'pop');
+          for (let i = 0; i < (perf ? 7 : 3); i++) parts.push({ kind: 'star', x: b.x + rand(-16, 16), y: b.y - b.z + rand(0, 16), vy: rand(-70, -20), size: rand(8, 13), life: 0.5, max: 0.5, color: perf ? '#ffd75a' : '#ffffff' });
+          parts.push({ kind: 'text', text: String(b.n), x: b.x + 46, y: b.y - b.z, vy: -70, size: b.n % 10 ? 22 : 30, life: 0.8, max: 0.8, color: perf ? '#e0a020' : '#5a3a22', bold: true });
+          if (perf) floatText('Perfect!');
+          if (b.n > (DG.state.keepieBest || 0)) { if (!b.rec && DG.state.keepieBest) parts.push({ kind: 'text', text: 'New record!', x: b.x, y: b.y - b.z - 40, vy: -40, size: 20, life: 1.2, max: 1.2, color: '#e0533a', bold: true }); b.rec = true; DG.state.keepieBest = b.n; }
+          if (b.n % 5 === 0) playReward(`${b.n} in a row!`);
+          kuBar();
+        } else { // too soon: your dumpling bobs at nothing, and has to wait a moment
+          b.lock = T + 0.45; P.hopV = 180;
+          parts.push({ kind: 'text', text: 'Too early!', x: P.x, y: P.y - size() * 1.1, vy: -50, size: 16, life: 0.7, max: 0.7, color: '#a06a4a', bold: true });
+        }
+      }
     } else if (play.toy === 'blocks') {
       const b = play.blocks;
       if (b.fall) return;
@@ -864,14 +1099,21 @@
       else if (!P.action) P.rot *= 0.85;
     } else if (play.toy === 'soccer') {
       const b = play.soc, [x0, x1] = ballWalls();
+      if (b.state === 'air') { // up and down over your dumpling's head
+        b.vz -= kuGrav(b.n) * dt; b.z += b.vz * dt;
+        b.x += (kuX(b) - b.x) * Math.min(1, dt * 6); b.y = P.y + 8; b.rot += b.spin * dt * 4;
+        if (b.vz < 0 && b.z <= 0) { // it hit the floor: missed
+          b.state = 'drop'; b.z = 0; b.vx = b.foot * rand(160, 280); b.vz = 260;
+          DG.audio.play('boing'); kuEnd(b);
+        }
+        return;
+      }
       b.vz -= 1500 * dt; b.z += b.vz * dt;
-      if (b.z <= 0) { b.z = 0; if (b.vz < -110) { b.vz = -b.vz * 0.6; DG.audio.play('boing'); } else b.vz = 0; }
-      b.vx *= Math.max(0, 1 - (b.z > 0 ? 0.28 : 0.55) * dt); if (Math.abs(b.vx) < 90) b.vx *= Math.max(0, 1 - 2.5 * dt); if (Math.abs(b.vx) < 6) b.vx = 0;
+      if (b.z <= 0) { b.z = 0; if (b.vz < -110) { b.vz = -b.vz * 0.55; DG.audio.play('boing'); } else b.vz = 0; }
+      b.vx *= Math.max(0, 1 - (b.z > 0 ? 0.3 : 1.6) * dt); if (Math.abs(b.vx) < 8) b.vx = 0;
       b.x += b.vx * dt; b.rot += (b.vx * dt) / 21;
-      // off the walls, side to side, with a little hop each time
-      if ((b.x < x0 && b.vx <= 0) || (b.x > x1 && b.vx >= 0)) { b.x = b.x < x0 ? x0 : x1; if (b.vx) { const hard = Math.abs(b.vx) > 200; b.vx *= -0.86; if (hard) { b.vz = Math.max(b.vz, rand(160, 300)); DG.audio.play('boing'); parts.push({ kind: 'star', x: b.x, y: b.y - b.z - 18, vy: -30, size: 14, life: 0.4, max: 0.4, color: '#ffffff' }); } } }
-      // your dumpling watches it go by, and jumps as it zooms past
-      if (!P.walking && Math.abs(b.vx) > 60) { P.flip = b.x < P.x; if (Math.abs(b.vx) > 350 && P.hop <= 0 && T - b.hopT > 0.5 && (P.x - b.x) * b.vx > 0 && Math.abs(P.x - b.x) < Math.abs(b.vx) * 0.22) { b.hopT = T; P.hopV = 420; } }
+      if ((b.x < x0 && b.vx <= 0) || (b.x > x1 && b.vx >= 0)) { b.x = b.x < x0 ? x0 : x1; b.vx *= -0.7; }
+      if (b.state === 'drop' && b.z === 0 && b.vz === 0 && !b.vx) b.state = 'rest';
     } else if (play.toy === 'blocks' && play.blocks.fall) {
       const fl = play.blocks.fall; fl.t += dt;
       const fy = play.blocks.y + 6; fl.pieces.forEach((q) => { q.vy += 900 * dt; q.x += q.vx * dt; q.y = Math.min(fy, q.y + q.vy * dt); if (q.y >= fy) { q.vx *= 0.9; q.vy = 0; } q.r += q.vr * dt * (q.vy ? 1 : 0.2); });
@@ -896,6 +1138,11 @@
       [-12, 0, 12].forEach((dy, i) => { const y = b.y - b.z - 21 + dy, x = b.x + d * (24 - Math.abs(dy) * 0.4), l = len * (i === 1 ? 1 : 0.65), g = ctx.createLinearGradient(x, 0, x + d * l, 0); g.addColorStop(0, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + d * l, y); ctx.stroke(); });
     }
     DG.draw.toy(ctx, 'soccer', b.x, b.y - b.z, 1.1, { rot: b.rot });
+    if (b.state === 'air') { // a ring round the ball: it turns gold while a tap would kick it
+      const d = b.z - kuFoot(), on = b.vz < 0 && d > KU_LO && d < KU_HI && T >= b.lock;
+      ctx.save(); ctx.lineWidth = on ? 4 : 2; ctx.strokeStyle = on ? 'rgba(255,200,40,0.95)' : 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.arc(b.x, b.y - b.z - 21, on ? 30 : 27, 0, TAU); ctx.stroke(); ctx.restore();
+    }
   }
   function drawBall() {
     if (!play || play.toy !== 'ball') return;
@@ -912,11 +1159,18 @@
     if (!play) return;
     if (play.toy === 'ball') {
       // drawn depth-sorted with the furniture (see drawBall)
-    } else if (play.toy === 'mushroom') {
-      const m = play.mush, s = 1 - m.sq * 0.3;
-      ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1 + m.sq * 0.3, s);
-      ctx.fillStyle = 'rgba(90,55,30,0.15)'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 6, 0, 0, TAU); ctx.fill();
-      DG.draw.toy(ctx, 'mushroom', 0, 0, 1.05);
+    } else if (play.toy === 'mushroom') { // squashes flat, springs up with a little hop, wobbles, then settles; idle, it breathes
+      const m = play.mush, d = T - m.t0;
+      let sx, sy, hop = 0, rot = 0;
+      if (d < 1) {
+        const k = Math.exp(-d * 5.5), c = Math.cos(d * 20) * k;
+        sy = 1 - 0.32 * c; sx = 1 + 0.24 * c; rot = 0.09 * Math.sin(d * 15) * k;
+        if (d > 0.06 && d < 0.42) hop = 20 * Math.sin(Math.PI * (d - 0.06) / 0.36);
+      } else { const b = Math.sin(T * 2.6); sy = 1 + 0.018 * b; sx = 1 - 0.01 * b; }
+      const sh = 1 - Math.min(0.35, hop / 50);
+      ctx.fillStyle = 'rgba(90,55,30,0.16)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 2, 32 * sh, 6.5 * sh, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(m.x, m.y - hop); ctx.rotate(rot); ctx.scale(sx, sy);
+      DG.draw.toy(ctx, 'mushroom', 0, 0, 1.05, { squeak: d < 0.55 });
       ctx.restore();
     } else if (play.toy === 'hoop' && play.hoop) {
       const h = play.hoop;
@@ -1111,7 +1365,8 @@
     if (P.walking) {
       const dx = P.tx - P.x, dy = P.ty - P.y, d = Math.hypot(dx, dy);
       const sp = 190 * (0.8 + DG.stage().scale * 0.3);
-      if (d < 4) {
+      if (d < 4 && P.path && P.path.length) { const nx = P.path.shift(); P.x = P.tx; P.y = P.ty; P.tx = nx.x; P.ty = nx.y; } // round the corner
+      else if (d < 4) {
         P.walking = false; P.x = P.tx; P.y = P.ty;
         const cb = P.onArrive; P.onArrive = null; if (cb) cb();
       } else {
@@ -1162,7 +1417,7 @@
     P.blinkT -= dt;
     if (P.blinkT <= 0) { P.blinkOn = 0.13; P.blinkT = rand(2, 5); }
     if (P.blinkOn > 0) P.blinkOn -= dt;
-    if (partyT > 0) { partyT -= dt; if (Math.random() < 0.3) DG.draw.confetti(parts, rand(100, 800), 0, 1); if (P.hop <= 0) P.hopV = 300; P.rot = Math.sin(T * 8) * 0.15; if (partyT <= 0) P.rot = 0; }
+    if (partyT > 0) updateParty(dt);
     updatePlay(dt);
     updateOthers(dt);
     DG.draw.updateParticles(parts, dt);
@@ -1219,7 +1474,9 @@
       if (n.cleanliness < 30 && Math.random() < 0.05) parts.push({ kind: 'dot', color: 'rgba(130,110,80,0.6)', x: P.x + rand(-40, 40), y: P.y - s * 0.9, vx: rand(-20, 20), vy: -20, size: 2, life: 1, max: 1 });
     }
     drawPlay();
+    drawPartyDecor();
     parts.forEach((pp) => DG.draw.particle(ctx, pp));
+    if (partyT > 0) drawPartyBig();
     if (CAM.on && CAM.vw > R.W + 1) { // zoomed out past the room's sides (iPad): plain black strips either side
       const dpr = window.dgDpr(), gw = Math.ceil(-CAM.x * dpr * CAM.s);
       if (gw > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, gw, canvas.height); ctx.fillRect(canvas.width - gw, 0, gw, canvas.height); ctx.restore(); }
@@ -1316,7 +1573,7 @@
 
   DG.Home = {
     feedProduce,
-    _test: { walkTo: (x, y) => walkTo({ x, y }), P, HJAM, R, CAM, play: () => play, playClick },
+    _test: { walkTo: (x, y) => walkTo({ x, y }), route, footprints, P, HJAM, R, CAM, play: () => play, playClick },
     enter() {
       DG.audio.homeTrack();
       if (!root || !root.children.length) build();

@@ -4,7 +4,7 @@
 (function (DG) {
   const TAU = Math.PI * 2;
   const AW = 2000, AH = 667, SQ = { x: 400, y: 131, w: 1220, h: 407 };
-  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=10`;
+  const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/town/${f}`]) || `img/town/${f}?v=11`;
   const PET_SIZE = 26, VIEW_H = 667; // the whole valley's height fills the screen
   /** Your dumpling's size in town: a Large one is PET_SIZE, a Baby smaller, a Giant bigger. */
   const petSize = () => PET_SIZE * DG.stageScale() / 0.8;
@@ -420,7 +420,7 @@
     function hsSave() { DG.state.hideSeek = hs; DG.save(); }
     function sneakSay(t, d) { sneak.say = t; sneak.sayT = d || 2.4; }
     function placeSneak() {
-      const B = bro(); sneak.path = []; sneak.run = false; sneak.hidden = false; sneak.gone = !B || (hs && hs.step === 'scroll');
+      const B = bro(); sneak.path = []; sneak.run = false; sneak.hidden = false; sneak.gone = !B || (hs && hs.step === 'scroll') || (!hs && DG.state.hsWait === DG.today()); // the next brother waits until a later day's visit
       if (!B) return;
       const p = hs && hs.step !== 'scroll' ? hideAt(B.spots[hs.step - 1]) : FOUNTAIN_SPOT(); if (p) { sneak.x = p.x; sneak.y = p.y; }
       sneak.hidden = !!(hs && hs.step !== 'scroll' && B.spots[hs.step - 1].hide);
@@ -594,12 +594,11 @@
     function claimPouch() {
       if (!hs) return;
       const back = hs.taken || 0, B = BROS[hs.who]; DG.addCoins(back + 10);
-      DG.state.hsRound = hs.who + 1; hs = null; DG.state.hideSeek = null; DG.save(); coinsChanged();
+      DG.state.hsRound = hs.who + 1; DG.state.hsWait = DG.today(); hs = null; DG.state.hideSeek = null; DG.save(); coinsChanged();
       DG.audio.play('coin'); setTimeout(() => DG.audio.play('good'), 300); pet.hop = 1; pet.mood = 'joy'; pet.moodT = 2;
       DG.ui.toast(`<i class="dcoin"></i> You got your ${back} Dumpling Coins back, plus 10 more!`, 'gold');
       say('Found them! 🎉', 2.2);
-      const N = bro(); // the next brother turns up by the fountain
-      if (N) setTimeout(() => { placeSneak(); for (let i = 0; i < 8; i++) puffs.push({ x: sneak.x + rand(-7, 7), y: sneak.y - rand(0, 16), t: 0, life: rand(0.5, 0.9), r: rand(4, 8) }); sneak.psst = 1.5; }, 2500);
+      // the next brother doesn't turn up until you come back to town on another day (DG.state.hsWait)
     }
     /** No leaving town while one of them still has your coins. */
     function cantLeave() {

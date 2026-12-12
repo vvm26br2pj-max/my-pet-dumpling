@@ -567,8 +567,6 @@
     const w = Math.sin(t * 6) * 0.06 * u;
     ctx.beginPath(); ctx.moveTo(-hw * u, y + 0.05 * u); ctx.lineTo(-(hw + 0.35) * u, y - 0.05 * u + w); ctx.lineTo(-(hw + 0.3) * u, y + 0.1 * u + w); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-hw * u, y + 0.1 * u); ctx.lineTo(-(hw + 0.3) * u, y + 0.22 * u - w); ctx.lineTo(-(hw + 0.18) * u, y + 0.28 * u - w); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `bold ${0.12 * u}px Fredoka, sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText('★', 0, y + 0.12 * u);
   }
   function drawScarf(ctx, u, g, t) {
     const y = -0.32 * u;
@@ -971,7 +969,7 @@
     shelf: [185, 218], fish: [89, 129], plant: [140, 140], pot: [97, 127], mat: [172, 43], bath: [240, 163], bowl: [136, 88], basket: [156, 126], bed: [279, 258] };
   const SPR = {};
   if (typeof Image !== 'undefined') Object.keys(SPR_PX).forEach((n) => {
-    const im = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/rm_${n}.webp`]) || `img/rm_${n}.webp?v=6`; // the one-file build bundles these
+    const im = new Image(); im.decoding = 'async'; const f = n === 'clock' ? 'clock2' : n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/rm_${f}.webp`]) || `img/rm_${f}.webp?v=6`; // the one-file build bundles these
     SPR[n] = { im, w: SPR_PX[n][0] * SPR_K, h: SPR_PX[n][1] * SPR_K };
   });
   /* your own painting (from Pierre's easel in town), shown in the frame on the wall */
@@ -1005,12 +1003,24 @@
   }
   const sprReady = () => Object.keys(SPR).length && Object.values(SPR).every((o) => o.im.complete && o.im.naturalWidth);
   function spr(ctx, n, x, y) { const o = SPR[n]; if (o) ctx.drawImage(o.im, x, y, o.w, o.h); }
+  /** The wall clock's hands, showing the real time (w: the clock picture's width). They move smoothly. */
+  function clockHands(ctx, cx, cy, w) {
+    const d = new Date(DG.now()), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
+    const hand = (turn, len, wid) => { const a = turn * TAU - Math.PI / 2; ctx.lineWidth = wid; ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * len * 0.14, cy - Math.sin(a) * len * 0.14); ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); ctx.stroke(); };
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.save(); ctx.strokeStyle = 'rgba(60,30,20,0.18)'; ctx.translate(w * 0.012, w * 0.016); hand(h / 12, w * 0.19, w * 0.05); hand(m / 60, w * 0.27, w * 0.036); ctx.restore(); // soft shadow
+    ctx.strokeStyle = '#4a2a1c'; hand(h / 12, w * 0.19, w * 0.044); hand(m / 60, w * 0.27, w * 0.03);
+    const r = w * 0.045, g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+    g.addColorStop(0, '#ffe9a0'); g.addColorStop(0.55, '#f0b23a'); g.addColorStop(1, '#b7701a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   function sprAt(ctx, n) { const p = ROOM.pos[n]; spr(ctx, n, p[0], p[1]); }
   /* ===== The attic room (phones): your painted empty room + furniture pieces, all in the picture's pixels ===== */
   const AK = 560 / 1087, AOY = 850 * AK - 300; // picture px → room units (the baseboard sits on floorY = 300)
   const A2 = {}, A2N = ['room', 'wallmask', 'ceilmask', 'floormask', 'shade', 'window', 'window_night',
     'lights', 'painting', 'poster', 'clock', 'shelf', 'lantern', 'plant', 'fish', 'fish_bowl', 'fish_fish', 'floorlamp', 'beanbag', 'rug', 'bed', 'teddy', 'bath', 'bath_bubbles', 'bath_front', 'basket', 'bowl'];
-  const A2F = {};
+  const A2F = { clock: 'clock2' }; DG.decorFile = (n) => A2F[n] || n; // (a file renamed when its picture changed: clock2 has no painted hands, see clockHands)
   if (typeof Image !== 'undefined') A2N.forEach((n) => {
     const im = new Image(); im.decoding = 'async'; const f = A2F[n] || n; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_${f}.webp`]) || `img/r2_${f}.webp?v=17`; A2[n] = im;
   });
@@ -1151,7 +1161,7 @@
     // wall decorations
     if (decor.includes('painting')) { const b = aput(ctx, 'painting'); wallArt(ctx, b.x, b.y, b.w, b.h, [0.128, 0.447, 0.868, 0.89]); }
     if (decor.includes('poster')) aput(ctx, 'poster');
-    if (decor.includes('clock')) aput(ctx, 'clock');
+    if (decor.includes('clock')) { const b = aput(ctx, 'clock'); clockHands(ctx, b.x + b.w * 0.508, b.y + b.h * 0.484, b.w); }
     if (decor.includes('shelf')) aput(ctx, 'shelf');
     if (decor.includes('photo')) wallPhoto(ctx, 'attic');
     if (decor.includes('lantern')) { // hangs on a string from the beam and sways a little
@@ -1181,7 +1191,7 @@
       { y: ob.y + ob.h - 4, draw: () => {
         if (o.noBowl) return;
         aput(ctx, 'bowl');
-        if (o.bowlFood) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, ob.x + ob.w / 2, ob.y + ob.h * 0.42 + Math.sin(t * 10) * 1.5); }
+        if (o.bowlFood) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, ob.x + ob.w / 2, ob.y + ob.h * 0.12 + Math.sin(t * 10) * 1.5); } // sits up on the rim, not over the front of the trough
       } },
       { y: kb.y + kb.h - 4, draw: () => { floorShadow(ctx, kb.x + kb.w / 2, kb.y + kb.h - 3, kb.w * 0.5, 8, 0.3); aput(ctx, 'basket'); } },
       { y: bb.y + bb.h * 0.94, draw: () => { aput(ctx, 'bed'); if (decor.includes('teddy')) aput(ctx, 'teddy'); } },
@@ -1259,7 +1269,7 @@
     const b = abox('rug'); ctx.drawImage(cv, b.x, b.y, b.w, b.h);
   }
   const CUR = {};
-  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=${/_day$/.test(n) ? 2 : 1}`; } return im && im.complete && im.naturalWidth ? im : null; };
+  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=${/_day$/.test(n) ? 3 : 3}`; } return im && im.complete && im.naturalWidth ? im : null; };
   /** The window with the curtains chosen in Decorate (day art, the night one fading in). False if it isn't ready, so the usual window shows. */
   function atticCurtains(ctx, id, night) {
     if (!id || id === 'classic' || !DG.CURTAINS || !DG.CURTAINS[id]) return false;
@@ -1269,7 +1279,7 @@
     if (night > 0.01) { ctx.save(); ctx.globalAlpha = Math.min(1, night); ctx.drawImage(nt, x, y, w, h); ctx.restore(); }
     return true;
   }
-  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=2`);
+  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=3`);
   /** Door / window for the time of day: the night art fades in over the day one. */
   function atticVariant(ctx, n, night) {
     const b = aput(ctx, n);
@@ -1795,6 +1805,7 @@
         ctx.fillStyle = '#c9a26a'; ctx.beginPath(); ctx.arc(cx, pp[1] - 15, 2.6, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 1; ctx.stroke();
       }
       ['painting', 'poster', 'clock', 'shelf'].forEach((n) => { if (decor.includes(n)) sprAt(ctx, n); });
+      if (decor.includes('clock') && ROOM.pos.clock) { const cp = ROOM.pos.clock; clockHands(ctx, cp[0] + SPR.clock.w * 0.485, cp[1] + SPR.clock.h * 0.503, SPR.clock.w); }
       if (decor.includes('painting') && DG.hasWallArt() && ROOM.pos.painting) { const pp = ROOM.pos.painting; wallArt(ctx, pp[0], pp[1], SPR.painting.w, SPR.painting.h, [0.104, 0.134, 0.893, 0.844]); }
     }
     if (decor.includes('photo')) wallPhoto(ctx, ROOM.layout);
@@ -1984,7 +1995,7 @@
         if (!useSpr) return drawBowl(ctx, o.bowlFood, t, wall);
         const b = ROOM.bowl; floorShadow(ctx, b.x + b.w / 2, b.y + b.h - 3, b.w * 0.55, 8, 0.32);
         ctx.drawImage(recoloured('bowl', themeColor(wall)), b.x, b.y, SPR.bowl.w, SPR.bowl.h); // the bowl matches the walls
-        if (o.bowlFood) { ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, b.x + b.w / 2, b.y + 22 + Math.sin(t * 10) * 1.5); }
+        if (o.bowlFood) { ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.fillText(o.bowlFood, b.x + b.w / 2, b.y + 8 + Math.sin(t * 10) * 1.5); }
       } },
       { y: ROOM.basket.y + ROOM.basket.h - 4, draw: () => {
         if (!useSpr) return drawBasket(ctx, o.toys || ['ball']);
@@ -2317,7 +2328,8 @@
 
   /* ---------- Toys: chunky outlined cartoon toys (x, y = bottom centre, s = scale) ---------- */
   function quad(ctx, p) { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]); ctx.closePath(); }
-  const TOY_INK = '#3d2a20'; let SOCCER_IMG = null;
+  const TOY_INK = '#3d2a20'; let SOCCER_IMG = null; const MUSH_IMG = {};
+  const mushImg = (k) => { let im = MUSH_IMG[k]; if (!im && typeof Image !== 'undefined') { im = MUSH_IMG[k] = new Image(); const f = `img/toy_mushroom${k ? '_sq' : ''}.webp`; im.src = (window.DG_ASSETS && window.DG_ASSETS[f]) || `${f}?v=1`; } return im && im.complete && im.naturalWidth ? im : null; };
   function shine(ctx, x, y, rx, ry, rot) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU); ctx.fill(); }
   function toy(ctx, id, x, y, s, o) {
     o = o || {}; s = s || 1;
@@ -2339,6 +2351,9 @@
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(...pole, r * 0.2, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
       ctx.rotate(-(o.rot || 0)); shine(ctx, -r * 0.45, -r * 0.5, 4, 2.5, -0.6);
+    } else if (id === 'mushroom' && mushImg(0)) { // the painted mushroom (o.squeak: eyes squeezed shut, mouth open)
+      const im = (o.squeak && mushImg(1)) || mushImg(0), w = 84, h = w * im.naturalHeight / im.naturalWidth;
+      ctx.drawImage(im, -w / 2, -h, w, h);
     } else if (id === 'mushroom') {
       ctx.fillStyle = '#fff1dc'; ctx.beginPath(); ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-16, -22, -10, -34); ctx.lineTo(10, -34); ctx.quadraticCurveTo(16, -22, 13, 0); ctx.quadraticCurveTo(0, 4, -13, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = TOY_INK; ctx.beginPath(); ctx.arc(-5, -18, 2.3, 0, TAU); ctx.arc(5, -18, 2.3, 0, TAU); ctx.fill();

@@ -53,6 +53,11 @@
       Object.keys(DG.FOODS).forEach((f) => { if (!DG.FOODS[f].free) inv.food[f] = (inv.food[f] || 0) + 10; });
       return 'Everything unlocked';
     }],
+    HARVEST:  ['Fill your garden basket: +10 of everything you can grow (shows in the food menu)', () => {
+      if (!DG.Yard) return 'No garden yet';
+      const stock = DG.Yard.produce(); Object.keys(DG.Yard.PRODUCE).forEach((k) => (stock[k] = (stock[k] || 0) + 10));
+      return `+10 each of ${Object.keys(DG.Yard.PRODUCE).length} garden foods`;
+    }],
     TROPHIES: ['Unlock every trophy', () => { Object.keys(DG.ACHIEVEMENTS).forEach((a) => DG.unlock(a)); return 'All trophies unlocked'; }],
     BEATALL:  ['Mark every arena opponent as beaten', () => { DG.OPPONENTS.forEach((o) => (DG.state.beaten[o.id] = true)); return 'All opponents beaten'; }],
     NIGHT:    ['Pretend it is night', () => { DG.devNight = true; return 'Pretending it is night'; }],

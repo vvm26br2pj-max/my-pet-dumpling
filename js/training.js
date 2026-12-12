@@ -150,6 +150,22 @@
     ctx.fillStyle = '#4a2a3a'; DG.roundRect(ctx, -r * 0.09, -r * 0.5, r * 0.18, r, r * 0.09); ctx.fill();
     ctx.restore();
   }
+  /** The Rolling Pea in Steamer Balance (Pea Dodge's rolling sprite), drawn in the lid's tipped frame: x along the
+      lid, y its top surface, D its size. Before it rolls on, a flashing warning at the side it comes from. */
+  function sbPea(g, L, y, D) {
+    const q = g.pea; if (!q) return;
+    if (q.t < q.warn) {
+      const a = 0.5 + 0.5 * Math.abs(Math.sin(T * 10)), x = -q.dir * (L * 1.12);
+      ctx.save(); ctx.globalAlpha = a; ctx.font = `800 ${Math.round(D * 0.42)}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = D * 0.12; ctx.strokeStyle = '#fff';
+      ctx.strokeText('🟢 Rolling pea!', x * 0.55, y - D * 2.6); ctx.fillStyle = '#3f8a2a'; ctx.fillText('🟢 Rolling pea!', x * 0.55, y - D * 2.6); ctx.restore();
+      return;
+    }
+    const im = PD.pea_roll, cx = q.x * L, cy = y - D * 0.42, rot = (q.x * L) / (D / 2);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+    if (im && im.complete && im.naturalWidth) { const h = D * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, -D / 2, -h / 2, D, h); }
+    else { ctx.fillStyle = '#6cc04a'; ctx.beginPath(); ctx.arc(0, 0, D * 0.45, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
   /** One frame of Steamer Balance in the kitchen. */
   function drawKitchen(g, G0) {
     const { px, py, L, art: m } = G0, R = L * 1.077, s = m.s;
@@ -183,6 +199,7 @@
       sbFly(sx, sy, r * 0.6, st.gold);
       ctx.globalAlpha = 1;
     });
+    sbPea(g, L, top + 2 * s, 58 * s);
     if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: top + 6 * s, hop: (g.airH || 0) * 240 * s, size: 150 * s, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
     ctx.restore();
     if (g.fallT > 0) { const k = 1.2 - g.fallT; DG.draw.dumpling(ctx, petOpts({ x: px + g.fallDir * (R + k * 120), y: py - 16 + k * k * 400, size: 150 * s, mood: 'dizzy', rot: k * 6 * g.fallDir, shadow: false })); }
@@ -659,7 +676,7 @@
     /* ---------- 3. Tug o' Dumpling: strength (tug of war in the arena) ---------- */
     ricesack: { // (the id stays 'ricesack' so saved progress, the strength stat and the music carry over)
       name: "Tug o' Dumpling", stat: 'strength', icon: '🪢', duration: 35, noTimer: true, strokes: true, ownCount: true,
-      desc: 'A tug of war in the arena! Pull with long, steady swipes, yank when you have the momentum, and dig your heels in when they do.',
+      desc: 'A best-of-3 tug of war in the arena (win the match to earn Strength)! Pull with long, steady swipes, yank when you have the momentum, and dig your heels in when they do.',
       how: '<b>Swipe left with long, slow strokes</b> to pull the rope hand over hand. Watch the <b>Momentum</b> meter at the top: when it swings <b style="color:#e0453a">your way</b>, <b>flick left quickly</b> to give a big yank. When it swings <b style="color:#2f7be0">their way</b>, <b>swipe down</b> to dig your heels in. Keep pulling until <b>you</b> are back over the red <b>finish line</b>, dragging your rival with you, to win. If they drag you all the way back over their blue finish line, they win. No time limit!',
       keys: { ArrowLeft: 'pull', KeyA: 'pull', Space: 'yank', ArrowUp: 'yank', KeyW: 'yank', ArrowDown: 'dig', KeyS: 'dig' },
       gestures: {},
@@ -731,7 +748,14 @@
           g.effort *= Math.max(0, 1 - dt * 3);
           if (g.roundWon != null) { // someone crossed their finish line: everyone celebrates, then the results (nothing else moves)
             g.roundT -= dt;
-            if (g.roundT <= 0) g.crossed = true;
+            if (g.roundT <= 0) { // best of 3: first to win 2 rounds takes the match; otherwise everyone resets for the next round
+              if (g.wins >= 2 || g.losses >= 2) { g.matchLost = g.losses >= 2; g.crossed = true; }
+              else {
+                g.roundWon = null; g.off = 0; g.mom = 0; g.kind = 'neutral'; g.warn = null; g.phaseT = 2.2; g.next = Math.random() < 0.6 ? 'yours' : 'theirs';
+                g.digT = g.slipT = g.yankT = 0; g.best = 0;
+                pop(`Round ${g.wins + g.losses + 1}! (${g.wins}–${g.losses})`, '#7a4a2a', W / 2, H * 0.3); sfx('special');
+              }
+            }
           } else {
             // momentum swings back and forth, with a moment's warning before each swing
             g.phaseT -= dt;
@@ -755,8 +779,8 @@
             if (g.off <= -WIN || g.off >= WIN) {
               const won = g.off <= -WIN; g.roundWon = won; g.roundT = 1.8;
               g.off = Math.max(-WIN, Math.min(WIN, g.off));
-              if (won) { g.wins++; g.score += 100; sfx('fanfare'); pop('You win! 🎉', '#e0453a', W / 2, H * 0.32); hype(3); for (let i = 0; i < 4; i++) DG.draw.confetti(parts, W * (0.2 + i * 0.2), H * 0.35, 18); }
-              else { g.losses++; sfx('bad'); pop('They pulled you over!', '#2f7be0', W / 2, H * 0.32); }
+              if (won) { g.wins++; g.score += 100; sfx('fanfare'); pop(g.wins >= 2 ? 'You win the match! 🎉' : 'You win the round! 🎉', '#e0453a', W / 2, H * 0.32); hype(3); for (let i = 0; i < 4; i++) DG.draw.confetti(parts, W * (0.2 + i * 0.2), H * 0.35, 18); }
+              else { g.losses++; sfx('bad'); pop(g.losses >= 2 ? 'They won the match!' : 'They won that round!', '#2f7be0', W / 2, H * 0.32); }
             }
           }
           const target = g.kind === 'yours' ? 1 : g.kind === 'theirs' ? -1 : 0;
@@ -764,9 +788,9 @@
           g.offS += (g.off - g.offS) * Math.min(1, dt * (g.roundT > 0 && g.roundT < 0.6 ? 4 : 10));
         };
         // a win scores well, a quick win scores best; a loss still counts how far you got
-        g.perf = () => (g.wins ? clamp(0.75 + 0.25 * clamp(([50, 60, 70][d] - g.t) / 30, 0, 1), 0, 1) : clamp((0.6 * (g.best || 0)) / WIN, 0, 0.6));
-        g.hud = () => `Score <b>${g.score}</b>`;
-        g.summary = () => (g.wins ? `You pulled them all the way in ${Math.round(g.t)} seconds` : `They pulled you over. You got ${Math.round(((g.best || 0) / WIN) * 100)}% of the way`) + ` · ${g.yanks} big yanks · ${g.digs} times you dug in`;
+        g.perf = () => (g.matchLost ? 0 : g.wins ? clamp(0.75 + 0.25 * clamp(([50, 60, 70][d] - g.t) / 30, 0, 1), 0, 1) : clamp((0.6 * (g.best || 0)) / WIN, 0, 0.6));
+        g.hud = () => `Rounds <b>${g.wins}–${g.losses}</b> · Score <b>${g.score}</b>`;
+        g.summary = () => (g.matchLost ? `They won the match ${g.losses}–${g.wins}` : `You won the match ${g.wins}–${g.losses} in ${Math.round(g.t)} seconds`) + ` · ${g.yanks} big yanks · ${g.digs} times you dug in`;
 
         /* ---- the camera: a wide shot of the whole arena, then during 3-2-1 it zooms in on your dumpling and follows it ---- */
         function cam() {
@@ -1016,7 +1040,7 @@
           if (g.gold) { g.gold.life -= dt; if (g.gold.life <= 0) { g.gold = null; g.goldT = 1.5 + Math.random() * 2; } }
           else if ((g.goldT -= dt) <= 0) {
             let r, c; do { r = rnd(N); c = rnd(N); } while (Math.abs(r - g.r) + Math.abs(c - g.c) < 2);
-            g.gold = { r, c, life: 3.2 };
+            g.gold = { r, c, life: 3.2 }; g.goldsSeen = (g.goldsSeen || 0) + 1;
           }
           if (!g.wave) { g.waveT -= dt; if (g.waveT <= 0) g.wave = makeWave(); return; }
           const { C } = geo();
@@ -1178,14 +1202,14 @@
     balance: {
       name: 'Steamer Balance', stat: 'focus', icon: '⭐', duration: 35, drag: true, tilt: true, lives: true,
       crash: { title: '💫 Fell off three times!', text: (n) => `${n} fell off the steamer 3 times, so this round doesn't count and earns no rewards. Try again — no extra energy needed.` },
-      desc: 'Balance on a wobbly steamer lid, stay near the middle and catch the butterflies in bubbles.',
-      how: '<b>Hold your finger down and slide it</b> left or right to shuffle. <b>Tap</b> or <b>swipe up</b> to jump. Catch the 🦋 butterflies in bubbles beside you on the lid . A 💨 steam gust launches you into the air, so you can catch the butterfly up high!, stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. You have <b>3 stars</b>: each fall costs one, and 3 falls ends the round. Focus charges your special moves faster and shortens their cooldowns in battle, and keeps your needs from dropping as fast!',
+      desc: 'Balance on a wobbly steamer lid, stay near the middle, catch the butterflies in bubbles and jump the rolling peas.',
+      how: '<b>Hold your finger down and slide it</b> left or right to shuffle. <b>Tap</b> or <b>swipe up</b> to jump. Catch the 🦋 butterflies in bubbles beside you on the lid . A 💨 steam gust launches you into the air, so you can catch the butterfly up high!, stay in the green middle zone for bonus points, and brace for 💨 <b>steam gusts</b> — the arrow shows which way they\'ll push you. You have <b>3 stars</b>: each fall costs one, and 3 falls ends the round. Focus charges your special moves faster and shortens their cooldowns in battle, and keeps your needs from dropping as fast! A 🟢 <b>rolling pea</b> trundles across the lid, tipping it with its weight: <b>jump over it</b> or it bonks you toward the edge!',
       keys: { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' },
       gestures: { tap: 'jump', up: 'jump' },
       create(d) {
         const g = { t: 0, x: 0, vx: 0, ang: 0, amp: [0.16, 0.22, 0.28][d], falls: 0, fallT: 0, stars: [], starT: 0.8, spawned: 0,
           got: 0, center: 0, score: 0, ph: Math.random() * 6, steer: 0, tilt: 0, zone: [0.26, 0.2, 0.15][d],
-          gust: null, gustT: [6, 4.5, 3.5][d], gusts: 0 };
+          gust: null, gustT: [6, 4.5, 3.5][d], gusts: 0, pea: null, peaT: [8, 6.5, 3.5][d], peas: 0, bonks: 0 };
         const geo = () => { // on phones the plank sits where it is in the kitchen picture
           if (PT && sbReady()) { const m = sbMap(); return { px: m.x(428), py: m.y(899), L: (375 * m.s) / 1.077, art: m }; }
           return { px: W / 2, py: PT ? H * 0.56 : 300, L: PT ? W * 0.39 : 260 };
@@ -1198,6 +1222,20 @@
           g.t += dt;
           const w = 1 + g.t / 60, f = 1 + g.t / 120; // the wobble grows and quickens as the round goes on
           g.ang = g.amp * w * (Math.sin(g.t * 1.25 * f + g.ph) * 0.55 + Math.sin(g.t * 2.6 * f + 1.3) * 0.3 + Math.sin(g.t * 4.1 + 0.4) * 0.15);
+          // the Rolling Pea: rolls across the lid, its weight tipping the lid toward wherever it is; jump over it or get bonked
+          if (g.pea) {
+            const q = g.pea; q.t += dt;
+            if (q.t >= q.warn) {
+              q.x += (q.dir * q.v + Math.sin(g.ang) * 0.5) * dt;
+              g.ang += clamp(q.x, -1, 1) * [0.07, 0.09, 0.11][d];
+              const near = Math.abs(q.x - g.x) < 0.11, air = g.airH || 0;
+              if (near && !q.hit && !q.over && g.fallT <= 0) {
+                if (air > 0.22) { q.over = true; pop('Jumped it!', '#3f8a2a', geo().px + g.x * geo().L, geo().py - 140); sfx('perfect'); }
+                else { q.hit = true; g.bonks++; g.vx += q.dir * [1.9, 2.3, 2.7][d]; pop('Bonk! 🟢', '#e8607a', geo().px + g.x * geo().L, geo().py - 120); sfx('hit'); }
+              }
+              if (Math.abs(q.x) > 1.3) { g.pea = null; g.peaT = [7.5, 6, 2.6][d] * (0.8 + Math.random() * 0.4); }
+            }
+          } else if (g.t > 4 && !g.gust && (g.peaT -= dt) <= 0) { const dir = g.peaDir = g.peaDir ? -g.peaDir : (Math.random() < 0.5 ? -1 : 1); g.pea = { x: -dir * 1.25, dir, v: [0.55, 0.7, 0.85][d], t: 0, warn: 0.9 }; g.peas++; }
           g.starT -= dt;
           if (g.starT <= 0) {
             g.starT = [1.5, 1.3, 1.1][d];
@@ -1222,7 +1260,7 @@
               }
             }
             if (g.gust.t > 1.4) { g.gust = null; g.gustT = [5.5, 4.2, 3.2][d] * (0.75 + Math.random() * 0.5); }
-          } else if (g.t > 3 && (g.gustT -= dt) <= 0) g.gust = { dir: Math.random() < 0.5 ? -1 : 1, t: 0 };
+          } else if (g.t > 3 && !(g.pea && Math.abs(g.pea.x) < 1.25) && (g.gustT -= dt) <= 0) g.gust = { dir: Math.random() < 0.5 ? -1 : 1, t: 0 };
           g.stars.forEach((s) => (s.life -= dt));
           g.stars = g.stars.filter((s) => s.life > 0);
           if (g.fallT > 0) { g.fallT -= dt; if (g.fallT <= 0) { g.x = 0; g.vx = 0; } return; }
@@ -1289,6 +1327,7 @@
           });
           ctx.fillStyle = '#c4553e'; ctx.beginPath(); ctx.arc(0, -8, 6, 0, TAU); ctx.fill();
           const lidY = 6 - 12 * Math.sqrt(Math.max(0, 1 - ((g.x * L) / R) ** 2));
+          sbPea(g, L, -6, 32);
           if (g.fallT <= 0) DG.draw.dumpling(ctx, petOpts({ x: g.x * L, y: lidY, hop: (g.airH || 0) * 140, size: 84, mood: Math.abs(g.x) > 0.75 ? 'surprised' : 'happy', rot: -g.ang * 0.5 + g.vx * 0.15, shadow: false }));
           ctx.restore();
           if (g.fallT > 0) {
@@ -1432,7 +1471,7 @@
     menuPick = Math.max(0, Math.min(ids.length - 1, menuPick));
     root.classList.remove('playing');
     root.innerHTML = `
-      <div class="tg2" style="background-image:url(${ASSET('tg2_bg.webp')})">
+      <div class="tg2-full" style="--tgbg:url(${new URL(ASSET('tg2_bg.webp'), location.href).href})"><div class="tg2" style="background-image:url(${ASSET('tg2_bg.webp')})">
         <canvas class="tg2-wf" width="${TGWF.w * 4}" height="${TGWF.h * 4}" aria-hidden="true"></canvas>
         <button class="tg2-home" id="t-home" aria-label="Home"></button>
         <div class="tg2-energy">Energy <b>${Math.round(p.needs.energy)}</b></div>
@@ -1454,7 +1493,7 @@
             }).join('')}</div>
           </section>`;
         }).join('')}</div>
-      </div>`;
+      </div></div>`;
     tgWaterfall(root.querySelector('.tg2-wf'));
     const tg = root.querySelector('.tg2'), track = tg.querySelector('.tg2-cards'), cards = [...track.children], tiles = [...tg.querySelectorAll('.tg2-tile')];
     const mark = (k) => { menuPick = k; tiles.forEach((t, i) => t.classList.toggle('on', i === k)); };
@@ -1476,11 +1515,17 @@
     // the whole scene keeps the picture's shape and fits the part of the screen you can actually see
     // (on iPhones: below Safari's toolbars and above the home bar), so the bottom of the signboard is never cut off
     const vv = window.visualViewport;
-    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)';
-    document.body.appendChild(probe); const safeBottom = probe.getBoundingClientRect().height || 0; probe.remove();
+    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px);width:env(safe-area-inset-top,0px)';
+    document.body.appendChild(probe); const safeBottom = probe.getBoundingClientRect().height || 0, safeTop = probe.getBoundingClientRect().width || 0; probe.remove();
+    const full = tg.parentElement;
     const fit = () => {
       if (!tg.isConnected) { window.removeEventListener('resize', fit); if (vv) vv.removeEventListener('resize', fit); return; }
       const vh = vv ? vv.height : window.innerHeight;
+      if (getComputedStyle(full).position === 'fixed') { // phones: edge to edge, and the plain boards at the very bottom may run off the screen
+        const availH = vh - safeTop - safeBottom - 4;
+        tg.style.width = Math.max(160, Math.min(full.clientWidth, (availH * 859) / 1832 / 0.9)) + 'px';
+        goTo(menuPick, false); return;
+      }
       const top = tg.getBoundingClientRect().top + window.scrollY, availH = vh - top - 6 - safeBottom, availW = tg.parentElement.clientWidth;
       tg.style.width = Math.max(160, Math.min(availW, availH * 859 / 1832)) + 'px';
       goTo(menuPick, false);
@@ -1579,11 +1624,13 @@
     const ov = root.querySelector('#t-ov'); ov.hidden = false;
     const st = DG.STAT_INFO[def.stat];
     ov.innerHTML = `<div class="ov-card"><h2>${def.icon} ${def.name}</h2><p class="stat-chip" style="background:${st.color}">${st.icon} Trains ${st.name}</p>
-      <p>${def.how}</p>
+      ${DG.howTo && DG.howTo.has(gameId) ? `<p>${def.desc}</p><button class="btn small ghost" id="t-how">❓ How to play</button>` : `<p>${def.how}</p>`}
       ${def.tilt && tiltSupported() ? `<button class="btn small tilt-btn ${tiltOn() ? 'on' : ''}" id="t-tilt">📱 Phone tilt: <b>${tiltOn() ? 'On' : 'Off'}</b></button>` : ''}
       <p class="fine">Uses ⚡${DIFFS[diff].cost} energy · ${def.noTimer ? 'no time limit' : `${def.duration} seconds`}</p>
       <button class="btn primary big" id="t-go">Start!</button></div>`;
     ov.querySelector('#t-go').onclick = begin;
+    const hb = ov.querySelector('#t-how'); // the slides: shown by themselves the first time, then whenever you ask
+    if (hb) { hb.onclick = () => { DG.audio.play('click'); DG.howTo(gameId, null, true); }; if (!DG.howToSeen(gameId)) DG.howTo(gameId, begin); }
     const tb = ov.querySelector('#t-tilt');
     if (tb) tb.onclick = async () => {
       DG.audio.play('click');
@@ -1641,7 +1688,8 @@
     const p = DG.pet(), st = DG.STAT_INFO[def.stat];
     const perf = clamp(g.perf(), 0, 1);
     const tier = perf >= 0.75 ? 2 : perf >= 0.45 ? 1 : 0;
-    const res = DG.applyTraining(def.stat, gameId, diff);
+    const lostMatch = !!g.matchLost, cap0 = DG.statCap(), s0 = p.stats[def.stat];
+    const res = lostMatch ? { before: s0, after: s0, gain: 0, already: false, capped: s0 >= cap0, cap: cap0, lost: true } : DG.applyTraining(def.stat, gameId, diff);
     DG.addNeeds({ happiness: 3, fullness: -3 });
     p.care.trains++; DG.state.counters.trainings++;
     DG.state.counters.gamesTried[gameId] = true;
@@ -1652,6 +1700,12 @@
     if (gameId === 'hurdles' && diff === 2 && !g.dead && g.flies >= HurdleCourse.butterflies) DG.unlock('allButterflies'); // every butterfly on Hard: +25 coins
     if (gameId === 'jumprope' && diff === 2 && !g.dead && g.fliesSeen > 0 && g.flies >= g.fliesSeen) DG.unlock('ropeButterflies'); // every butterfly on Hard: +25 coins
     if (gameId === 'balance' && diff === 2 && g.spawned > 0 && g.got >= g.spawned - g.stars.length) DG.unlock('balanceButterflies'); // every butterfly on Hard (the ones still floating at the end don't count): +25 coins
+    // caught every butterfly (or golden pea) this round, on any difficulty: +2 coins (on top of any trophy)
+    const allCaught = gameId === 'hurdles' ? !g.dead && g.flies >= HurdleCourse.butterflies
+      : gameId === 'jumprope' ? !g.dead && g.fliesSeen > 0 && g.flies >= g.fliesSeen
+      : gameId === 'balance' ? g.spawned > 0 && g.got >= g.spawned - g.stars.length
+      : gameId === 'peadodge' ? !g.dead && g.goldsSeen > 0 && g.golds >= g.goldsSeen : false;
+    if (allCaught) { DG.addCoins(2); DG.save(); }
     DG.audio.play(tier === 2 ? 'levelup' : 'fanfare');
     DG.draw.confetti(parts, W / 2, H / 2, tier === 2 ? 60 : 25);
     const titles = ['Nice effort! 💪', 'Good work! 🌟', 'GREAT job! 🏅'];
@@ -1663,8 +1717,9 @@
       <div class="stat-row result-row"><span class="stat-name">${st.icon} ${st.name}</span>
         <div class="bar"><div class="bar-fill" id="t-resbar" style="width:${(res.before / res.cap) * 100}%;background:${st.color}"></div></div>
         <b>${Math.floor(res.after)}<small>/${res.cap}</small></b></div>
-      <p class="gain">${res.gain > 0 ? `+${res.gain} ${st.name}! 🎉 Come back tomorrow to train again.`
+      <p class="gain">${res.lost ? `You lost the match, so no ${st.name} this time. Win 2 rounds to earn it!` : res.gain > 0 ? `+${res.gain} ${st.name}! 🎉 Come back tomorrow to train again.`
         : res.already ? `You've already trained ${st.name} with this game today. Come back tomorrow! 🌙` : ''}</p>
+      ${allCaught ? `<p class="gain">${gameId === 'peadodge' ? '✨ Every golden pea' : '🦋 Every butterfly'} caught! <b>+2 🪙</b></p>` : ''}
       ${res.capped ? `<p class="note">🌱 ${st.name} has reached the cap for the ${DG.STAGES[DG.stageIndex()].name} stage. Growing bigger raises the cap!</p>` : ''}
       <div class="btn-row">
         <button class="btn primary" id="t-again">Play again <small>⚡${DIFFS[diff].cost}</small></button>

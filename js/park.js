@@ -590,14 +590,14 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
   DG.Pickleball = { open, chat, drawPaddle, PICKLES, picklesFace, fade, jittery, shake, giveCoffee };
 })(window.DG);
 
-/* My Pet Dumpling: Footy with Messy on the park pitch. 4-a-side (a goalie and three outfielders each, in a 2-1), 90 seconds.
+/* My Pet Dumpling: Footy with Messy on the park pitch. 4-a-side (a goalie and three outfielders each, in a 2-1), 2 minutes.
    You play up front with Pip, Momo at the back, Moss in goal. Messy and Crumb up front, Sprout at the back, and Bun in goal.
    Pitch space: x runs across (-HW..HW), y runs down the pitch (0 = Messy's goal line at the top, L = your goal line
    at the bottom), z is height. You attack up the screen. Everything is drawn in code: any draw* function can be
    swapped for art later. */
 (function (DG) {
   const TAU = Math.PI * 2;
-  const HW = 15, L = 58, GOAL_W = 8, GOAL_H = 2.3, GOAL_D = 1.6, BOX_W = 17, BOX_D = 6.9, CIRCLE_R = 4.4, GAME_T = 90;
+  const HW = 15, L = 58, GOAL_W = 8, GOAL_H = 2.3, GOAL_D = 1.6, BOX_W = 17, BOX_D = 6.9, CIRCLE_R = 4.4, GAME_T = 120;
   const GRAV = 26, SIZE = 2.7, TILT = 0.8;
   const SPD = { you: 8.7, mate: 7.2, opp: 7.0, gk: 7.2 };
   const TEAM_COL = ['#3b82f6', '#ff7a3d'];
@@ -1270,7 +1270,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       ctx.textAlign = 'center'; ctx.fillStyle = '#7a5a3a'; ctx.font = '600 11px Fredoka, sans-serif';
       ctx.fillText('YOU', x0 + w * 0.17, y0 + 15); ctx.fillText('MESSY', x0 + w * 0.83, y0 + 15);
       ctx.font = '700 22px Fredoka, sans-serif'; ctx.fillStyle = TEAM_COL[0]; ctx.fillText(G.score[0], x0 + w * 0.17, y0 + 38); ctx.fillStyle = TEAM_COL[1]; ctx.fillText(G.score[1], x0 + w * 0.83, y0 + 38);
-      const t = Math.ceil(G.time), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
+      const t = Math.min(GAME_T, Math.floor(GAME_T - G.time)), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
       ctx.fillStyle = G.time < 10 && G.phase === 'play' && (G.t % 1) < 0.5 ? '#e0533a' : '#5a3a22'; ctx.font = '700 20px Fredoka, sans-serif'; ctx.fillText(`${mm}:${ss}`, x0 + w / 2, y0 + 30);
       if (G.msgT > 0) {
         ctx.globalAlpha = Math.min(1, G.msgT * 3); ctx.font = `700 ${G.big ? 34 : 22}px Fredoka, sans-serif`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(60,30,10,0.55)'; ctx.fillStyle = '#fff';
@@ -2016,7 +2016,10 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       g.strokeStyle = '#2f6fd6'; g.lineWidth = Math.max(2, u * 0.12); g.beginPath(); g.ellipse(x, seatY - s * 0.12, u * 0.92, u * 0.2, 0, 0.05 * Math.PI, 0.95 * Math.PI); g.stroke();
       g.fillStyle = '#c9ced6'; g.strokeStyle = '#6b7280'; g.lineWidth = Math.max(1, u * 0.04); g.beginPath(); g.ellipse(x, seatY - s * 0.12 + u * 0.15, u * 0.1, u * 0.14, 0, 0, TAU); g.fill(); g.stroke();
       g.restore();
-      if (Math.abs(v) > 0.92 && Math.floor(S.t * 2 + ln.ph) % 3 === 0) { g.font = `700 ${Math.round(s * 0.32)}px Fredoka, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(60,35,15,0.6)'; g.lineWidth = 3; g.strokeText('Wheee!', x, seatY - s * 1.05); g.fillText('Wheee!', x, seatY - s * 1.05); }
+      // says it once, the first time you see it swing high, and the word stays a few seconds before fading
+      if (ln.weeT == null && Math.abs(v) > 0.92) ln.weeT = S.t;
+      const wa = ln.weeT == null ? 0 : S.t - ln.weeT;
+      if (ln.weeT != null && wa < 3) { g.save(); g.globalAlpha = Math.min(1, wa * 6, (3 - wa) / 0.5); g.font = `700 ${Math.round(s * 0.32)}px Fredoka, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(60,35,15,0.6)'; g.lineWidth = 3; const wy = seatY - s * 1.05 - wa * s * 0.06; g.strokeText('Wheee!', x, wy); g.fillText('Wheee!', x, wy); g.restore(); }
     }
     let topImg, poleImg, clothImg; const climbPic = (k) => { const src = asset(k); return src ? Object.assign(new Image(), { src }) : null; };
     function drawSummit(g, topY) { // the painted clifftop crowning the wall, and the flag in the middle of it
