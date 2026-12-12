@@ -152,12 +152,12 @@
   }
   /** The Rolling Pea in Steamer Balance (Pea Dodge's rolling sprite), drawn in the lid's tipped frame: x along the
       lid, y its top surface, D its size. Before it rolls on, a flashing warning at the side it comes from. */
-  function sbPea(g, L, y, D) {
-    const q = g.pea; if (!q) return;
+  function sbPea(g, L, y, D) { (g.pl || []).forEach((q) => sbPea1(q, L, y, D)); }
+  function sbPea1(q, L, y, D) {
     if (q.t < q.warn) {
       const a = 0.5 + 0.5 * Math.abs(Math.sin(T * 10)), x = -q.dir * (L * 1.12);
       ctx.save(); ctx.globalAlpha = a; ctx.font = `800 ${Math.round(D * 0.42)}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = D * 0.12; ctx.strokeStyle = '#fff';
-      ctx.strokeText('🟢 Rolling pea!', x * 0.55, y - D * 2.6); ctx.fillStyle = '#3f8a2a'; ctx.fillText('🟢 Rolling pea!', x * 0.55, y - D * 2.6); ctx.restore();
+      const w = q.two ? '🟢 Peas!' : '🟢 Rolling pea!'; ctx.strokeText(w, x * 0.55, y - D * 2.6); ctx.fillStyle = '#3f8a2a'; ctx.fillText(w, x * 0.55, y - D * 2.6); ctx.restore();
       return;
     }
     const im = PD.pea_roll, cx = q.x * L, cy = y - D * 0.42, rot = (q.x * L) / (D / 2);
@@ -1209,7 +1209,7 @@
       create(d) {
         const g = { t: 0, x: 0, vx: 0, ang: 0, amp: [0.16, 0.22, 0.28][d], falls: 0, fallT: 0, stars: [], starT: 0.8, spawned: 0,
           got: 0, center: 0, score: 0, ph: Math.random() * 6, steer: 0, tilt: 0, zone: [0.26, 0.2, 0.15][d],
-          gust: null, gustT: [6, 4.5, 3.5][d], gusts: 0, pea: null, peaT: [8, 6.5, 3.5][d], peas: 0, bonks: 0 };
+          gust: null, gustT: [6, 4.5, 3.5][d], gusts: 0, pl: [], peaT: [8, 6.5, 3.5][d], peas: 0, bonks: 0 };
         const geo = () => { // on phones the plank sits where it is in the kitchen picture
           if (PT && sbReady()) { const m = sbMap(); return { px: m.x(428), py: m.y(899), L: (375 * m.s) / 1.077, art: m }; }
           return { px: W / 2, py: PT ? H * 0.56 : 300, L: PT ? W * 0.39 : 260 };
@@ -1223,8 +1223,8 @@
           const w = 1 + g.t / 60, f = 1 + g.t / 120; // the wobble grows and quickens as the round goes on
           g.ang = g.amp * w * (Math.sin(g.t * 1.25 * f + g.ph) * 0.55 + Math.sin(g.t * 2.6 * f + 1.3) * 0.3 + Math.sin(g.t * 4.1 + 0.4) * 0.15);
           // the Rolling Pea: rolls across the lid, its weight tipping the lid toward wherever it is; jump over it or get bonked
-          if (g.pea) {
-            const q = g.pea; q.t += dt;
+          if (g.pl.length) g.pl.forEach((q) => {
+            q.t += dt;
             if (q.t >= q.warn) {
               q.x += (q.dir * q.v + Math.sin(g.ang) * 0.5) * dt;
               g.ang += clamp(q.x, -1, 1) * [0.07, 0.09, 0.11][d];
@@ -1233,9 +1233,16 @@
                 if (air > 0.22) { q.over = true; pop('Jumped it!', '#3f8a2a', geo().px + g.x * geo().L, geo().py - 140); sfx('perfect'); }
                 else { q.hit = true; g.bonks++; g.vx += q.dir * [1.9, 2.3, 2.7][d]; pop('Bonk! 🟢', '#e8607a', geo().px + g.x * geo().L, geo().py - 120); sfx('hit'); }
               }
-              if (Math.abs(q.x) > 1.3) { g.pea = null; g.peaT = [7.5, 6, 2.6][d] * (0.8 + Math.random() * 0.4); }
+              if (Math.abs(q.x) > 1.3) q.done = true;
             }
-          } else if (g.t > 4 && !g.gust && (g.peaT -= dt) <= 0) { const dir = g.peaDir = g.peaDir ? -g.peaDir : (Math.random() < 0.5 ? -1 : 1); g.pea = { x: -dir * 1.25, dir, v: [0.55, 0.7, 0.85][d], t: 0, warn: 0.9 }; g.peas++; }
+          });
+          if (g.pl.length && g.pl.every((q) => q.done)) { g.pl = []; g.peaT = [7.5, 6, 2.6][d] * (0.8 + Math.random() * 0.4); }
+          else if (!g.pl.length && g.t > 4 && !g.gust && (g.peaT -= dt) <= 0) {
+            const dir = g.peaDir = g.peaDir ? -g.peaDir : (Math.random() < 0.5 ? -1 : 1), v = [0.55, 0.7, 0.85][d];
+            if (d === 2 && g.t > 15 && Math.random() < 0.45) { // later on Hard: sometimes two at once, one from each side
+              g.pl = [{ x: -1.25, dir: 1, v, t: 0, warn: 1.1, two: true }, { x: 1.25, dir: -1, v, t: 0, warn: 1.1, two: true }]; g.peas += 2;
+            } else { g.pl = [{ x: -dir * 1.25, dir, v, t: 0, warn: 0.9 }]; g.peas++; }
+          }
           g.starT -= dt;
           if (g.starT <= 0) {
             g.starT = [1.5, 1.3, 1.1][d];
@@ -1260,7 +1267,7 @@
               }
             }
             if (g.gust.t > 1.4) { g.gust = null; g.gustT = [5.5, 4.2, 3.2][d] * (0.75 + Math.random() * 0.5); }
-          } else if (g.t > 3 && !(g.pea && Math.abs(g.pea.x) < 1.25) && (g.gustT -= dt) <= 0) g.gust = { dir: Math.random() < 0.5 ? -1 : 1, t: 0 };
+          } else if (g.t > 3 && !g.pl.length && (g.gustT -= dt) <= 0) g.gust = { dir: Math.random() < 0.5 ? -1 : 1, t: 0 };
           g.stars.forEach((s) => (s.life -= dt));
           g.stars = g.stars.filter((s) => s.life > 0);
           if (g.fallT > 0) { g.fallT -= dt; if (g.fallT <= 0) { g.x = 0; g.vx = 0; } return; }
@@ -1626,6 +1633,7 @@
     ov.innerHTML = `<div class="ov-card"><h2>${def.icon} ${def.name}</h2><p class="stat-chip" style="background:${st.color}">${st.icon} Trains ${st.name}</p>
       ${DG.howTo && DG.howTo.has(gameId) ? `<p>${def.desc}</p><button class="btn small ghost" id="t-how">❓ How to play</button>` : `<p>${def.how}</p>`}
       ${def.tilt && tiltSupported() ? `<button class="btn small tilt-btn ${tiltOn() ? 'on' : ''}" id="t-tilt">📱 Phone tilt: <b>${tiltOn() ? 'On' : 'Off'}</b></button>` : ''}
+      ${DG.neglected() ? `<p class="t-unwell">😴 ${DG.ui.esc(DG.pet().name)} isn't feeling great: every need is under 20, so this round won't earn any ${st.name}. Look after them first!</p>` : ''}
       <p class="fine">Uses ⚡${DIFFS[diff].cost} energy · ${def.noTimer ? 'no time limit' : `${def.duration} seconds`}</p>
       <button class="btn primary big" id="t-go">Start!</button></div>`;
     ov.querySelector('#t-go').onclick = begin;
@@ -1688,8 +1696,8 @@
     const p = DG.pet(), st = DG.STAT_INFO[def.stat];
     const perf = clamp(g.perf(), 0, 1);
     const tier = perf >= 0.75 ? 2 : perf >= 0.45 ? 1 : 0;
-    const lostMatch = !!g.matchLost, cap0 = DG.statCap(), s0 = p.stats[def.stat];
-    const res = lostMatch ? { before: s0, after: s0, gain: 0, already: false, capped: s0 >= cap0, cap: cap0, lost: true } : DG.applyTraining(def.stat, gameId, diff);
+    const lostMatch = !!g.matchLost, unwell = DG.neglected(), cap0 = DG.statCap(), s0 = p.stats[def.stat];
+    const res = lostMatch || unwell ? { before: s0, after: s0, gain: 0, already: false, capped: s0 >= cap0, cap: cap0, lost: lostMatch, unwell: !lostMatch && unwell } : DG.applyTraining(def.stat, gameId, diff);
     DG.addNeeds({ happiness: 3, fullness: -3 });
     p.care.trains++; DG.state.counters.trainings++;
     DG.state.counters.gamesTried[gameId] = true;
@@ -1717,7 +1725,7 @@
       <div class="stat-row result-row"><span class="stat-name">${st.icon} ${st.name}</span>
         <div class="bar"><div class="bar-fill" id="t-resbar" style="width:${(res.before / res.cap) * 100}%;background:${st.color}"></div></div>
         <b>${Math.floor(res.after)}<small>/${res.cap}</small></b></div>
-      <p class="gain">${res.lost ? `You lost the match, so no ${st.name} this time. Win 2 rounds to earn it!` : res.gain > 0 ? `+${res.gain} ${st.name}! 🎉 Come back tomorrow to train again.`
+      <p class="gain">${res.unwell ? `😴 ${DG.ui.esc(p.name)} is too worn out to learn anything. Bring every need back up (feed, play, rest and bathe), then train again for ${st.name}!` : res.lost ? `You lost the match, so no ${st.name} this time. Win 2 rounds to earn it!` : res.gain > 0 ? `+${res.gain} ${st.name}! 🎉 Come back tomorrow to train again.`
         : res.already ? `You've already trained ${st.name} with this game today. Come back tomorrow! 🌙` : ''}</p>
       ${allCaught ? `<p class="gain">${gameId === 'peadodge' ? '✨ Every golden pea' : '🦋 Every butterfly'} caught! <b>+2 🪙</b></p>` : ''}
       ${res.capped ? `<p class="note">🌱 ${st.name} has reached the cap for the ${DG.STAGES[DG.stageIndex()].name} stage. Growing bigger raises the cap!</p>` : ''}

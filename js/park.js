@@ -4,7 +4,7 @@ window.DG_ASSETS = window.DG_ASSETS || {};
 Object.entries({
   'img/park/pb_bg.webp': 'img/park/pb_bg.webp?v=2',
   'img/park/pb_net.webp': 'img/park/pb_net.webp?v=1',
-  'img/park/park_bg.webp': 'img/park/park_bg.webp?v=8',
+  'img/park/park_bg.webp': 'img/park/park_bg.webp?v=13',
   'img/park/flag.webp': 'img/park/flag.webp?v=1',
   'img/park/goal_far.webp': 'img/park/goal_far.webp?v=1',
   'img/park/goal_far_net.webp': 'img/park/goal_far_net.webp?v=1',
@@ -13,14 +13,14 @@ Object.entries({
   'img/park/bench_l.webp': 'img/park/bench_l.webp?v=1',
   'img/park/bench_r.webp': 'img/park/bench_r.webp?v=1',
   'img/park/bridge_rail.webp': 'img/park/bridge_rail.webp?v=1',
-  'img/park/playground.webp': 'img/park/playground.webp?v=1',
+  'img/park/playground.webp': 'img/park/playground.webp?v=5',
   'img/park/goal_near.webp': 'img/park/goal_near.webp?v=1',
   'img/park/flag_zip_l.webp': 'img/park/flag_zip_l.webp?v=1',
   'img/park/flag_zip_r.webp': 'img/park/flag_zip_r.webp?v=1',
   'img/park/swing_seat.webp': 'img/park/swing_seat.webp?v=2',
   'img/park/zip_seat.webp': 'img/park/zip_seat.webp?v=2',
-  'img/park/park_walk.png': 'img/park/park_walk.png?v=1',
-  'img/park/park_water.png': 'img/park/park_water.png?v=1',
+  'img/park/park_walk.png': 'img/park/park_walk.png?v=2',
+  'img/park/park_water.png': 'img/park/park_water.png?v=2',
   'img/park/ic_pickle.webp': 'img/park/ic_pickle.webp?v=1',
   'img/park/ic_footy.webp': 'img/park/ic_footy.webp?v=1',
   'img/park/ic_climb.webp': 'img/park/ic_climb.webp?v=1',
@@ -292,8 +292,8 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       let tv = rand(0.06, 0.32), pace = Math.min(2.7, 1.75 + G.rally * 0.06), apex, L2;
       const spin = Math.random() < 0.45 ? { side: rand(-0.7, 0.7), top: pick([-0.7, 0, 0.7]) } : { side: 0, top: 0 };
       if (o.serve) { tu = Math.sign(-opp.u) * rand(0.2, 0.8); tv = rand(0.06, 0.3); pace = 1.55; spin.side *= 0.5; }
-      else if (o.smash) { pace = 3.1; apex = 0.22; tv = rand(0.1, 0.3); say(opp, 'Smash!', 1); }
-      else if (Math.random() < 0.045 + (o.weak ? 0.045 : 0)) { // going for a winner, away from you
+      else if (o.smash && !wired) { pace = 3.1; apex = 0.22; tv = rand(0.1, 0.3); say(opp, 'Smash!', 1); }
+      else if (!wired && Math.random() < 0.045 + (o.weak ? 0.045 : 0)) { // going for a winner, away from you (not with the coffee jitters)
         const away = you.u > 0 ? -1 : 1; tu = away * rand(0.82, 0.96);
         if (Math.random() < 0.6) { tv = rand(0.06, 0.18); pace = rand(2.8, 3.1); } else { tu = away * rand(0.9, 0.98); tv = rand(0.3, 0.38); pace = 2.6; apex = 0.2; L2 = 0.24; } // a deep drive or a sharp short angle
         spin.side = away * 0.5; say(opp, pick(['Hi-yah!', 'Try this!', 'Pickle power!']), 1);
@@ -2164,7 +2164,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
    World units: the park picture is 2000 x 667 (drawn from a 4000 x 1333 painting). */
 (function (DG) {
   const TAU = Math.PI * 2;
-  const AW = 2000, AH = 667;
+  const AW = 2000, AH = 640; // (the picture stops just below the button bar; you can't walk under the buttons)
   const ASSET = (f) => (window.DG_ASSETS && window.DG_ASSETS[`img/park/${f}`]) || `img/park/${f}`;
   const PET_SIZE = 34, VIEW_H = 580; // a little closer in than the town, with a bit of the park around you
   const petSize = () => PET_SIZE * (DG.stageScale ? DG.stageScale() : 0.8) / 0.8;

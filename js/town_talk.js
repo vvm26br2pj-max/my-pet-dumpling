@@ -102,7 +102,6 @@
     'I\'m not lazy. I\'m just conserving filling.',
     'I\'m in pretty good shape. Round is a shape.',
     'I tried jogging yesterday. Never again.',
-    'I\'d give you a hug, but I haven\'t got arms.',
     'I\'m not short. I\'m travel-sized.',
     'My doctor says I need to stop rolling downhill.',
     'I have absolutely no idea what I\'m doing, but I\'m enjoying it.',

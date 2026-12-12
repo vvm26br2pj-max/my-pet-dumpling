@@ -175,7 +175,6 @@ window.DG = window.DG || {};
   DG.CURTAINS = {
     classic:  { name: 'Classic' },
     sprig:    { name: 'Leafy Sprigs' },
-    stripe:   { name: 'Blue Stripes' },
     gingham:  { name: 'Sunny Gingham' },
     starry:   { name: 'Starry Teal' },
     cabin:    { name: 'Cosy Stripes' },
@@ -186,6 +185,10 @@ window.DG = window.DG || {};
     tweed:    { name: 'Grey Tweed' },
     mustard:  { name: 'Mustard' },
     peaks:    { name: 'Mountain Peaks' },
+    blossom:  { name: 'Lilac Blossom' },
+    sage:     { name: 'Sage Floral' },
+    lace:     { name: 'Cream Lace' },
+    pinkcheck: { name: 'Pink Gingham' },
   };
 
   DG.FOODS = {

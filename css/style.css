@@ -2873,3 +2873,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 /* the 'can't grow' warning when a need is under 20 */
 .low-need-note { margin: 10px 0 2px; padding: 9px 12px; border-radius: 14px; background: #fff0e6; border: 2px solid #f2a072; color: #8a3a14; font-weight: 700; line-height: 1.35; text-align: center; }
+/* the food menu's "Have" count gives a little pop when you buy one */
+.fd-have b.fd-bump { display: inline-block; animation: fdBump 0.35s ease-out; }
+@keyframes fdBump { 0% { transform: scale(1); } 40% { transform: scale(1.5); color: #2a9d6f; } 100% { transform: scale(1); } }
+/* all needs under 20: the "not feeling great" notes */
+.a-unwell { display: block; color: #ffd27a; font-weight: 700; }
+.t-unwell { background: #fff3d6; border: 2px solid #f0c060; border-radius: 12px; padding: 8px 10px; color: #7a4a10; font-weight: 600; font-size: 0.9em; }

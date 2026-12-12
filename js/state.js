@@ -308,6 +308,10 @@
     const n = DG.pet().needs;
     for (const k in n) n[k] = Math.max(0, Math.min(100, n[k]));
   };
+  /** Every need under 20: your dumpling feels poorly. Training earns no skill points, it fights at 75% power,
+      and it looks glum at home, until you care for it (any need back to 20 or more lifts it). */
+  DG.neglected = function () { const p = DG.pet && DG.pet(); if (!p || !p.needs) return false; return ['fullness', 'happiness', 'energy', 'cleanliness'].every((k) => (p.needs[k] || 0) < DG.GROWTH_FREEZE); };
+  DG.UNWELL_POWER = 0.75;
   DG.addNeeds = function (delta) {
     const n = DG.pet().needs;
     for (const k in delta) n[k] = (n[k] || 0) + delta[k];
@@ -380,6 +384,7 @@
   DG.mood = function () {
     const p = DG.pet(), n = p.needs;
     if (p.asleep) return 'sleeping';
+    if (DG.neglected()) return 'sad'; // every need under 20: droopy
     if (n.energy < 22) return 'sleepy';
     if (n.fullness < 22) return 'grumpy';
     if (n.happiness < 25) return 'sad';

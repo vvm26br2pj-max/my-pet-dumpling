@@ -261,7 +261,14 @@
         fit(); el.querySelectorAll('.fd-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
         el.querySelectorAll('[data-feed]').forEach((b) => (b.onclick = () => { if (DG.Home.feed(b.dataset.feed)) cl(); }));
         el.querySelectorAll('[data-grow]').forEach((b) => (b.onclick = () => { if (DG.Home.feedProduce(b.dataset.grow)) cl(); }));
-        el.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { if (buy('food', b.dataset.buy)) { cl(); feed(); } }));
+        el.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { // bought: just update the counts and buttons (the menu stays put)
+          if (!buy('food', b.dataset.buy)) return;
+          const inv2 = DG.state.inventory.food, c2 = DG.state.coins;
+          ids.forEach((id) => { const f = DG.FOODS[id], cd = el.querySelector(`.fd-card.fd-${id}`); if (!cd || f.free) return;
+            cd.querySelector('.fd-have b').textContent = inv2[id] || 0; cd.querySelector('[data-feed]').disabled = !inv2[id];
+            const bb = cd.querySelector('[data-buy]'); if (bb) bb.disabled = c2 < f.price; });
+          const h = el.querySelector(`.fd-card.fd-${b.dataset.buy} .fd-have b`); if (h) { h.classList.remove('fd-bump'); void h.offsetWidth; h.classList.add('fd-bump'); }
+        }));
       },
     });
     return close;
@@ -490,7 +497,7 @@
             <label class="cl-name"><span aria-hidden="true">✏️</span><input id="cl-name" maxlength="14" value="${esc(p.name)}" autocomplete="off" enterkeyhint="done" aria-label="Your dumpling's name"></label></div>
           <div class="dc-tabs cl-tabs">${Object.entries(TABS).map(([k, x]) => `<button class="dc-tab ${k === tab ? 'on' : ''}" data-tab="${k}"><span>${img(k)}</span>${x.label}</button>`).join('')}</div>
           <div class="dc-panel" id="cl-panel"></div>
-          <div class="dc-foot"><button class="dc-shop" id="cl-shop">${img('shop')} Shop Outfits</button><button class="dc-done" id="cl-done">Done</button></div>
+          <div class="dc-foot"><button class="dc-shop" id="cl-shop">${img('shop')} Shop</button><button class="dc-done" id="cl-done">Done</button></div>
         </div>`,
       onClose() { cancelAnimationFrame(raf); DG.save(); if (DG.Home) DG.Home.renderHud(); },
       onOpen(el, close) {

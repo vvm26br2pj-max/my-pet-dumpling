@@ -315,8 +315,9 @@
   }
   function baoShading(ctx, u, col) {
     // warm golden rim just inside the outline
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.lineWidth = 0.2 * u; ctx.strokeStyle = mix(col.base, '#f0b860', 0.55);
-    ctx.filter = `blur(${Math.max(1, 0.05 * u)}px)`; bodyPath(ctx, 'bao', u); ctx.stroke(); ctx.restore();
+    // (a few soft strokes, widest and faintest first, stand in for a blur: a canvas blur is very slow on phones)
+    ctx.save(); ctx.strokeStyle = mix(col.base, '#f0b860', 0.55); ctx.lineJoin = 'round'; bodyPath(ctx, 'bao', u);
+    [[0.3, 0.1], [0.22, 0.12], [0.14, 0.14]].forEach(([w, a]) => { ctx.globalAlpha = a; ctx.lineWidth = w * u; ctx.stroke(); }); ctx.restore();
     // soft base shadow and glossy highlights
     const bg = ctx.createLinearGradient(0, -0.35 * u, 0, 0.05 * u);
     bg.addColorStop(0, 'rgba(170,110,50,0)'); bg.addColorStop(1, 'rgba(170,110,50,0.16)');
@@ -1269,7 +1270,7 @@
     const b = abox('rug'); ctx.drawImage(cv, b.x, b.y, b.w, b.h);
   }
   const CUR = {};
-  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=${/_day$/.test(n) ? 3 : 3}`; } return im && im.complete && im.naturalWidth ? im : null; };
+  const curImg = (n) => { let im = CUR[n]; if (!im && typeof Image !== 'undefined') { im = CUR[n] = new Image(); im.decoding = 'async'; im.src = (window.DG_ASSETS && window.DG_ASSETS[`img/r2_cur_${n}.webp`]) || `img/r2_cur_${n}.webp?v=5`; } return im && im.complete && im.naturalWidth ? im : null; };
   /** The window with the curtains chosen in Decorate (day art, the night one fading in). False if it isn't ready, so the usual window shows. */
   function atticCurtains(ctx, id, night) {
     if (!id || id === 'classic' || !DG.CURTAINS || !DG.CURTAINS[id]) return false;
@@ -1279,7 +1280,7 @@
     if (night > 0.01) { ctx.save(); ctx.globalAlpha = Math.min(1, night); ctx.drawImage(nt, x, y, w, h); ctx.restore(); }
     return true;
   }
-  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=3`);
+  DG.curtainSrc = (id) => (id === 'classic' ? 'img/r2_window.webp?v=6' : `img/r2_cur_${id}_day.webp?v=5`);
   /** Door / window for the time of day: the night art fades in over the day one. */
   function atticVariant(ctx, n, night) {
     const b = aput(ctx, n);

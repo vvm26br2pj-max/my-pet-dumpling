@@ -83,6 +83,28 @@
     if (grid) return;
     GW = Math.ceil(WK.w / GS); GH = Math.ceil(WK.h / GS); grid = new Uint8Array(GW * GH);
     for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) grid[y * GW + x] = free(WK.x + x * GS + GS / 2, WK.y + y * GS + GS / 2) ? 1 : 0;
+    // keep only the main stretch of paving: little cut-off pockets (behind a lamp post, between a bench and a planter) would trap you
+    const lab = new Int32Array(GW * GH), sizes = [0]; let best = 0;
+    for (let i = 0; i < grid.length; i++) {
+      if (!grid[i] || lab[i]) continue;
+      const id = sizes.length, st = [i]; lab[i] = id; let n = 0;
+      while (st.length) { const k = st.pop(); n++; const x = k % GW, y = (k / GW) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+          const j = ny * GW + nx; if (grid[j] && !lab[j] && !(dx && dy && (!grid[y * GW + nx] || !grid[ny * GW + x]))) { lab[j] = id; st.push(j); } } }
+      sizes.push(n); if (n > sizes[best] || !best) best = id;
+    }
+    for (let i = 0; i < grid.length; i++) if (lab[i] !== best) grid[i] = 0;
+  }
+  /** The closest spot on the main paving you can walk anywhere from. */
+  function nearestReach(x, y) {
+    buildGrid();
+    const cx = Math.floor((x - WK.x) / GS), cy = Math.floor((y - WK.y) / GS);
+    for (let r = 0; r < 60; r++) { let bestD = Infinity, out = null;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || !grid[ny * GW + nx]) continue;
+        const d = dx * dx + dy * dy; if (d < bestD) { bestD = d; out = { x: WK.x + nx * GS + GS / 2, y: WK.y + ny * GS + GS / 2 }; } }
+      if (out) return out; }
+    return null;
   }
   function lineFree(a, b) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3);
@@ -159,6 +181,10 @@
       const t = nearestFree(x, y); if (!t) return;
       let route = findPath({ x: pet.x, y: pet.y }, t);
       if (!route) { const f = nearestFree(pet.x, pet.y); if (f) { route = findPath(f, t); if (route) route.unshift(f); } } // stuck on a blocked spot: step off it first
+      if (!route) { // still nowhere to go: you (or where you tapped) are in a cut-off pocket. Hop out onto the main paving and go from there
+        const f = nearestReach(pet.x, pet.y), g2 = nearestReach(t.x, t.y);
+        if (f && g2) { route = findPath(f, g2); if (route) route.unshift(f); }
+      }
       if (!route) return;
       pet.path = route; pet.tx = route[0].x; pet.ty = route[0].y; pet.walking = true; pet.onArrive = cb || null;
     }

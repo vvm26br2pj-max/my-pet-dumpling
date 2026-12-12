@@ -1364,7 +1364,7 @@
     // walking
     if (P.walking) {
       const dx = P.tx - P.x, dy = P.ty - P.y, d = Math.hypot(dx, dy);
-      const sp = 190 * (0.8 + DG.stage().scale * 0.3);
+      const sp = 190 * (0.8 + DG.stage().scale * 0.3) * (DG.neglected() ? 0.55 : 1); // feeling poorly: a slow, sad shuffle
       if (d < 4 && P.path && P.path.length) { const nx = P.path.shift(); P.x = P.tx; P.y = P.ty; P.tx = nx.x; P.ty = nx.y; } // round the corner
       else if (d < 4) {
         P.walking = false; P.x = P.tx; P.y = P.ty;
@@ -1510,6 +1510,19 @@
       drum: play && play.toy === 'drum' && !P.walking ? { hit: play.drum.hit, side: play.drum.side } : null,
     });
     if (n.cleanliness < 35) drawStink(P.x, P.y - P.hop, s, n.cleanliness);
+    if (DG.neglected() && !play) drawRainCloud(P.x, P.y - P.hop - s * 1.25, s);
+  }
+  /** Every need under 20: a little grey cloud drizzles over your dumpling until you look after it. */
+  function drawRainCloud(x, y, s) {
+    const w = Math.max(46, s * 0.7), bob = Math.sin(T * 1.4) * 3;
+    ctx.save(); ctx.translate(x, y + bob);
+    ctx.strokeStyle = 'rgba(120,160,210,0.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const ph = (T * 1.6 + i * 0.37) % 1, dx = (i - 2) * w * 0.17, dy = w * 0.18 + ph * w * 0.55;
+      ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx - 2, dy + 7); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const puff = (px, py, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); };
+    [['#8d96a3', 0], ['#a9b1bc', -2]].forEach(([c, o]) => { puff(-w * 0.28, o + 2, w * 0.2, c); puff(0, o - w * 0.08, w * 0.26, c); puff(w * 0.28, o + 2, w * 0.2, c); ctx.fillRect(-w * 0.28, o, w * 0.56, w * 0.2); });
+    ctx.restore();
   }
   /** Little flies buzzing around a dirty dumpling (no stink lines). Painted sprite: 3 wing frames in one strip. */
   const FLY = (() => { if (typeof Image === 'undefined') return null; const im = new Image(); im.decoding = 'async';

@@ -273,7 +273,7 @@
     return {
       isPlayer: true, name: p.name, shape: p.type, hex: DG.lookColors(p.type, p.look).hex, accessory: p.accessory, trait: DG.traitShown(p), look: p.look, colors2d: null,
       stats, stageIdx, bonus: practice ? null : p.foodBonus && p.foodBonus.type, cozy: DG.cozy(), moves,
-      canSpecial: stageIdx >= 2, canMove2: stageIdx >= 3, canUlt: stageIdx >= 4,
+      canSpecial: stageIdx >= 2, canMove2: stageIdx >= 3, canUlt: stageIdx >= 4, unwell: !practice && DG.neglected(),
     };
   }
   function oppDef(opp, pDef, practiceStyle) {
@@ -731,6 +731,7 @@
   function makeFighter(def, S) {
     const bs = DG.battleStats(def.stats, def.bonus, def.cozy);
     if (def.hpBonus) bs.maxHp += def.hpBonus; // e.g. the Grand Bao Champion is extra tough
+    if (def.unwell) bs.dmg *= DG.UNWELL_POWER; // every need under 20: not feeling great, so its hits are weaker
     const mesh = buildDumpling(def);
     mesh.g.scale.setScalar(S);
     scene.add(mesh.g);
@@ -3033,7 +3034,7 @@
     if (!stageEl) return;
     const side = (f, el) => {
       if (full || !el.firstChild) {
-        el.innerHTML = `<div class="a-name">${DG.ui.esc(f.name)} <small>${match.net ? (f === meF() ? 'You' : 'Friend') : f.isPlayer ? DG.STAGES[f.stageIdx].name : DG.STYLES[f.style].name}</small></div>
+        el.innerHTML = `<div class="a-name">${DG.ui.esc(f.name)} <small>${match.net ? (f === meF() ? 'You' : 'Friend') : f.isPlayer ? DG.STAGES[f.stageIdx].name : DG.STYLES[f.style].name}</small>${f.unwell ? ' <small class="a-unwell">😴 Not feeling great</small>' : ''}</div>
           <div class="a-bar hp"><i></i><em></em></div><div class="a-bar sta"><i></i></div>${f.canSpecial ? '<div class="a-bar sp"><i></i><b></b></div>' : ''}`;
       }
       const hpPct = (f.hp / f.maxHp) * 100;
