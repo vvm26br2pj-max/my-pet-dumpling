@@ -160,14 +160,14 @@
     wrap.className = 'yd-wrap tn-wrap';
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="Dumpling Town. Tap to walk; tap a building to visit it."></canvas>
       <div class="yd-top"><span class="yd-coins"><i class="dcoin"></i> <b>${DG.state.coins}</b></span></div>
-      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic" data-a="notice" aria-label="Open the Town Noticeboard"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_notice.webp']) || 'img/ic_notice.webp?v=1'}" alt=""><em class="yd-lbl">Noticeboard</em></button><button class="yd-ic" data-a="adopt" aria-label="Go to Dumpling Adoption"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_adopt.webp']) || 'img/ic_adopt.webp?v=1'}" alt=""><em class="yd-lbl">Adopt</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
+      <div class="yd-dock"><button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=2'}" alt=""><em class="yd-lbl">Home</em></button><button class="yd-ic" data-a="notice" aria-label="Open the Town Noticeboard"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_notice.webp']) || 'img/ic_notice.webp?v=1'}" alt=""><em class="yd-lbl">Noticeboard</em></button><button class="yd-ic" data-a="adopt" aria-label="Go to Dumpling Adoption"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_adopt.webp']) || 'img/ic_adopt.webp?v=1'}" alt=""><em class="yd-lbl">Adopt</em></button><button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button></div>`;
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('.yd-cv'), ctx = cv.getContext('2d');
     DG.audio.setTrack('walk');
 
     let W = 0, H = 0, S = 1;
     function resize() {
-      const dpr = window.dgDpr();
+      const dpr = window.dgSceneDpr();
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.max(W / AW, H / VIEW_H); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }

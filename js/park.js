@@ -708,7 +708,7 @@ DG.PARK_GAP = DG.slowFrames ? 31 : 15; // ms between frames
     function img(x, y) { const r = rowOf(y), l = geo.l0 + geo.ls * (r - geo.r0), rt = geo.x0r + geo.rs * (r - geo.r0), sx = (rt - l) / (2 * HW); return { c: l + (x + HW) * sx, r, sx }; }
     const cam = { x: 0, y: L / 2 }, camI = { x: 0, y: 0 };
     function resize() {
-      dpr = window.dgDpr ? window.dgDpr() : Math.min(DG.PARK_GAP > 20 ? 1.5 : 2, window.devicePixelRatio || 1); groundCache = null;
+      dpr = window.dgSceneDpr(); groundCache = null;
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // about 23 metres across on a phone (the pitch is wider, so it scrolls sideways a little too), never showing past the picture
       Z = Math.max(Math.min(W / 23, H / 24) / img(0, L / 2).sx, W / geo.w, H / geo.h);
@@ -2324,7 +2324,7 @@ DG.PARK_GAP = DG.slowFrames ? 31 : 15; // ms between frames
 
     let W = 0, H = 0, S = 1;
     function resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1); // at most 2× (a 3× iPhone would paint over twice the pixels for no visible gain)
+      const dpr = window.dgSceneDpr(); // at most 2× on phones (a 3× iPhone would paint over twice the pixels for no visible gain), 2.5× on an upright iPad
       W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.max(W / AW, H / VIEW_H); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }

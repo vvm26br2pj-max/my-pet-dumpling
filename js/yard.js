@@ -253,7 +253,7 @@
     wrap.innerHTML = `<canvas class="yd-cv" aria-label="My Yard. Tap to walk; tap a plot or tree spot to grow something."></canvas>
       <div class="yd-top"><span class="yd-coins"><i class="dcoin"></i> <b>0</b></span></div>
       <div class="yd-dock">
-        <button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=1'}" alt=""><em class="yd-lbl">Home</em></button>
+        <button class="yd-ic" data-a="home" aria-label="Go home"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/ic_house.webp']) || 'img/ic_house.webp?v=2'}" alt=""><em class="yd-lbl">Home</em></button>
         <button class="yd-ic yd-ic-map" data-a="map" aria-label="Open the map"><img src="${(window.DG_ASSETS && window.DG_ASSETS['img/icon_map.webp']) || 'img/icon_map.webp?v=1'}" alt=""><em class="yd-lbl">Map</em></button>
         <button class="yd-ic" data-a="produce" aria-label="Produce basket"><img src="${ASSET('icon_produce.webp')}" alt=""><span class="yd-badge" hidden></span><em class="yd-lbl">Produce</em></button>
         <button class="yd-ic" data-a="build" aria-label="Build"><img src="${ASSET('icon_hammer.webp')}" alt=""><em class="yd-lbl">Build</em></button>
@@ -272,7 +272,7 @@
 
     let W = 0, H = 0, S = 1;
     function resize() {
-      const dpr = window.dgDpr();
+      const dpr = window.dgSceneDpr();
       W = wrap.clientWidth; H = wrap.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.max(W / AW, H / AH); // fill the screen: on a phone this zooms right in on the lawn
