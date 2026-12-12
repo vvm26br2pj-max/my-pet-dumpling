@@ -245,17 +245,19 @@
         </div></div>`;
     };
     const close = DG.ui.modal({
-      cls: 'fd-modal', wide: true,
+      cls: 'fd-modal no-fit', wide: true, // no-fit: this menu sizes itself (food cards fit; garden produce may scroll)
       html: `<div class="fd">
           <div class="fd-sign"><span class="fd-bowl" aria-hidden="true">🍚</span><h2>What should we eat?</h2></div>
           <div class="fd-grid">${ids.map(card).join('')}</div>
           <div class="fd-garden"><h3>🧺 From your garden</h3>${grown.length ? `<div class="fd-g-row">${grown.map(gcard).join('')}</div>` : '<p class="fd-g-empty">Nothing picked yet. Grow food in your yard, then feed it here!</p>'}</div>
         </div>`,
       onOpen(el, cl) {
-        // shrink the whole menu to fit the screen, so it never needs scrolling
-        const box = el.querySelector('.fd'), fit = () => {
+        // shrink the menu so the food cards fit the screen (below the phone's clock/battery); garden produce may scroll below
+        const box = el.querySelector('.fd'), wrap = el.closest('.modal-wrap'), fit = () => {
           box.style.zoom = 1;
-          const need = box.offsetHeight + 46, room = ((window.visualViewport && window.visualViewport.height) || window.innerHeight) - 12;
+          const ws = wrap ? getComputedStyle(wrap) : null, pad = ws ? parseFloat(ws.paddingTop) + parseFloat(ws.paddingBottom) : 12;
+          const row = box.querySelector('.fd-g-row'), extra = row ? row.offsetHeight : 0;
+          const need = box.offsetHeight - extra + 40, room = ((window.visualViewport && window.visualViewport.height) || window.innerHeight) - pad;
           if (need > room) box.style.zoom = Math.max(0.6, room / need).toFixed(3);
         };
         fit(); el.querySelectorAll('.fd-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });

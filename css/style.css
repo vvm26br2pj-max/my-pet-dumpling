@@ -2893,3 +2893,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 #splash.live .splash-skip { opacity: 1; }
 @keyframes splashFailsafe { to { opacity: 0; visibility: hidden; } }
 .modal .copyright.st-links { margin-top: 16px; font-size: 0.9em; opacity: 1; } .modal .st-links a { color: #b5576a; font-weight: 700; }
+/* "None" accessory tile: pin the dashed box inside its button (Safari mis-sized it with width:100% in the grid and it spilled out) */
+.ad2-acc { position: relative; }
+.ad2-acc .ad2-none, .ad2-track .ad2-acc .ad2-none { position: absolute; inset: 22% 12%; width: auto; height: auto; max-height: none; aspect-ratio: auto; box-sizing: border-box; overflow: hidden; }
+/* feed menu: keep clear of the phone's status bar, and scroll when garden produce makes it taller than the screen */
+.modal-wrap:has(.fd-modal) { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.modal-wrap:has(.fd-modal) > .modal.fd-modal { flex-shrink: 0; }
