@@ -38,6 +38,7 @@
       else if (DG.Menus.lowNeedsWarning()) DG._holdMilestones = true; // opening the game with a need under 20: say growing has stopped
       if (DG.policeReturn) DG.policeReturn(info ? 2500 : 900); // closed the game while a hide-and-seeker had your coins
     } else DG.ui.show('adopt');
+    if (DG.iap) DG.iap.start(); // App Store app: local prices, and anything paid for but not yet delivered
 
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange', () => { if (document.hidden) DG.save(); else tick(); });

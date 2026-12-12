@@ -811,8 +811,12 @@
             <li><b>Rewards:</b> earn Dumpling Coins from battles, trophies and care challenges; spend them in the Shop. Each training game raises its skill once a day: Easy +1, Medium +2, Hard +3.</li>
             <li><b>Start over:</b> the 🐣 button at the bottom of Settings lets you adopt a brand new baby dumpling.</li>
           </ul></details>
-        <p class="save-note">💾 Your save lives in <b>this browser</b> on this device and is saved automatically. Clearing browser data or using a different browser starts fresh.</p>
+        ${DG.iap && DG.iap.native() ? `<p class="save-note">💾 Your dumpling is saved automatically on this device. Deleting the app deletes the save; anything you bought comes back with Restore purchases.</p>
+        <button class="btn ghost" id="st-restore">🛍️ Restore purchases</button>`
+        : '<p class="save-note">💾 Your save lives in <b>this browser</b> on this device and is saved automatically. Clearing browser data or using a different browser starts fresh.</p>'}
         ${DG.pet() ? '<button class="btn ghost start-over" id="st-restart">🐣 Start over with a new baby dumpling</button>' : ''}
+        <p class="copyright st-links">${(() => { const base = DG.iap && DG.iap.native() ? 'https://vvm26br2pj-max.github.io/my-pet-dumpling/' : ''; // the app opens these in Safari
+          return `<a href="${base}support.html" target="_blank" rel="noopener">Help &amp; about</a> · <a href="${base}privacy.html" target="_blank" rel="noopener">Privacy policy</a>`; })()}</p>
         <p class="copyright">My Pet Dumpling © ${Math.max(2026, new Date().getFullYear())} Mansfield Games. All rights reserved.</p>`,
       buttons: [{ label: 'Done', cls: 'primary' }],
       onOpen(el) {
@@ -820,6 +824,7 @@
         el.querySelector('#st-sound').onchange = (e) => { s.sound = e.target.checked; DG.save(); DG.audio.play('pop'); };
         el.querySelector('#st-music').onchange = (e) => { s.music = e.target.checked; DG.save(); DG.audio.syncMusic(); };
         el.querySelector('#st-touch').onchange = (e) => { s.touch = e.target.value; DG.save(); };
+        const rp = el.querySelector('#st-restore'); if (rp) rp.onclick = () => { DG.audio.play('click'); DG.iap.restore(); };
         const rs = el.querySelector('#st-restart');
         if (rs) rs.onclick = () => { el.closest('.modal-wrap').querySelector('.modal-x')?.click(); setTimeout(startOver, 220); };
       },
@@ -835,10 +840,11 @@
         <p class="fine">This erases ${esc(p.name)}, your coins, items, decorations and trophies. It can't be undone.</p>`,
       buttons: [{ label: 'Keep ' + esc(p.name), cls: 'ghost' }, {
         label: '🐣 Start over', cls: 'danger', onClick() {
-          const keep = Object.assign({}, DG.state.settings);
+          const keep = Object.assign({}, DG.state.settings), paid = DG.state.purchases, done = DG.state.iapDone; // purchases stay when starting over
           if (DG.ui.current() === 'home' && DG.Home) DG.Home.exit();
           DG.resetSave();
           DG.state.settings = Object.assign(DG.state.settings, keep);
+          if (paid) DG.state.purchases = paid; if (done) DG.state.iapDone = done;
           DG.save();
           DG.ui.show('adopt');
         },

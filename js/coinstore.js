@@ -1,10 +1,11 @@
 /* My Pet Dumpling — buying Dumpling Coins.
- * In the App Store app, the native wrapper provides window.DGNativeIAP.purchase(productId) -> Promise<{ ok, error }>.
+ * In the App Store app, payment goes through Apple's StoreKit via DG.iap (js/store.js).
  * While js/dev.js is loaded (testing), DG.IAP_TEST is on and a purchase just adds the coins, without any money.
  * On the website (no wrapper, no dev.js) coin packs aren't sold. */
 (function (DG) {
   // a grown-up check before any purchase: a times-table sum a young child can't easily do
-  function grownUp(then) {
+  function grownUp(then, cancel) {
+    let passed = false;
     const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4);
     DG.ui.modal({ title: '👋 Ask a grown-up', html: `<p>Buying coins costs real money. Grown-ups, please answer to carry on:</p>
         <p style="font-size:1.4em;font-weight:700;text-align:center;margin:8px 0">${a} × ${b} = ?</p>
@@ -12,23 +13,23 @@
         <div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><button class="btn ghost gu-no">Cancel</button><button class="btn primary gu-ok">Continue</button></div>`,
       onOpen(el, close) {
         const inp = el.querySelector('.gu-in'); setTimeout(() => inp.focus(), 200);
-        const go = () => { if (+inp.value === a * b) { close(); setTimeout(then, 230); } else { DG.audio.play('bad'); inp.value = ''; DG.ui.toast('Not quite. Ask a grown-up for help!'); } };
+        const go = () => { if (+inp.value === a * b) { passed = true; close(); setTimeout(then, 230); } else { DG.audio.play('bad'); inp.value = ''; DG.ui.toast('Not quite. Ask a grown-up for help!'); } };
         el.querySelector('.gu-ok').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
         el.querySelector('.gu-no').onclick = () => close();
-      } });
+      },
+      onClose() { if (!passed && cancel) cancel(); } });
   }
   function credit(pack) {
     DG.addCoins(pack.coins); DG.save(); DG.audio.play('coin');
     DG.ui.toast(`🎉 +${pack.coins} Dumpling Coins!`); if (DG.Home && DG.Home.renderHud) DG.Home.renderHud();
   }
-  const failed = () => DG.ui.toast('The purchase didn\'t go through. No money was taken.');
   function buy(id, after) {
     const pack = DG.COIN_PACKS.find((x) => x.id === id); if (!pack) return;
-    const native = window.DGNativeIAP && window.DGNativeIAP.purchase;
+    const native = DG.iap && DG.iap.native();
     if (!native && !DG.IAP_TEST) { DG.ui.toast('Coin packs are available in the My Pet Dumpling app on the App Store.'); return; }
     (() => { // Apple's own purchase sheet (Face ID / password, Ask to Buy) guards real purchases
       if (native) {
-        Promise.resolve(window.DGNativeIAP.purchase(id)).then((r) => { if (r && r.ok) { credit(pack); if (after) after(); } else if (r && r.error) failed(); }).catch(failed);
+        DG.iap.buy(id).then((ok) => { if (ok && after) after(); }); // DG.iap gives the coins (credit) once Apple confirms
         return;
       }
       // tester: no money, no store
@@ -37,5 +38,5 @@
         onOpen(el, close) { el.querySelector('.tp-no').onclick = () => close(); el.querySelector('.tp-ok').onclick = () => { close(); credit(pack); if (after) setTimeout(after, 240); }; } });
     })();
   }
-  DG.coinStore = { buy, grownUp };
+  DG.coinStore = { buy, grownUp, credit };
 })(window.DG);

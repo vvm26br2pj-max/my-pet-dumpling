@@ -2885,3 +2885,11 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 #app:has(#screen-adopt:not([hidden])) { padding-bottom: 0; }
 /* the copyright line at the bottom of Settings */
 .settings ~ .copyright, .modal .copyright { margin: 14px 0 0; text-align: center; font-size: 0.78em; color: #9a7a60; opacity: 0.85; }
+
+/* Mansfield Games intro (same as Vocab Hero and Math & Might) */
+#splash { position: fixed; inset: 0; z-index: 100000; background: #0b0b0b; cursor: pointer; animation: splashFailsafe .6s ease 10s forwards; }
+#splash canvas { display: block; }
+#splash .splash-skip { position: absolute; right: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); color: rgba(246,236,218,.35); font: 13px/1 system-ui, sans-serif; letter-spacing: .05em; opacity: 0; transition: opacity .6s .8s; }
+#splash.live .splash-skip { opacity: 1; }
+@keyframes splashFailsafe { to { opacity: 0; visibility: hidden; } }
+.modal .copyright.st-links { margin-top: 16px; font-size: 0.9em; opacity: 1; } .modal .st-links a { color: #b5576a; font-weight: 700; }
