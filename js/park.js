@@ -46,9 +46,11 @@ Object.entries({
   'img/climb/flag_pole': 'img/climb/flag_pole.png?v=2',
   'img/climb/flag_cloth': 'img/climb/flag_cloth.png?v=1',
 }).forEach(([k, v]) => { if (!window.DG_ASSETS[k]) window.DG_ASSETS[k] = v; });
-/* phones and tablets: the park and Footy draw at most 30 frames a second (Pickleball and Climb up to 60) (a 120Hz iPhone would otherwise draw 4x as often), which keeps the phone cool */
+/* phones: the park and Footy draw at most 30 frames a second (a 120Hz iPhone would otherwise draw 4x as often), which keeps the phone cool. iPads, computers, Pickleball and Climb get up to 60 */
 window.DG = window.DG || {};
-DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 31 : 15; // ms between frames: ~30 fps on touch screens, ~60 elsewhere
+// Phones (touch screens under 600px on their short side) run the busy scenes at ~30 fps to stay cool; iPads and computers get the full ~60.
+DG.slowFrames = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) < 600;
+DG.PARK_GAP = DG.slowFrames ? 31 : 15; // ms between frames
 /* My Pet Dumpling: Pickleball with Pickles, on the park court. Everything here is drawn in code (art can replace it later).
    Court space: u runs across the court (-1 left sideline .. 1 right sideline), v runs away from you (0 your baseline,
    0.5 the net, 1 Pickles' baseline), h is height above the court. You serve with a tap (drop the ball) and a swipe;
@@ -562,7 +564,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
     function finish() {
       setPhase('over'); G.hint = ''; ball.show = false;
       const won = G.score[0] > G.score[1];
-      if (won) { DG.state.coins = (DG.state.coins || 0) + 3; if (DG.addNeeds) DG.addNeeds({ happiness: 8 }); you.mood = 'joy'; you.moodT = 99; opp.mood = 'sad'; opp.moodT = 99; for (let i = 0; i < 40; i++) sparks.push({ x: cx + rand(-60, 60), y: H * 0.5, vx: rand(-160, 160), vy: rand(-260, -80), t: 0, c: pick(['#ffd84a', '#ff7aa8', '#7fd8ff', '#9be58a', '#fff']) }); sfx('coin'); }
+      if (won) { DG.state.coins = (DG.state.coins || 0) + 3; if (DG.addNeeds) DG.addNeeds({ happiness: 8 }); you.mood = 'joy'; you.moodT = 99; opp.mood = 'sad'; opp.moodT = 99; sfx('coin'); }
       else if (DG.addNeeds) DG.addNeeds({ happiness: 3 });
       if (DG.save) DG.save();
       const best = G.best >= 3 ? ` You hit ${G.best} perfect shots in a row!` : '';
@@ -2845,7 +2847,7 @@ DG.PARK_GAP = (window.matchMedia && window.matchMedia('(pointer: coarse)').match
       if (!open_) return;
       if (paused) { raf = 0; setTimeout(() => { if (open_) raf = requestAnimationFrame(frame); }, 250); return; } // a game covers the park: just check back now and then
       const still = !drag && !glide && !pet.walking && !pet.act && camMove < 2; // nothing of yours moving: the scenery can tick over slower
-      if (LOWFX && now - lastDraw < (still ? 45 : 30) && !drag) { raf = requestAnimationFrame(frame); return; }
+      if (DG.slowFrames && now - lastDraw < (still ? 45 : 30) && !drag) { raf = requestAnimationFrame(frame); return; }
       lastDraw = now;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (pet.walking) {

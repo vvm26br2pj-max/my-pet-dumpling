@@ -139,6 +139,7 @@ window.DG = window.DG || {};
     lavender: { name: 'Lavender',  a: '#efe6ff', b: '#e4d8fb', trim: '#c4b0e6' },
     lemon:    { name: 'Lemon',     a: '#fff6d2', b: '#fdefb8', trim: '#ecd486' },
     rose:     { name: 'Rose',      a: '#ffe4ec', b: '#fdd6e2', trim: '#efb0c3' },
+    blush:    { name: 'Blush Pink', a: '#f8c6bd', b: '#f4b9af', trim: '#dc8a80' }, // goes with the Pink Gingham curtains
     cream:    { name: 'Cream',     a: '#fbf6ee', b: '#f3ebdf', trim: '#ddcdb6' },
     navy:     { name: 'Starry Navy', a: '#3a4278', b: '#343b6e', trim: '#252b55', dark: true },
     sage:     { name: 'Sage',      a: '#e3ecd9', b: '#d4e2c6', trim: '#a9bf94' },

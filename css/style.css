@@ -2879,3 +2879,5 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* all needs under 20: the "not feeling great" notes */
 .a-unwell { display: block; color: #ffd27a; font-weight: 700; }
 .t-unwell { background: #fff3d6; border: 2px solid #f0c060; border-radius: 12px; padding: 8px 10px; color: #7a4a10; font-weight: 600; font-size: 0.9em; }
+/* the adoption screen already shrinks to fit the screen; the app's own bottom padding was pushing it into a scroll */
+#app:has(#screen-adopt:not([hidden])) { padding-bottom: 0; }

@@ -72,11 +72,20 @@
         const need = el.scrollHeight;
         if (need > room + 1) el.style.zoom = Math.max(o.min || 0.6, room / need).toFixed(3);
         else if (el.classList.contains('modal')) el.style.maxHeight = '';
+        // double-check where it really ends on screen (Safari measures zoomed boxes differently): shrink a little more if it still spills over
+        for (let i = 0; i < 3; i++) {
+          const r = el.getBoundingClientRect(), over = r.bottom - (vh - (o.pad || 0));
+          if (over <= 1) break;
+          const z = parseFloat(el.style.zoom) || 1, nz = Math.max(o.min || 0.6, z * (1 - over / Math.max(1, r.height)) - 0.01);
+          if (nz >= z) break; el.style.zoom = nz.toFixed(3);
+        }
       };
       fit();
       requestAnimationFrame(fit);
       el.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
       window.addEventListener('resize', fit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', () => el.isConnected && fit());
+      setTimeout(() => el.isConnected && fit(), 400); // once fonts and pictures have settled
       el._refit = fit;
     },
     /** Draws a toy so it fills the canvas, centered, with nothing cut off (toys are all different shapes). */

@@ -1495,7 +1495,7 @@
       }
       return c;
     }
-    let SHEET_A = null;
+    let SHEET_A = null, SHEET_B = null;
     /* the painted waterfall itself is set flowing: two copies of it, nudged downward and cross-faded in turn (so it never
        jumps), cut to the water's own outline with soft edges; the lip and the very bottom stay put */
     const FALL_R = 4; // canvas pixels per world unit
@@ -1533,17 +1533,16 @@
       if (!F.foam) { F.foam = []; F.spray = []; F.mist = []; F.rings = []; }
       if (!F.M) F.M = fallMask(F);
       const M = F.M, x = M.wx, h = Math.max(F.bl[1], F.br[1]) - F.tl[1], big = Math.min(1.4, Math.hypot(F.tr[0] - F.tl[0], F.tr[1] - F.tl[1]) / 25);
-      const L = 7, ph = (T * F.sp * 0.55 / L) % 1; // each copy slides L world units, then hands over to the other
+      // The painted waterfall stays still; soft white streaks run down over it at two speeds.
+      // (It used to slide two copies of the painting and cross-fade them about 5 times a second, which shimmered and pulsed.)
+      if (!SHEET_B) SHEET_B = fallSheet(23, 22, 3, 6, 0.12, 0.28);
       x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, M.w, M.h);
-      [[ph, 1 - Math.abs(2 * ph - 1)], [(ph + 0.5) % 1, Math.abs(2 * ph - 1)]].forEach(([p, wgt], k) => {
-        x.globalCompositeOperation = k ? 'lighter' : 'source-over'; x.globalAlpha = wgt; const off = p * L;
-        x.drawImage(M.src, 0, (M.PADY - off) * FALL_R, M.w, M.h, 0, 0, M.w, M.h);
+      x.save(); x.scale(FALL_R, FALL_R); x.translate(F.tl[0] - M.x0, F.tl[1] - M.y0); x.transform((F.tr[0] - F.tl[0]) / 64, (F.tr[1] - F.tl[1]) / 64, 0, 1, 0, 0);
+      const tileH = 128 * (h / 70);
+      [[SHEET_B, 0.7, 0.75], [SHEET_A, 1.1, 0.7]].forEach(([sh, spd, al]) => {
+        const off = (T * F.sp * spd) % tileH; x.globalAlpha = al;
+        for (let yy = off - tileH; yy < h + 4; yy += tileH) for (let xx = -64; xx < 128; xx += 64) x.drawImage(sh, xx, yy, 64, tileH);
       });
-      x.globalAlpha = 1;
-      // a few fine glints running down the sheet
-      x.globalCompositeOperation = 'source-over'; x.save(); x.scale(FALL_R, FALL_R); x.translate(F.tl[0] - M.x0, F.tl[1] - M.y0); x.transform((F.tr[0] - F.tl[0]) / 64, (F.tr[1] - F.tl[1]) / 64, 0, 1, 0, 0);
-      const tileH = 128 * (h / 70), off = (T * F.sp * 1.1) % tileH; x.globalAlpha = 0.55;
-      for (let yy = off - tileH; yy < h + 4; yy += tileH) for (let xx = -64; xx < 128; xx += 64) x.drawImage(SHEET_A, xx, yy, 64, tileH);
       x.restore(); x.globalAlpha = 1;
       x.globalCompositeOperation = 'destination-in'; x.drawImage(M.mask, 0, 0); x.globalCompositeOperation = 'source-over';
       ctx.drawImage(M.work, M.x0, M.y0, M.w / FALL_R, M.h / FALL_R);
@@ -1597,14 +1596,24 @@
       return STRIPS.map((st) => ({ y: SQ.y + B[1] + st.base, draw: () => ctx.drawImage(im, st.sx * k, 0, 3 * k, im.naturalHeight, SQ.x + B[0] + st.sx, SQ.y + B[1], 3, B[3] - B[1]) }));
     }
     /* the pennant on Building Supplies: the painted one is covered over and a copy flutters in the breeze */
+    // Built in a small hidden picture, one whole pixel column at a time, then drawn in one go.
+    // (Drawing dozens of hair-thin slices straight onto the town looked fine in Chrome but shimmered wildly on iPad Safari.)
+    let flagCv = null;
     function drawFlag() {
-      const cl = img('town_flag.png'), bg = img('town_flag_bg.png'); if (!cl || !bg) return;
+      const cl = img('town_flag.png'), bg = img('town_flag_bg.png'); if (!cl || !bg || !cl.naturalWidth) return;
       ctx.drawImage(bg, FLAG.x, FLAG.y, FLAG.w, FLAG.h);
-      const k = cl.naturalWidth / FLAG.w, x0 = FLAG.pole - FLAG.x, N = Math.ceil((FLAG.w - x0) / 0.5);
-      for (let i = 0; i < N; i++) {
-        const lx = x0 + i * 0.5, u = (lx - x0) / (FLAG.w - x0), wave = Math.sin(T * 6 - u * 7) * u, dy = wave * 2.4, sc = 1 - u * 0.12 + wave * 0.06;
-        ctx.drawImage(cl, lx * k, 0, 0.5 * k + 0.6, cl.naturalHeight, FLAG.x + lx - u * 0.8 * (1 + Math.sin(T * 6 - u * 7 + 1.2) * 0.5), FLAG.y + dy + (1 - sc) * FLAG.h * 0.3, 0.56, FLAG.h * sc);
+      const W = cl.naturalWidth, H = cl.naturalHeight, PAD = Math.ceil(H * 0.12);
+      if (!flagCv) { flagCv = document.createElement('canvas'); flagCv.width = W; flagCv.height = H + PAD * 2; }
+      const f = flagCv.getContext('2d'), k = W / FLAG.w, x0 = Math.round((FLAG.pole - FLAG.x) * k);
+      f.clearRect(0, 0, W, flagCv.height);
+      f.drawImage(cl, 0, 0, x0, H, 0, PAD, x0, H); // the bit on the pole stays still
+      for (let x = x0; x < W; x++) {
+        const u = (x - x0) / (W - x0), wave = Math.sin(T * 6 - u * 7) * u, sc = 1 - u * 0.12 + wave * 0.06;
+        const dy = (wave * 2.4) * k + (1 - sc) * H * 0.3;
+        f.drawImage(cl, x, 0, 1, H, x, PAD + dy, 1, H * sc);
       }
+      const ph = PAD / k;
+      ctx.drawImage(flagCv, FLAG.x, FLAG.y - ph, FLAG.w, FLAG.h + ph * 2);
     }
     /* the fountain: arcs of water pouring from spouts round the statue's base into the basin, with foam, ripples and mist where they land */
     const BASE = { x: 607, y: 239, rx: 31, ry: 9 }, JETS = [], MIST = [], SPLASH = [], FOAM = [];
@@ -1667,7 +1676,7 @@
     let lastDraw = 0, camMove = 0, camPX = 0;
     function frame(now) {
       if (!open_) return;
-      if (LOWFX && now - lastDraw < 30 && !drag && !glide && camMove < 25) { raf = requestAnimationFrame(frame); return; } // 30 fps on phones: half the work, a much cooler phone
+      if (DG.slowFrames && now - lastDraw < 30 && !drag && !glide && camMove < 25) { raf = requestAnimationFrame(frame); return; } // 30 fps on phones: half the work, a much cooler phone
       lastDraw = now;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (pet.walking) {

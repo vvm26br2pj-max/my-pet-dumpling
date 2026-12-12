@@ -255,7 +255,7 @@
         // shrink the whole menu to fit the screen, so it never needs scrolling
         const box = el.querySelector('.fd'), fit = () => {
           box.style.zoom = 1;
-          const need = box.offsetHeight + 46, room = window.innerHeight - 12;
+          const need = box.offsetHeight + 46, room = ((window.visualViewport && window.visualViewport.height) || window.innerHeight) - 12;
           if (need > room) box.style.zoom = Math.max(0.6, room / need).toFixed(3);
         };
         fit(); el.querySelectorAll('.fd-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
@@ -299,7 +299,7 @@
       onOpen(el, cl) {
         const box = el.querySelector('.fd'), fit = () => { // shrink the whole menu to fit the screen, so it never needs scrolling
           box.style.zoom = 1;
-          const need = box.offsetHeight + 46, room = window.innerHeight - 12;
+          const need = box.offsetHeight + 46, room = ((window.visualViewport && window.visualViewport.height) || window.innerHeight) - 12;
           if (need > room) box.style.zoom = Math.max(0.6, room / need).toFixed(3);
         };
         fit(); el.querySelectorAll('.tb2-art img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
