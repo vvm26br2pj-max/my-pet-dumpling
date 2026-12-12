@@ -133,9 +133,9 @@
           </div>
           <p class="fine ad2-fine">You can change all of this later in the Closet.</p>
           <div class="ad2-foot">
-            <button class="ad2-back" id="ad-back"><span>←</span>Back</button>
             <button class="ad2-go" id="ad-go">Adopt!</button>
           </div>
+          <button class="ad2-back" id="ad-back" aria-label="Back to the three dumplings" title="Back"><span>←</span></button>
         </div>`,
       onClose() { if (stop) stop(); },
       onOpen(el, close) {

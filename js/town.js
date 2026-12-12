@@ -1175,8 +1175,6 @@
       { id: 'fortune', name: 'Fortune Swirl', icon: '📜', w: 16, good: true, mood: 'surprised', act: 'note', line: 'There\'s a little note baked inside!', did: '', run: () => {} },
       { id: 'lucky', name: 'Lucky Crunch', icon: '💰', w: 14, good: true, mood: 'surprised', act: 'tooth', line: '“Ow, my tooth!” {n} rubs their cheek... and finds a tiny coin pouch inside!', did: '+10 Dumpling Coins', run: () => { DG.addCoins(10); coinsChanged(); } },
       { id: 'burnt', name: 'Burnt Bottom', icon: '🔥', w: 5, mood: 'grumpy', act: 'soot', line: '{n} grimaces and coughs out a puff of soot.', did: 'Happiness −5', run: () => DG.addNeeds({ happiness: -5 }) },
-      { id: 'jam', name: 'Jam Disaster', icon: '🍓', w: 5, mood: 'surprised', act: 'jam', line: 'Splat! Jam everywhere... even on {n}\'s feet.', did: 'Cleanliness −8, and jammy footprints until bath time (or 5 minutes)',
-        run: () => { DG.addNeeds({ cleanliness: -8 }); DG.fx.set('cookie', { kind: 'jam', label: 'Jam Disaster: sticky feet', icon: '🍓', until: Date.now() + 5 * MIN, jam: true, endMsg: '🍓 No more jammy footprints!' }); } },
     ];
     let FORCE = null; // tests only
     function pickCookie() { if (FORCE) { const f = COOKIES.find((c2) => c2.id === FORCE); FORCE = null; if (f) return f; } const tot = COOKIES.reduce((a, c2) => a + c2.w, 0); let r = Math.random() * tot; for (const c2 of COOKIES) { r -= c2.w; if (r <= 0) return c2; } return COOKIES[0]; }
@@ -1719,7 +1717,7 @@
         ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rr, rr * (rp.ring ? 0.36 : 0.38), 0, 0, TAU); ctx.stroke();
       }
       ctx.restore();
-      drawWater(dt); drawFlag(); drawSmoke(dt); drawBirds(dt);
+      drawWater(dt); drawSmoke(dt); // (the flag on Building Supplies stays as painted: drawFlag() is no longer called) drawBirds(dt);
       // everyone, nearest the bottom drawn last; the fountain stands among them
       const list = npcs.map((n) => ({ y: n.y, x: n.x, draw: () => drawNpc(n) }));
       list.push({ y: pet.y + (pet.sit ? 0.5 : 0), draw: drawPet });

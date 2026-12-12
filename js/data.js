@@ -54,7 +54,7 @@ window.DG = window.DG || {};
     brothsiphon:  { icon: '🌀', price: 120, minStage: 1, species: null,   cost: 60, cd: 10,  power: 1.4, heal: 0.5 }, // heal = share of the drained health you get back
     peadeluge:    { icon: '🫛', price: 120, minStage: 1, species: null,   cost: 50, cd: 12,  power: 2.1, recoil: 0.2 }, // recoil = share of the damage dealt that you take too
     pleatflurry:  { icon: '👏', price: 60,  minStage: 1, species: null,   cost: 50, cd: 8,   power: 1.6, starter: 'gyoza' },
-    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 9,   power: 0.8, starter: 'soup' }, // power = the burst when the bubble runs out
+    brothbubble:  { icon: '🫧', price: 60,  minStage: 1, species: null,   cost: 50, cd: 14,  power: 0.8, starter: 'soup' }, // power = the burst when the bubble runs out
     grandsteamer: { icon: '🌋', price: 150, minStage: 2, species: 'bao',   cost: 50, cd: 15,   power: 2.1 },
     crispydash:   { icon: '🐉', price: 150, minStage: 2, species: 'gyoza', cost: 50, cd: 15,   power: 2.1 },
     hotpot:       { icon: '🍲', price: 150, minStage: 2, species: 'soup',  cost: 50, cd: 15,   power: 2.1 },
