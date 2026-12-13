@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Pet Dumpling</title>
+<meta name="description" content="My Pet Dumpling is a cozy virtual pet game for iPhone and iPad by Mansfield Games.">
+<meta name="apple-itunes-app" content="app-id=6846530581">
+<link rel="icon" href="appstore/icon.png">
+<link rel="apple-touch-icon" href="appstore/icon.png">
+<style>
+@font-face { font-family: Fredoka; src: url(appstore/fredoka-latin.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+:root { color-scheme: light dark; --paper: #fff6ec; --ink: #4a2c1a; --muted: #8a6a52; --accent: #ef6d84; --card: #ffeedd; }
+@media (prefers-color-scheme: dark) { :root { --paper: #22160f; --ink: #f6e9dc; --muted: #c7ab95; --accent: #ff9aac; --card: #33231a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, sans-serif; }
+.hero { display: block; width: 100%; max-width: 1200px; margin: 0 auto; aspect-ratio: 3840 / 1646; object-fit: cover; }
+main { max-width: 760px; margin: 0 auto; padding: 0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.top { display: flex; gap: 18px; align-items: center; margin-top: -48px; }
+.top img { width: 112px; height: 112px; border-radius: 25px; box-shadow: 0 6px 20px rgba(0,0,0,.25); border: 4px solid var(--paper); background: var(--paper); }
+.top div { padding-top: 48px; }
+h1 { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; font-size: 2.1rem; line-height: 1.1; margin: 0; }
+.by { color: var(--muted); margin: 2px 0 0; }
+.get { display: inline-block; margin: 22px 0 4px; padding: 13px 26px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; font-size: 1.05rem; }
+.get:hover { filter: brightness(1.05); }
+.small { color: var(--muted); font-size: .9rem; margin: 4px 0 0; }
+h2 { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; font-size: 1.35rem; margin: 34px 0 8px; color: var(--accent); }
+ul { padding-left: 1.2em; margin: 6px 0; }
+li { margin: 4px 0; }
+.shots { display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px 14px; scroll-snap-type: x mandatory; }
+.shots img { height: 420px; border-radius: 20px; flex: none; scroll-snap-align: start; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--card); color: var(--muted); font-size: .92rem; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+footer a { color: inherit; }
+</style>
+</head>
+<body>
+<img class="hero" src="appstore/header.jpg" alt="My Pet Dumpling: dumplings playing in the park">
+<main>
+  <div class="top">
+    <img src="appstore/icon.png" alt="My Pet Dumpling app icon">
+    <div>
+      <h1>My Pet Dumpling</h1>
+      <p class="by">A cozy virtual pet game by Mansfield Games</p>
+    </div>
+  </div>
+
+  <a class="get" href="https://apps.apple.com/us/app/my-pet-dumpling/id6846530581">Get it on the App Store</a>
+  <p class="small">Free for iPhone and iPad.</p>
+
+  <h2>About the game</h2>
+  <p>Adopt a baby Bao, Gyoza or Shumai, give it a name and a look, and take care of it every day. Keep it fed, happy, rested and clean, and it grows from Small to Giant over a month of real time.</p>
+  <ul>
+    <li>Train its skills in mini-games and battle in the Arena.</li>
+    <li>Earn Dumpling Coins for food, toys and decorations.</li>
+    <li>Visit Dumpling Town, play soccer and pickleball in the Park.</li>
+    <li>Plays offline, with no account and no ads.</li>
+  </ul>
+
+  <div class="shots">
+    <img src="appstore/2-home.jpg" alt="Caring for a dumpling at home" loading="lazy">
+    <img src="appstore/3-grow.jpg" alt="A dumpling growing up" loading="lazy">
+    <img src="appstore/5-arena.jpg" alt="A battle in the Arena" loading="lazy">
+    <img src="appstore/6-soccer.jpg" alt="Soccer in the Park" loading="lazy">
+  </div>
+
+
+  <footer>
+    <a href="support.html">Help</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="mailto:peachtreemansfield@gmail.com?subject=My%20Pet%20Dumpling">Contact</a>
+    <span>© 2026 Mansfield Games</span>
+  </footer>
+</main>
+</body>
+</html>
